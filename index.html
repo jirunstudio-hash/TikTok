@@ -4639,6 +4639,16 @@ void main() {
       return false;
     }
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, cache: 'no-store', signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function fetchRoomStreamFallback(roomId, username, apiKey, authToken, proxyBase) {
       const headers = { 'Accept': 'application/json' };
       if (apiKey) headers['x-api-key'] = apiKey;
@@ -4650,36 +4660,85 @@ void main() {
         }
       }
 
+      let lastReason = '';
+
+      // 1. Coba endpoint Euler /webcast/room_video jika username tersedia
+      if (username && apiKey) {
+        const roomVideoUrls = [
+          `https://tiktok.eulerstream.com/webcast/room_video?uniqueId=${encodeURIComponent(username)}&apiKey=${encodeURIComponent(apiKey)}`,
+          `https://api.eulerstream.com/webcast/room_video?uniqueId=${encodeURIComponent(username)}&apiKey=${encodeURIComponent(apiKey)}`
+        ];
+        for (const ep of roomVideoUrls) {
+          try {
+            const target = proxyBase ? buildProxiedUrl(proxyBase, ep) : ep;
+            const res = await fetchWithTimeout(target, { headers }, 7500);
+            if (res.ok) {
+              const ct = (res.headers.get('content-type') || '').toLowerCase();
+              if (ct.includes('mpegurl') || ct.includes('m3u8')) {
+                return { hlsUrl: ep, flvUrl: '', reason: '' };
+              }
+              if (ct.includes('video/') || ct.includes('octet-stream')) {
+                return { hlsUrl: '', flvUrl: ep, reason: '' };
+              }
+              const txt = await res.text();
+              if (txt.trim().startsWith('#EXTM3U')) {
+                return { hlsUrl: ep, flvUrl: '', reason: '' };
+              }
+              try {
+                const found = extractStreamUrlsFromObj(JSON.parse(txt));
+                if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
+              } catch (e) {}
+            } else {
+              lastReason = `Euler room_video HTTP ${res.status}`;
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 2. Coba endpoint Euler /webcast/rooms/{room_id}/room_info
       if (roomId && apiKey) {
         try {
           const endpoint = `https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`;
           const target = proxyBase ? buildProxiedUrl(proxyBase, endpoint) : endpoint;
-          const res = await fetch(target, { headers, cache: 'no-store' });
+          const res = await fetchWithTimeout(target, { headers }, 7500);
           if (res.ok) {
             const json = await res.json();
             const found = extractStreamUrlsFromObj(json);
-            if (found.hlsUrl || found.flvUrl) return found;
+            if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
+          } else if (res.status === 402 || res.status === 403) {
+            lastReason = 'Endpoint room_info Euler butuh paket berbayar atau gunakan Stream Proxy URL.';
+          } else {
+            lastReason = `Euler room_info HTTP ${res.status}`;
           }
         } catch (e) {}
       }
 
+      // 3. Jika Stream Proxy URL diisi, ambil stream langsung dari halaman LIVE TikTok via proxy
       if (proxyBase && username) {
-        try {
-          const livePage = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-          const res = await fetch(buildProxiedUrl(proxyBase, livePage), { cache: 'no-store' });
-          if (res.ok) {
-            const html = await res.text();
-            const m3u8Match = html.match(/https?:\\?\/\\?\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
-            const flvMatch = html.match(/https?:\\?\/\\?\/[^"'\s\\]+\.flv[^"'\s\\]*/i);
+        const tiktokTargets = [
+          `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(username)}&sourceType=54`,
+          `https://www.tiktok.com/@${encodeURIComponent(username)}/live`
+        ];
+        for (const t of tiktokTargets) {
+          try {
+            const res = await fetchWithTimeout(buildProxiedUrl(proxyBase, t), {}, 9000);
+            if (!res.ok) continue;
+            const body = await res.text();
+            try {
+              const found = extractStreamUrlsFromObj(JSON.parse(body));
+              if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
+            } catch (e) {}
+            const m3u8Match = body.match(/https?:\\?\/\\?\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
+            const flvMatch = body.match(/https?:\\?\/\\?\/[^"'\s\\]+\.flv[^"'\s\\]*/i);
             const cleanUrl = (u) => u ? u.replace(/\\u002F/g, '/').replace(/\\\//g, '/') : '';
             if (m3u8Match || flvMatch) {
-              return { hlsUrl: cleanUrl(m3u8Match?.[0]), flvUrl: cleanUrl(flvMatch?.[0]) };
+              return { hlsUrl: cleanUrl(m3u8Match?.[0]), flvUrl: cleanUrl(flvMatch?.[0]), reason: '' };
             }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
       }
 
-      return { hlsUrl: '', flvUrl: '' };
+      return { hlsUrl: '', flvUrl: '', reason: lastReason };
     }
 
     async function disconnectEulerLiveScreen(silent = false) {
@@ -4746,17 +4805,20 @@ void main() {
 
       let streamLoaded = false;
       let triedFallbackFetch = false;
+      let connectGuardTimer = null;
 
       async function tryPlayUrls(urls, roomLabel) {
         if (streamLoaded || (!urls.hlsUrl && !urls.flvUrl)) return false;
+        setEulerStatus(`Link video ditemukan, memutar layar LIVE (${roomLabel})...`, 'warn');
         const ok = await playLiveStreamInHostVideo(urls, proxyUrl);
         if (ok) {
           streamLoaded = true;
+          clearTimeout(connectGuardTimer);
           setEulerStatus(`Layar LIVE tampil (${roomLabel}) — Anonim aktif`, 'ok');
           showToast('Layar LIVE berhasil ditampilkan!');
           return true;
         }
-        setEulerStatus(`Stream ditemukan tapi terblokir CORS browser. Isi Stream Proxy URL untuk memutarnya.`, 'warn');
+        setEulerStatus('Stream ditemukan tapi terblokir CORS browser. Isi Stream Proxy URL untuk memutarnya.', 'warn');
         return false;
       }
 
@@ -4783,29 +4845,52 @@ void main() {
       const ws = new WebSocket(wsUrl);
       eulerSocket = ws;
 
+      connectGuardTimer = setTimeout(async () => {
+        if (!eulerLiveActive || streamLoaded || triedFallbackFetch) return;
+        triedFallbackFetch = true;
+        setEulerStatus('Mencoba ambil link video LIVE dari endpoint cadangan...', 'warn');
+        const urlsFallback = await fetchRoomStreamFallback(isNumericRoom ? rawTarget : '', cleanUser, apiKey, authToken, proxyUrl);
+        if (await tryPlayUrls(urlsFallback, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
+        setEulerStatus(
+          urlsFallback.reason || 'WebSocket tersambung, tetapi link video tidak dikirim oleh paket gratis. Isi Stream Proxy URL untuk memutar layar LIVE.',
+          'warn'
+        );
+      }, 6000);
+
       ws.onopen = () => {
         if (!eulerLiveActive) return;
-        setEulerStatus('Tersambung anonim ke EulerStream, mengambil layar LIVE...', 'warn');
+        setEulerStatus('Tersambung anonim ke EulerStream, menunggu info room...', 'warn');
       };
 
       ws.onmessage = async (event) => {
         if (!eulerLiveActive || streamLoaded) return;
+        if (typeof event.data !== 'string') return;
         try {
           const payload = JSON.parse(event.data);
-          const roomInfo = payload.roomInfo || payload.data?.roomInfo || null;
-          const detectedRoomId = roomInfo?.id || roomInfo?.roomId || roomInfo?.room_id || (isNumericRoom ? rawTarget : '');
-          const urlsFromWs = extractStreamUrlsFromObj(payload);
+          if (payload.error) {
+            setEulerStatus(`EulerStream: ${payload.error}`, 'err');
+            return;
+          }
 
+          const roomInfo = payload.roomInfo || payload.data?.roomInfo || payload.workerInfo?.roomInfo || null;
+          const detectedRoomId = roomInfo?.id || roomInfo?.roomId || roomInfo?.room_id
+            || payload.workerInfo?.roomId || (isNumericRoom ? rawTarget : '');
+
+          if (roomInfo) {
+            setEulerStatus(`Room LIVE terhubung (${detectedRoomId || cleanUser}), mencari stream video...`, 'warn');
+          }
+
+          const urlsFromWs = extractStreamUrlsFromObj(payload);
           if (await tryPlayUrls(urlsFromWs, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
 
-          if (roomInfo && !triedFallbackFetch) {
+          if ((roomInfo || detectedRoomId) && !triedFallbackFetch) {
             triedFallbackFetch = true;
             const urlsFallback = await fetchRoomStreamFallback(detectedRoomId, cleanUser, apiKey, authToken, proxyUrl);
             if (await tryPlayUrls(urlsFallback, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
 
             if (!streamLoaded) {
               setEulerStatus(
-                `Room LIVE terhubung (${detectedRoomId || cleanUser}), namun stream video tidak tersedia langsung di browser (perlu Stream Proxy URL / Room Info stream).`,
+                `Room LIVE terhubung (${detectedRoomId || cleanUser}), namun stream video tidak tersedia langsung di browser (${urlsFallback.reason || 'isi Stream Proxy URL untuk menarik stream .m3u8'}).`,
                 'warn'
               );
             }
@@ -4815,17 +4900,31 @@ void main() {
 
       ws.onerror = () => {
         if (!eulerLiveActive) return;
+        clearTimeout(connectGuardTimer);
         setEulerStatus('Gagal tersambung ke EulerStream. Periksa API Key / koneksi.', 'err');
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
+        clearTimeout(connectGuardTimer);
         if (els.connectEulerLiveBtn) {
           els.connectEulerLiveBtn.disabled = false;
           els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
         }
+        if (!eulerLiveActive || streamLoaded) return;
+
+        const closeMessages = {
+          4404: 'Akun target sedang TIDAK LIVE (offline).',
+          4005: 'Siaran LIVE telah berakhir.',
+          4401: 'Euler API Key tidak valid atau ditolak.',
+          4403: 'API Key / Token tidak punya izin untuk akun ini.',
+          4429: 'Terlalu banyak koneksi ke EulerStream, tunggu sebentar lalu coba lagi.',
+          4556: 'EulerStream gagal mengambil data webcast dari TikTok (coba lagi).',
+          4557: 'EulerStream gagal mengambil room_info dari TikTok (coba lagi).'
+        };
+        const msg = closeMessages[ev.code] || `Koneksi EulerStream terputus (kode ${ev.code || '-'}).`;
+        setEulerStatus(msg, 'err');
       };
     }
-
     els.connectEulerLiveBtn?.addEventListener('click', connectEulerLiveScreen);
     els.disconnectEulerLiveBtn?.addEventListener('click', () => disconnectEulerLiveScreen(false));
 
