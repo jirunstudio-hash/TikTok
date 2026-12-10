@@ -83,6 +83,85 @@
     #phoneFrame.bottom-photo-active #hostVideo,
     #phoneFrame.bottom-photo-active #hostPhoto { background: transparent !important; }
 
+    /* Feed Penonton Bergabung (50% Tengah ke Bawah, Muncul Bawah -> Atas) */
+    .join-feed-container {
+      position: absolute;
+      left: 12px;
+      right: 108px;
+      top: 50%;
+      bottom: 80px;
+      z-index: 19;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 16%, #000000 32%, #000000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 16%, #000000 32%, #000000 100%);
+    }
+
+    @keyframes joinSlideUp {
+      0% {
+        opacity: 0;
+        transform: translateY(18px);
+        max-height: 0px;
+        margin-top: 0px;
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        max-height: 36px;
+        margin-top: 6px;
+      }
+    }
+
+    .join-feed-item {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      animation: joinSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .join-wave-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: rgba(58, 58, 62, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .join-text-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      font-size: 12.5px;
+      line-height: 1.25;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    .join-user-name {
+      color: rgba(255, 255, 255, 0.62);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 122px;
+    }
+
+    .join-action-label {
+      color: #ffffff;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     /* Animasi Masuk Banner Pengirim Gift (Kiri Tengah) */
     @keyframes bannerSlideIn {
       0% {
