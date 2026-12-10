@@ -21,6 +21,7 @@
       background-color: #09090d;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       color: #ffffff;
+      height: 100vh;
       height: 100dvh;
       width: 100vw;
       overflow: hidden;
@@ -29,9 +30,10 @@
       justify-content: center;
     }
 
-    /* Frame Utama 9:16 Persis Layar HP TikTok Live */
+    /* Frame Utama: 9:16 di Desktop/Landscape */
     .phone-frame {
       position: relative;
+      height: 100vh;
       height: 100dvh;
       max-height: 100dvh;
       aspect-ratio: 9 / 16;
@@ -50,6 +52,22 @@
       }
     }
 
+    /* Mode Potret HP: Menyesuaikan penuh layar & rasio asli perangkat HP */
+    @media (orientation: portrait) and (max-width: 600px),
+           (orientation: portrait) and (pointer: coarse) and (max-width: 767px) {
+      body {
+        background-color: #000000;
+      }
+
+      .phone-frame {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        aspect-ratio: auto;
+        box-shadow: none;
+      }
+    }
     #tapCanvasArea {
       clip-path: inset(0 0 0 0);
       transition: clip-path 0.5s cubic-bezier(0.33, 0, 0.2, 1);
