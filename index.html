@@ -1,0 +1,3580 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TikTok Live Simulator 9:16</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #09090d;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #ffffff;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Frame Utama 9:16 Persis Layar HP TikTok Live */
+    .phone-frame {
+      position: relative;
+      height: 100dvh;
+      max-height: 100dvh;
+      aspect-ratio: 9 / 16;
+      max-width: 100vw;
+      background-color: #000000;
+      overflow: hidden;
+      box-shadow: 0 25px 75px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    @media (max-aspect-ratio: 9/16) {
+      .phone-frame {
+        width: 100vw;
+        height: auto;
+        aspect-ratio: 9 / 16;
+        max-height: 100dvh;
+      }
+    }
+
+    #tapCanvasArea {
+      clip-path: inset(0 0 0 0);
+      transition: clip-path 0.5s cubic-bezier(0.33, 0, 0.2, 1);
+    }
+
+    #tapCanvasArea.host-shrunk {
+      clip-path: inset(0 0 50% 0);
+    }
+    /* Saat foto bar bawah sudah diunggah, jangan tutup video host dengan alas hitam.
+       Transparansi pada PNG overlay akan memperlihatkan video sampai ke tepi bawah. */
+    #phoneFrame.bottom-photo-active #bottomBarBlackBase { display: none !important; }
+    #phoneFrame.bottom-photo-active #tapCanvasArea,
+    #phoneFrame.bottom-photo-active #hostVideo,
+    #phoneFrame.bottom-photo-active #hostPhoto { background: transparent !important; }
+
+    /* Animasi Masuk Banner Pengirim Gift (Kiri Tengah) */
+    @keyframes bannerSlideIn {
+      0% {
+        transform: translateX(-115%);
+        opacity: 0;
+      }
+      100% {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .gift-banner-enter {
+      animation: bannerSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Efek Denyut & Tap Tombol Combo Merah */
+    @keyframes comboGlow {
+      0%, 100% {
+        box-shadow: 0 0 18px rgba(255, 31, 77, 0.72), 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 26px rgba(255, 45, 92, 0.92), 0 4px 16px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    .combo-circle-glow {
+      animation: comboGlow 1.1s infinite ease-in-out;
+      transition: transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1);
+      background: radial-gradient(circle at 50% 35%, #FF3B63 0%, #FF1F4D 68%, #E61540 100%);
+    }
+
+    .combo-circle-glow:active {
+      transform: scale(0.88);
+    }
+
+    @keyframes badgePop {
+      0% { transform: translateX(-50%) scale(1.32); }
+      100% { transform: translateX(-50%) scale(1); }
+    }
+
+    .combo-badge-pop {
+      animation: badgePop 0.16s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    @keyframes fallbackGiftFloat {
+      0% {
+        transform: translateY(26px) scale(0.72);
+        opacity: 0;
+      }
+      20% {
+        transform: translateY(0px) scale(1.05);
+        opacity: 1;
+      }
+      80% {
+        transform: translateY(-14px) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-32px) scale(0.92);
+        opacity: 0;
+      }
+    }
+
+    .fallback-gift-anim {
+      animation: fallbackGiftFloat 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Animasi Love Melayang saat Tap Layar */
+    @keyframes floatHeart {
+      0% {
+        transform: translate(-50%, -50%) scale(0.45) rotate(var(--rot-start));
+        opacity: 1;
+      }
+      25% {
+        transform: translate(calc(-50% + var(--drift-x1)), calc(-50% - 55px)) scale(1.15) rotate(var(--rot-mid));
+        opacity: 1;
+      }
+      100% {
+        transform: translate(calc(-50% + var(--drift-x2)), calc(-50% - 190px)) scale(0.85) rotate(var(--rot-end));
+        opacity: 0;
+      }
+    }
+
+    .floating-heart {
+      position: absolute;
+      pointer-events: none;
+      z-index: 25;
+      animation: floatHeart 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.4));
+    }
+
+    .blend-screen {
+      mix-blend-mode: screen;
+    }
+    #giftDrawerPanel.custom-popup-active #giftDrawerHeader,
+    #giftDrawerPanel.custom-popup-active #giftGridContainer,
+    #giftDrawerPanel.custom-popup-active #giftDrawerFooter { display: none !important; }
+    #giftDrawerPanel.custom-popup-active #customGiftPopupPhoto,
+    #giftDrawerPanel.custom-popup-active #customGiftPopupHotspots { display: grid; }
+    #giftDrawerPanel.custom-popup-active #customGiftPopupPhoto { display: block; }
+    #giftDrawerPanel.custom-popup-active #customPopupSendHotspot { display: block; }
+    #customPopupSendHotspot { position:absolute; z-index:40; top:24%; right:4.5%; width:17.5%; height:5.2%; background:transparent; border:0; }
+    /* Hotspot hadiah hanya area sentuh: tidak ada kotak seleksi/fokus. */
+    #customGiftPopupHotspots button,
+    #customGiftPopupHotspots button:hover,
+    #customGiftPopupHotspots button:focus,
+    #customGiftPopupHotspots button:focus-visible,
+    #customGiftPopupHotspots button:active {
+      outline: none !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #customGiftPopupHotspots button.is-selected { outline: none !important; background: transparent !important; }
+    #bottomBarHotspots button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+
+    /* GIFT OVERLAY WEBGL (Utuh Tidak Pecah + Memudar Halus di Atas Seperti Video Referensi) */
+    .gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transition:opacity .22s cubic-bezier(.22,1,.36,1);will-change:opacity}
+    .gift-overlay.visible{opacity:1}
+    .gift-overlay.fading-out{opacity:0;transition:opacity .30s ease-out}
+    #giftAnimVideo{display:none}
+    #giftAnimCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center bottom;pointer-events:none;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;transform:translate3d(0,0,0);backface-visibility:hidden;z-index:2}
+    .gift-overlay.video-fallback #giftAnimVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;border:0!important;outline:0!important;z-index:3;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.22) 14%,rgba(0,0,0,0.75) 26%,#000 36%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.22) 14%,rgba(0,0,0,0.75) 26%,#000 36%,#000 100%)}
+    .gift-overlay.video-fallback #giftAnimCanvas{display:none}
+    .gift-overlay.video-normal #giftAnimVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:3;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,transparent 32%,rgba(0,0,0,0.6) 45%,#000 56%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,transparent 32%,rgba(0,0,0,0.6) 45%,#000 56%,#000 100%)}
+    .gift-overlay.video-normal #giftAnimCanvas{display:none}
+
+    #emptyScreenHint.hint-off { opacity: 0; }
+
+    /* Gradient Banner LIVE FEST */
+    .live-fest-bar {
+      background: linear-gradient(90deg, #1b1725 0%, #581938 45%, #b1204c 100%);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- KOTAK UTAMA 9:16 TIKTOK LIVE -->
+  <main id="phoneFrame" class="phone-frame select-none">
+
+    <!-- LAYER 1: Layar Hitam / Video Host Background (Upload dari Galeri) -->
+    <div id="tapCanvasArea" class="absolute inset-0 bg-black cursor-pointer overflow-hidden">
+      <video
+        id="hostVideo"
+        class="w-full h-full object-cover hidden"
+        loop
+        playsinline
+        muted
+      ></video>
+
+      <img
+        id="hostPhoto"
+        src=""
+        alt="Foto Latar Host"
+        class="w-full h-full object-cover hidden"
+      />
+
+      <div id="emptyScreenHint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-25 hint-off transition-opacity duration-300">
+        <div class="w-12 h-12 rounded-full border border-white/30 flex items-center justify-center mb-2">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <p class="text-[11px] text-white/80 tracking-wide text-center px-6">
+          Tap layar untuk ❤️ &bull; Tekan ikon <b>⌄</b> di kanan atas untuk Pengaturan
+        </p>
+      </div>
+    </div>
+
+    <!-- LAYER 2: Video Animasi Gift Permanen (WebGL Overlay Utuh / Green Screen) -->
+    <div class="gift-overlay" id="giftOverlayContainer">
+      <video id="giftAnimVideo" playsinline webkit-playsinline preload="auto"></video>
+      <canvas id="giftAnimCanvas"></canvas>
+    </div>
+
+    <div id="giftAnimationWrapper" class="absolute inset-0 z-20 pointer-events-none hidden flex items-center justify-center bg-transparent overflow-hidden">
+      <div id="giftFallbackVisual" class="hidden flex-col items-center justify-center px-6 text-center">
+        <div id="giftFallbackCard" class="fallback-gift-anim flex flex-col items-center bg-black/55 backdrop-blur-md border border-white/15 rounded-3xl px-6 py-5 shadow-2xl">
+          <img id="giftFallbackIcon" src="" alt="" class="w-24 h-24 object-contain drop-shadow-[0_10px_24px_rgba(254,44,85,0.55)]" />
+          <div id="giftFallbackTitle" class="mt-2 text-sm font-extrabold text-white tracking-wide">Singa</div>
+          <div class="mt-1 text-[10px] font-medium text-white/75">
+            Upload video di Pengaturan (⌄) untuk animasi video penuh
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LAYER 2.6: Foto Bar Atas via Galeri (Auto Green Screen + Pill & +Ikuti & Penonton Dinamis) -->
+    <div id="topBarPhotoWrap" class="absolute left-0 right-0 top-2 z-30 hidden cursor-pointer">
+      <img
+        id="topBarPhoto"
+        src=""
+        alt="Foto Bar Atas"
+        class="block w-full h-auto"
+      />
+      <img
+        id="hostAvatarImg"
+        src=""
+        alt="Foto profil host"
+        referrerpolicy="no-referrer"
+        class="absolute z-[6] rounded-full object-cover pointer-events-none"
+        style="left:1.35%;top:17%;width:7%;aspect-ratio:1/1;border:1px solid rgba(255,255,255,.7);"
+      />
+      <div
+        id="topBarDynamicPill"
+        class="absolute hidden items-stretch pointer-events-none"
+        style="overflow: hidden;"
+      >
+        <div
+          id="topBarTextCol"
+          class="relative flex flex-col justify-center min-w-0 overflow-hidden"
+          style="background-repeat: repeat-x; background-size: auto 100%;"
+        >
+          <div
+            id="topBarNameOverlay"
+            class="whitespace-nowrap font-bold text-white tracking-tight truncate"
+            style="line-height: 1.08; text-shadow: 0 1px 2px rgba(0,0,0,0.45);"
+          ></div>
+          <div
+            id="topBarLikesOverlay"
+            class="flex items-center text-white whitespace-nowrap"
+            style="line-height: 1; gap: 0.45em; margin-top: 0.12em;"
+          >
+            <svg style="width: 0.68em; height: 0.92em; fill: #ffffff; flex-shrink: 0;" viewBox="0 0 24 24">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+            <span id="topBarLikeCount" class="tabular-nums" style="font-size: 1em; font-weight: 600;">671</span>
+          </div>
+        </div>
+        <img id="topBarFollowCapImg" src="" alt="+ Ikuti" class="block h-full w-auto shrink-0" />
+      </div>
+
+      <!-- Overlay angka jumlah penonton dinamis di dalam pill gelap (misal 58 -> 1) -->
+      <div
+        id="topBarViewerCountOverlay"
+        class="absolute hidden items-center justify-center pointer-events-none font-bold text-white tabular-nums leading-none"
+      >58</div>
+    </div>
+
+    <!-- LAYER 3: Hanya tombol Pengaturan (⌄) & Stop (✕) di kanan atas -->
+    <header id="topHeaderRow" class="relative z-30 pt-2.5 px-2.5 flex items-center justify-end gap-1 pointer-events-none">
+      <button
+        id="topChevronSettingsBtn"
+        title="Buka Pengaturan Live"
+        class="pointer-events-auto w-7 h-7 rounded-full border border-white/35 bg-black/30 flex items-center justify-center text-white/90 hover:bg-white/15 active:scale-90 transition"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <button
+        id="closeLiveBtn"
+        title="Hentikan Animasi Aktif"
+        class="pointer-events-auto w-7 h-7 rounded-full bg-black/30 flex items-center justify-center text-white/90 hover:bg-white/15 active:scale-90 transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- LAYER 3.5: Banner Pengirim Hadiah Kiri-Tengah (Muncul 3 Detik Lalu Hilang) -->
+    <div id="giftBannerContainer" class="absolute left-5 top-[55%] z-30 pointer-events-none hidden transition-opacity duration-200">
+      <div
+        id="giftBannerCard"
+        class="gift-banner-enter flex items-center rounded-full border border-white/10 shadow-xl gap-2"
+        style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(4px); padding: 3px 11px 3px 3px;"
+      >
+        <div class="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center">
+          <img id="senderAvatarImg" src="" alt="Pengirim" class="w-full h-full object-cover hidden" />
+          <div id="senderAvatarFallback" class="w-full h-full bg-gradient-to-b from-zinc-700 to-zinc-950 flex items-center justify-center text-white/80">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="min-w-0 pr-0.5 leading-tight">
+          <div id="displaySenderName" class="text-[12px] font-bold text-white truncate max-w-[136px] tracking-tight">
+            JEK 0909
+          </div>
+          <div id="displayGiftActionText" class="text-[10.5px] font-medium text-white/85 truncate max-w-[150px] mt-[1px]">
+            mengirim Singa
+          </div>
+        </div>
+
+        <div class="w-9 h-9 flex items-center justify-center shrink-0">
+          <img id="bannerGiftImg" src="" alt="" class="w-9 h-9 object-contain drop-shadow-md hidden" />
+          <span id="bannerGiftEmoji" class="text-2xl leading-none hidden">🌹</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LAYER 4: Tombol Bulat Merah "Combo" Kanan Bawah -->
+    <div id="comboButtonContainer" class="absolute right-[18px] bottom-[76px] z-30 hidden">
+      <div class="relative flex items-center justify-center w-[84px] h-[84px]">
+        <div
+          id="comboCounterPill"
+          class="combo-badge-pop absolute -top-[9px] left-1/2 -translate-x-1/2 z-20 min-w-[26px] h-[19px] px-2 bg-[#FF2452] text-white text-[11px] font-extrabold rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.45)] flex items-center justify-center tabular-nums leading-none"
+        >
+          1
+        </div>
+
+        <svg class="w-[84px] h-[84px] pointer-events-none" viewBox="0 0 88 88">
+          <circle
+            cx="44"
+            cy="44"
+            r="39.5"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.22)"
+            stroke-width="2.5"
+          />
+          <circle
+            id="comboProgressRing"
+            cx="44"
+            cy="44"
+            r="39.5"
+            fill="none"
+            stroke="#FF3B63"
+            stroke-width="2.8"
+            stroke-linecap="round"
+            stroke-dasharray="248.19"
+            stroke-dashoffset="0"
+            transform="rotate(-90 44 44)"
+          />
+        </svg>
+
+        <button
+          id="comboTapBtn"
+          type="button"
+          class="combo-circle-glow absolute w-[67px] h-[67px] rounded-full flex items-center justify-center text-white font-extrabold italic text-[15px] tracking-tight cursor-pointer"
+        >
+          Combo
+        </button>
+      </div>
+    </div>
+
+    <!-- Area bawah selalu hitam saat belum ada foto galeri -->
+    <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[74px] z-29 bg-black pointer-events-none"></div>
+    <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
+    <div id="bottomBarPhotoWrap" class="absolute bottom-0 inset-x-0 z-30 hidden pointer-events-auto flex justify-center items-end bg-transparent">
+      <img id="bottomBarPhoto" alt="Foto bar bawah dari galeri" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none" />
+      <div id="bottomBarHotspots" class="absolute inset-0 grid grid-cols-12 items-center" aria-label="Tombol interaktif pada foto bar bawah">
+        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" class="col-start-9 col-span-1 h-[82%] bg-transparent"></button>
+        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" class="col-start-10 col-span-2 h-[82%] bg-transparent"></button>
+        <button id="bottomShareHotspot" type="button" aria-label="Bagikan" class="col-start-12 col-span-1 h-[82%] bg-transparent"></button>
+      </div>
+    </div>
+    <footer id="defaultBottomBar" class="hidden absolute bottom-0 inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
+      <div class="px-2.5 pt-2 pb-2.5 flex items-center gap-2">
+        <div class="flex-1 flex items-center bg-[#232329]/90 rounded-full px-3.5 py-2 border border-white/5">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="Ketik..."
+            class="bg-transparent text-white placeholder-white/60 text-xs w-full focus:outline-none"
+          />
+          <button id="quickEmojiBtn" type="button" class="text-white/75 hover:text-white ml-1.5 shrink-0" title="Emoji">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z" />
+            </svg>
+          </button>
+        </div>
+
+        <button
+          id="quickRoseBtn"
+          type="button"
+          title="Kirim Mawar"
+          class="w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0"
+        >
+          <img id="roseIconImg" src="" alt="Mawar" class="w-6 h-6 object-contain hidden" />
+          <span id="roseIconFallback" class="text-base leading-none">🌹</span>
+        </button>
+
+        <button
+          id="openGiftDrawerBtn"
+          type="button"
+          title="Buka Kotak Hadiah"
+          class="w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0 relative"
+        >
+          <img id="giftIconImg" src="" alt="Kotak Hadiah" class="w-6 h-6 object-contain hidden" />
+          <svg id="giftIconFallback" class="w-5 h-5 text-[#FF3B63]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20 7h-2.18c.11-.31.18-.65.18-1a2.996 2.996 0 0 0-5.5-1.65l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V9c0-1.11-.89-2-2-2zm-5-3c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V9h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 9H20v5z" />
+          </svg>
+        </button>
+
+        <button
+          id="shareBtn"
+          type="button"
+          title="Bagikan Live"
+          class="w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0 text-white"
+        >
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- LAYER 6: POPUP KOTAK HADIAH SETENGAH LAYAR (50% HEIGHT) -->
+    <div id="giftDrawerBackdrop" class="absolute inset-0 z-40 bg-black/40 hidden flex flex-col justify-end transition-opacity">
+      <div id="giftDrawerDismissArea" class="flex-1 w-full"></div>
+
+      <div id="giftDrawerPanel" class="relative w-full h-[50%] bg-[#14141B] rounded-t-2xl border-t border-white/10 flex flex-col overflow-hidden shadow-[0_-12px_40px_rgba(0,0,0,0.85)]">
+        <img id="customGiftPopupPhoto" alt="Popup hadiah dari galeri" class="absolute inset-0 z-10 hidden w-full h-full object-fill" />
+        <div id="customGiftPopupHotspots" class="absolute inset-0 z-20 hidden grid grid-cols-4 grid-rows-3 px-[2%] pt-[14%] pb-[14%]" aria-label="Pilih hadiah dari gambar popup">
+          <button type="button" data-popup-gift="0" aria-label="Hadiah 1" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="1" aria-label="Hadiah 2" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="2" aria-label="Hadiah 3" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="3" aria-label="Hadiah 4" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="4" aria-label="Hadiah 5" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="5" aria-label="Hadiah 6" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="6" aria-label="Hadiah 7" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="7" aria-label="Hadiah 8" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="8" aria-label="Hadiah 9" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="9" aria-label="Hadiah 10" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="10" aria-label="Hadiah 11" class="bg-transparent"></button>
+          <button type="button" data-popup-gift="11" aria-label="Hadiah 12" class="bg-transparent"></button>
+        </div>
+        <button id="customPopupSendHotspot" type="button" class="hidden" aria-label="Kirim hadiah yang dipilih" title="Kirim"></button>
+        <div id="giftDrawerHeader" class="live-fest-bar px-3 py-2 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-5 h-5 rounded-full bg-black/75 border border-cyan-400/50 flex items-center justify-center text-[10px] font-black text-cyan-300 shrink-0">
+              ♪
+            </div>
+            <span class="text-[11px] font-bold text-white truncate">
+              LIVE FEST: Hadiah membantu kreator melaju!
+            </span>
+          </div>
+          <svg class="w-3.5 h-3.5 text-white/80 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+
+        <div id="giftGridContainer" class="relative z-0 flex-1 overflow-y-auto custom-scroll px-2 py-2 grid grid-cols-4 gap-1.5 content-start">
+        </div>
+
+        <div id="giftDrawerFooter" class="relative z-0 px-3 py-2 bg-[#101016] border-t border-white/10 flex items-center justify-between shrink-0 text-[11px]">
+          <div class="flex items-center gap-3 overflow-x-auto no-scrollbar">
+            <span class="font-bold text-white flex items-center gap-0.5 shrink-0">
+              Hadiah <span class="text-[9px]">▴</span>
+            </span>
+            <span class="font-black tracking-tighter text-white/75 italic shrink-0">LIVE FEST</span>
+            <span class="text-white/55 shrink-0">Interaktif</span>
+            <span class="text-white/55 shrink-0">Lagu</span>
+            <span class="text-white/55 shrink-0">Eksklusif</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="w-6 h-6 rounded-md bg-white/10 flex items-center justify-center text-white/80">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+              </svg>
+            </div>
+            <div class="flex items-center gap-1 bg-white/10 px-2 py-1 rounded-full font-bold text-white">
+              <span class="w-3.5 h-3.5 rounded-full bg-amber-400 text-black text-[9px] font-black flex items-center justify-center">♪</span>
+              <span id="giftCoinBalance">50.0M</span>
+              <span class="text-white/60 text-xs">›</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifikasi Toast Mini di Dalam Layar -->
+    <div id="toastNotification" class="absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/95 text-white text-[11px] font-semibold px-3.5 py-1.5 rounded-full border border-white/15 shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
+      Tersimpan!
+    </div>
+  </main>
+
+  <!-- MODAL PENGATURAN LENGKAP (DIAKSES LEWAT TOMBOL PANAH BAWAH ⌄ DI KANAN ATAS) -->
+  <div id="settingsModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-3">
+    <div class="bg-[#181820] border border-white/15 rounded-2xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3.5 bg-[#1F1F29] border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#FE2C55]"></span>
+          <h2 class="text-sm font-extrabold text-white tracking-wide">Pengaturan TikTok Live</h2>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto custom-scroll space-y-4 text-xs">
+
+        <!-- BAGIAN 1: VIDEO HOST & LAYAR UTAMA -->
+        <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-[#FE2C55]">
+            1. Video Host & Layar Utama (9:16)
+          </h3>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1.5">
+              Video Host (Muncul di Layar Hitam — Bisa Diubah-ubah)
+            </label>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
+                <span>📁 Pilih Video Host dari Galeri</span>
+                <input id="inputHostVideo" type="file" accept="video/*" class="hidden" />
+              </label>
+              <button
+                id="removeHostVideoBtn"
+                type="button"
+                class="bg-white/10 hover:bg-red-500/30 text-white/85 px-3 py-2 rounded-xl font-semibold transition"
+                title="Hapus Video & Kembali ke Layar Hitam"
+              >
+                Hapus
+              </button>
+            </div>
+            <div class="flex items-center justify-between mt-1.5">
+              <p id="hostVideoStatus" class="text-[11px] text-emerald-400">Status: Layar Hitam Default</p>
+              <button
+                id="toggleHostSoundBtn"
+                type="button"
+                class="text-[10px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-md text-white/85 font-semibold"
+              >
+                🔇 Suara Host: Mati
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1.5">
+              Foto Latar Layar Utama (Tampil di Kotak 9:16 — Bisa Diubah-ubah)
+            </label>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
+                <span>🖼️ Pilih Foto Latar dari Galeri</span>
+                <input id="inputHostPhoto" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button
+                id="removeHostPhotoBtn"
+                type="button"
+                class="bg-white/10 hover:bg-red-500/30 text-white/85 px-3 py-2 rounded-xl font-semibold transition"
+                title="Hapus Foto Kustom & Kembali ke Foto Bawaan"
+              >
+                Hapus
+              </button>
+            </div>
+            <p id="hostPhotoStatus" class="text-[11px] text-emerald-400 mt-1.5">Status: Foto Latar Bawaan Aktif</p>
+          </div>
+
+          <div class="space-y-2">
+            <label for="tikwmHostUsername" class="block text-white/80 font-semibold mb-1">Username TikTok Host (Deteksi via TikWM)</label>
+            <div class="flex gap-2">
+              <input
+                id="tikwmHostUsername"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Masukkan username, contoh: escobar777..."
+                class="min-w-0 flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
+              />
+              <button
+                id="fetchTikwmHostBtn"
+                type="button"
+                class="shrink-0 bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold px-3 py-2 rounded-xl"
+              >Deteksi</button>
+            </div>
+            <p id="tikwmHostStatus" class="text-[11px] text-white/60">Masukkan username lalu tekan Deteksi untuk mengambil nama dan foto profil.</p>
+          </div>
+
+          <div>
+            <label for="inputHostName" class="block text-white/80 font-semibold mb-1">Nama Host (otomatis dari TikWM, bisa diedit)</label>
+            <input
+              id="inputHostName"
+              type="text"
+              value="E$COBAR777777777777"
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1">Foto Profil Host (Via Galeri)</label>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-2 px-3 rounded-xl text-center transition">
+                <span>🖼️ Upload Foto Profil Host</span>
+                <input id="inputHostAvatar" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="resetHostAvatarBtn" type="button" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-xl text-white/80">
+                Reset ES
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="inputViewerCount" class="block text-white/80 font-semibold mb-1">Penonton Awal</label>
+              <input
+                id="inputViewerCount"
+                type="number"
+                min="0"
+                value="0"
+                class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-[#FE2C55]"
+              />
+            </div>
+            <div>
+              <label for="inputLikeCount" class="block text-white/80 font-semibold mb-1">Tap Layar ❤️ Awal</label>
+              <input
+                id="inputLikeCount"
+                type="number"
+                min="0"
+                value="671"
+                class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-[#FE2C55]"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- BAGIAN 1B: FOTO BARIS ATAS & IKON BAWAH (VIA GALERI, PERMANEN) -->
+        <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-pink-400">
+            1B. Foto Baris Atas &amp; Ikon Bawah (Via Galeri)
+          </h3>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1">
+              Foto Bar Atas (Upload dari Galeri — Auto Green Screen, +Ikuti &amp; Penonton Bisa Diubah)
+            </label>
+            <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
+              <span>🖼️ Pilih Foto Bar Atas dari Galeri</span>
+              <input id="inputTopBarPhoto" type="file" accept="image/*" class="hidden" />
+            </label>
+            <div class="flex items-center gap-2 mt-1.5">
+              <button id="resetTopBarPhotoBtn" type="button" class="w-full bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">
+                ↩ Hapus Foto Bar Atas
+              </button>
+            </div>
+            <p id="topBarPhotoStatus" class="text-[11px] text-emerald-400 mt-1.5">Status: Belum ada foto bar atas (hanya tombol ⌄ &amp; ✕)</p>
+          </div>
+
+          <div class="border-t border-white/10 pt-3">
+            <label class="block text-white/80 font-semibold mb-1">Foto Bar Bawah (Upload Manual dari Galeri)</label>
+            <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
+              <span>🖼️ Pilih Foto Bar Bawah dari Galeri</span>
+              <input id="inputBottomBarPhoto" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="resetBottomBarPhotoBtn" type="button" class="w-full mt-1.5 bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">↩ Hapus Foto Bar Bawah</button>
+            <p id="bottomBarPhotoStatus" class="text-[11px] text-white/60 mt-1.5">Belum ada foto. Area bawah hitam sampai boss upload foto.</p>
+            <p class="text-[10px] text-white/50 mt-1">Foto tersimpan permanen di browser sampai tombol Hapus ditekan. Warna hijau pada gambar akan dibuat transparan.</p>
+          </div>
+          <div class="border-t border-white/10 pt-3">
+            <label class="block text-white/80 font-semibold mb-1">Foto Popup Hadiah (opsional, dari Galeri)</label>
+            <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
+              <span>🖼️ Pilih Foto Popup Hadiah</span>
+              <input id="inputGiftPopupPhoto" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="resetGiftPopupPhotoBtn" type="button" class="w-full mt-1.5 bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">↩ Hapus Foto Popup</button>
+            <p id="giftPopupPhotoStatus" class="text-[11px] text-white/60 mt-1.5">Popup bawaan digunakan sampai boss upload foto popup sendiri.</p>
+            <p class="text-[10px] text-white/50 mt-1">Setelah foto popup dipasang, area hadiah dibagi 4 kolom × 3 baris untuk tombol sentuh.</p>
+          </div>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1">Avatar Penonton Kanan Atas (di samping angka penonton)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
+                  <span>🖼️ Penonton 1 (Badge 4)</span>
+                  <input id="inputViewerAv1" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="resetViewerAv1Btn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
+                  Reset ke Huruf A
+                </button>
+                <p id="viewerAv1Status" class="text-[10px] text-white/60 mt-1">Default: huruf A</p>
+              </div>
+              <div>
+                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
+                  <span>🖼️ Penonton 2 (Badge 3)</span>
+                  <input id="inputViewerAv2" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="resetViewerAv2Btn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
+                  Reset ke Huruf R
+                </button>
+                <p id="viewerAv2Status" class="text-[10px] text-white/60 mt-1">Default: huruf R</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1">Ikon Bawah: Mawar &amp; Kotak Hadiah (di samping Ketik...)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
+                  <span>🖼️ Ikon Mawar</span>
+                  <input id="inputRoseIcon" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="resetRoseIconBtn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
+                  Reset ke Mawar Bawaan
+                </button>
+                <p id="roseIconStatus" class="text-[10px] text-white/60 mt-1">Default: ikon Mawar bawaan</p>
+              </div>
+              <div>
+                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
+                  <span>🖼️ Ikon Kotak Hadiah</span>
+                  <input id="inputGiftIcon" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="resetGiftIconBtn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
+                  Reset ke Kotak Bawaan
+                </button>
+                <p id="giftIconStatus" class="text-[10px] text-white/60 mt-1">Default: ikon Kotak bawaan</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- BAGIAN 2: PENGATURAN PENGIRIM GIFT (BANNER KIRI) -->
+        <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+            2. Pengaturan Pengirim Gift (Banner Kiri)
+          </h3>
+
+          <div>
+            <label for="inputSenderName" class="block text-white/80 font-semibold mb-1">
+              Nama Pengirim Gift
+            </label>
+            <input
+              id="inputSenderName"
+              type="text"
+              value="JEK 0909"
+              placeholder="Contoh: JEK 0909 atau Enigma INVKER"
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-amber-400"
+            />
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <button type="button" data-preset-sender="JEK 0909" class="preset-sender-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                JEK 0909
+              </button>
+              <button type="button" data-preset-sender="Enigma INVKER" class="preset-sender-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                Enigma INVKER
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-white/80 font-semibold mb-1">Logo / Foto Pengirim Gift (Via Galeri)</label>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-2 px-3 rounded-xl text-center transition">
+                <span>🖼️ Pilih Foto Pengirim dari Galeri</span>
+                <input id="inputSenderAvatar" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="resetSenderAvatarBtn" type="button" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-xl text-white/80">
+                Reset
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- BAGIAN 3: VIDEO ANIMASI GIFT PERMANEN (INDEXEDDB) -->
+        <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">
+              3. Video Animasi Gift (Simpan Permanen)
+            </h3>
+            <span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full font-bold">IndexedDB</span>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-black/40 border border-white/10 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img src="https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4fb89af2082a290b37d704e20f4fe729~tplv-obj.webp" alt="Singa" class="w-7 h-7 object-contain" />
+                <div>
+                  <div class="font-bold text-white">Animasi Gift: Singa</div>
+                  <div id="singaVideoStatus" class="text-[10px] text-white/60">Belum ada video tersimpan</div>
+                </div>
+              </div>
+              <button id="deleteSingaVideoBtn" type="button" class="text-[10px] bg-red-500/20 hover:bg-red-500/35 text-red-300 px-2 py-1 rounded-lg hidden">
+                Hapus
+              </button>
+            </div>
+            <label class="block cursor-pointer bg-white/10 hover:bg-white/15 text-center py-1.5 px-3 rounded-lg font-semibold text-white transition">
+              <span>🎬 Upload Video Singa (Permanen)</span>
+              <input id="inputSingaVideo" type="file" accept="video/*" class="hidden" />
+            </label>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-black/40 border border-white/10 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img src="https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/291de897e4a8c3b72c358a9734c5b7d8.png~tplv-obj.webp" alt="Kota Masa Depan" class="w-7 h-7 object-contain" />
+                <div>
+                  <div class="font-bold text-white">Animasi Gift: Paus (Kota Masa Depan)</div>
+                  <div id="kotaVideoStatus" class="text-[10px] text-white/60">Belum ada video tersimpan</div>
+                </div>
+              </div>
+              <button id="deleteKotaVideoBtn" type="button" class="text-[10px] bg-red-500/20 hover:bg-red-500/35 text-red-300 px-2 py-1 rounded-lg hidden">
+                Hapus
+              </button>
+            </div>
+            <label class="block cursor-pointer bg-white/10 hover:bg-white/15 text-center py-1.5 px-3 rounded-lg font-semibold text-white transition">
+              <span>🐋 Upload Video Paus (Permanen)</span>
+              <input id="inputKotaVideo" type="file" accept="video/*" class="hidden" />
+            </label>
+          </div>
+
+          <div>
+            <label for="selectBlendMode" class="block text-white/80 font-semibold mb-1">
+              Mode Latar Video Animasi Gift
+            </label>
+            <select
+              id="selectBlendMode"
+              class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
+            >
+              <option value="screen">Green Screen / Transparan (Hapus Latar Hitam &amp; Hijau)</option>
+              <option value="normal">Normal (Fullscreen Video Biasa)</option>
+            </select>
+          </div>
+        </section>
+      </div>
+
+      <div class="p-3.5 bg-[#1F1F29] border-t border-white/10 flex gap-2">
+        <button
+          id="saveSettingsBtn"
+          type="button"
+          class="flex-1 bg-[#FE2C55] hover:bg-[#e5244a] active:scale-[0.99] text-white font-extrabold py-2.5 rounded-xl shadow-lg transition"
+        >
+          Simpan & Terapkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. INDEXEDDB PERMANENT STORAGE (Untuk Video Animasi, Video Host & Foto)
+     *************************************************************************/
+    const DB_NAME = 'TikTokLiveSimDB_v2';
+    const STORE_NAME = 'mediaStore';
+
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function saveMediaBlob(key, blob) {
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(blob, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getMediaBlob(key) {
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteMediaBlob(key) {
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    /*************************************************************************
+     * 2. DATA HADIAH & STATE APLIKASI
+     *************************************************************************/
+    const SINGA_ICON_URL = 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4fb89af2082a290b37d704e20f4fe729~tplv-obj.webp';
+    const KOTA_ICON_URL = 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/291de897e4a8c3b72c358a9734c5b7d8.png~tplv-obj.webp';
+
+    // Tempelkan isi Base64 asli dari htmlviewer.html.txt ke 3 baris ini jika perlu gambar bawaan asli
+    const DEFAULT_HOST_PHOTO = '';
+    const DEFAULT_ROSE_ICON = '';
+    const DEFAULT_GIFT_ICON = '';
+
+    const GIFTS_CATALOG = [
+      {
+        id: 'singa',
+        name: 'Singa',
+        coins: '29999',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4fb89af2082a290b37d704e20f4fe729~tplv-obj.webp',
+        videoKey: 'gift_video_singa'
+      },
+      {
+        id: 'kota_masa_depan',
+        name: 'Paus',
+        bannerText: 'Paus',
+        coins: '6000',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/291de897e4a8c3b72c358a9734c5b7d8.png~tplv-obj.webp',
+        videoKey: 'gift_video_kota'
+      },
+      {
+        id: 'mawar',
+        name: 'Mawar',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'tiktok_fest',
+        name: 'Live Fest',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/b0b440049293eda3417b84fc38509f9e.png~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'cinta_kamu',
+        name: 'Cinta kamu',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/fc549cf1bc61f9c8a1c97ebab68dced7.png~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'jari_hati',
+        name: 'Jari Hati',
+        coins: '5',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/a4c4dc437fd3a6632aba149769491f49.png~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'senjata_uang',
+        name: 'Senjata Uang',
+        coins: '500',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'sayangi_aku',
+        name: 'Sayangi Aku',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/d56945782445b0b8c8658ed44f894c7b~tplv-resize:258:258.webp',
+        videoKey: null
+      },
+      {
+        id: 'tiktok_logo',
+        name: 'TikTok',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/802a21ae29f9fae5abe3693de9f874bd~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'hebat_banget',
+        name: 'Hebat banget',
+        coins: '1',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/e9cafce8279220ed26016a71076d6a8a.png~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'tangan_hati',
+        name: 'Tangan Hati',
+        coins: '100',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/374dfe46d5b09ce1db19be06202d34f5.png~tplv-obj.webp',
+        videoKey: null
+      },
+      {
+        id: 'donat',
+        name: 'Donat',
+        coins: '30',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp',
+        videoKey: null
+      }
+    ];
+
+    const DEFAULT_SETTINGS = {
+      hostName: 'E$COBAR777777777777',
+      hostUsername: '',
+      hostAvatarUrl: '',
+      senderName: 'JEK 0909',
+      viewerCount: 0,
+      likeCount: 671,
+      blendMode: 'screen'
+    };
+
+    let appSettings = { ...DEFAULT_SETTINGS };
+    let selectedGiftId = 'tiktok_fest';
+    const STARTING_GIFT_COINS = 50000000;
+    let giftCoinBalance = Number(localStorage.getItem('tiktok_live_sim_gift_coins'));
+    if (!Number.isFinite(giftCoinBalance) || giftCoinBalance < 0) giftCoinBalance = STARTING_GIFT_COINS;
+    function formatCoinBalance(value) {
+      if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+      if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
+      return Math.floor(value).toLocaleString('id-ID');
+    }
+    function refreshGiftCoinBalance() {
+      if (els.giftCoinBalance) els.giftCoinBalance.textContent = formatCoinBalance(giftCoinBalance);
+      localStorage.setItem('tiktok_live_sim_gift_coins', String(giftCoinBalance));
+    }
+
+    const objectUrls = {
+      host_video: null,
+      host_photo: null,
+      host_avatar: null,
+      sender_avatar: null,
+      gift_video_singa: null,
+      gift_video_kota: null,
+      viewer_avatar_1: null,
+      viewer_avatar_2: null,
+      icon_rose: null,
+      icon_gift: null,
+      top_bar_photo: null,
+      bottom_bar_photo: null,
+      gift_popup_photo: null
+    };
+
+    // State Combo Beruntun & Banner 3 Detik
+    let activeComboGift = null;
+    let comboCount = 0;
+    let comboTimerInterval = null;
+    let comboTimeRemaining = 0;
+    let bannerFadeTimeout = null;
+    let bannerHideTimeout = null;
+    let fallbackHideTimeout = null;
+    const COMBO_DURATION_MS = 3200;
+    const BANNER_DURATION_MS = 3000; // Banner nama + ikon muncul 3 detik lalu hilang
+    const RING_CIRCUMFERENCE = 248.19;
+
+    /*************************************************************************
+     * 3. REFERENSI ELEMEN DOM
+     *************************************************************************/
+    const els = {
+      phoneFrame: document.getElementById('phoneFrame'),
+      tapCanvasArea: document.getElementById('tapCanvasArea'),
+      hostVideo: document.getElementById('hostVideo'),
+      emptyScreenHint: document.getElementById('emptyScreenHint'),
+      giftOverlayContainer: document.getElementById('giftOverlayContainer'),
+      giftAnimationWrapper: document.getElementById('giftAnimationWrapper'),
+      giftAnimVideo: document.getElementById('giftAnimVideo'),
+      giftAnimCanvas: document.getElementById('giftAnimCanvas'),
+      giftFallbackVisual: document.getElementById('giftFallbackVisual'),
+      giftFallbackCard: document.getElementById('giftFallbackCard'),
+      giftFallbackIcon: document.getElementById('giftFallbackIcon'),
+      giftFallbackTitle: document.getElementById('giftFallbackTitle'),
+
+      hostAvatarImg: document.getElementById('hostAvatarImg'),
+      hostAvatarFallback: document.getElementById('hostAvatarFallback'),
+      displayHostName: document.getElementById('displayHostName'),
+      displayLikeCount: document.getElementById('displayLikeCount'),
+      displayViewerCount: document.getElementById('displayViewerCount'),
+      followBtn: document.getElementById('followBtn'),
+      topChevronSettingsBtn: document.getElementById('topChevronSettingsBtn'),
+      closeLiveBtn: document.getElementById('closeLiveBtn'),
+
+      giftBannerContainer: document.getElementById('giftBannerContainer'),
+      giftBannerCard: document.getElementById('giftBannerCard'),
+      senderAvatarImg: document.getElementById('senderAvatarImg'),
+      senderAvatarFallback: document.getElementById('senderAvatarFallback'),
+      displaySenderName: document.getElementById('displaySenderName'),
+      displayGiftActionText: document.getElementById('displayGiftActionText'),
+      bannerGiftImg: document.getElementById('bannerGiftImg'),
+      bannerGiftEmoji: document.getElementById('bannerGiftEmoji'),
+
+      comboButtonContainer: document.getElementById('comboButtonContainer'),
+      comboCounterPill: document.getElementById('comboCounterPill'),
+      comboProgressRing: document.getElementById('comboProgressRing'),
+      comboTapBtn: document.getElementById('comboTapBtn'),
+
+      chatInput: document.getElementById('chatInput'),
+      quickEmojiBtn: document.getElementById('quickEmojiBtn'),
+      quickRoseBtn: document.getElementById('quickRoseBtn'),
+      openGiftDrawerBtn: document.getElementById('openGiftDrawerBtn'),
+      shareBtn: document.getElementById('shareBtn'),
+      giftDrawerBackdrop: document.getElementById('giftDrawerBackdrop'),
+      giftDrawerDismissArea: document.getElementById('giftDrawerDismissArea'),
+      giftGridContainer: document.getElementById('giftGridContainer'),
+      giftDrawerPanel: document.getElementById('giftDrawerPanel'),
+      customGiftPopupPhoto: document.getElementById('customGiftPopupPhoto'),
+      customGiftPopupHotspots: document.getElementById('customGiftPopupHotspots'),
+      giftCoinBalance: document.getElementById('giftCoinBalance'),
+      bottomRoseHotspot: document.getElementById('bottomRoseHotspot'),
+      bottomGiftHotspot: document.getElementById('bottomGiftHotspot'),
+      bottomShareHotspot: document.getElementById('bottomShareHotspot'),
+
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+      inputHostVideo: document.getElementById('inputHostVideo'),
+      removeHostVideoBtn: document.getElementById('removeHostVideoBtn'),
+      hostPhoto: document.getElementById('hostPhoto'),
+      inputHostPhoto: document.getElementById('inputHostPhoto'),
+      removeHostPhotoBtn: document.getElementById('removeHostPhotoBtn'),
+      hostPhotoStatus: document.getElementById('hostPhotoStatus'),
+      toggleHostSoundBtn: document.getElementById('toggleHostSoundBtn'),
+      hostVideoStatus: document.getElementById('hostVideoStatus'),
+      inputHostName: document.getElementById('inputHostName'),
+      tikwmHostUsername: document.getElementById('tikwmHostUsername'),
+      fetchTikwmHostBtn: document.getElementById('fetchTikwmHostBtn'),
+      tikwmHostStatus: document.getElementById('tikwmHostStatus'),
+      inputHostAvatar: document.getElementById('inputHostAvatar'),
+      resetHostAvatarBtn: document.getElementById('resetHostAvatarBtn'),
+      inputSenderName: document.getElementById('inputSenderName'),
+      inputSenderAvatar: document.getElementById('inputSenderAvatar'),
+      resetSenderAvatarBtn: document.getElementById('resetSenderAvatarBtn'),
+      inputViewerCount: document.getElementById('inputViewerCount'),
+      inputLikeCount: document.getElementById('inputLikeCount'),
+      inputSingaVideo: document.getElementById('inputSingaVideo'),
+      singaVideoStatus: document.getElementById('singaVideoStatus'),
+      deleteSingaVideoBtn: document.getElementById('deleteSingaVideoBtn'),
+      inputKotaVideo: document.getElementById('inputKotaVideo'),
+      kotaVideoStatus: document.getElementById('kotaVideoStatus'),
+      deleteKotaVideoBtn: document.getElementById('deleteKotaVideoBtn'),
+      inputViewerAv1: document.getElementById('inputViewerAv1'),
+      resetViewerAv1Btn: document.getElementById('resetViewerAv1Btn'),
+      viewerAv1Status: document.getElementById('viewerAv1Status'),
+      viewerAv1Img: document.getElementById('viewerAv1Img'),
+      viewerAv1Fallback: document.getElementById('viewerAv1Fallback'),
+      inputViewerAv2: document.getElementById('inputViewerAv2'),
+      resetViewerAv2Btn: document.getElementById('resetViewerAv2Btn'),
+      viewerAv2Status: document.getElementById('viewerAv2Status'),
+      viewerAv2Img: document.getElementById('viewerAv2Img'),
+      viewerAv2Fallback: document.getElementById('viewerAv2Fallback'),
+      inputRoseIcon: document.getElementById('inputRoseIcon'),
+      resetRoseIconBtn: document.getElementById('resetRoseIconBtn'),
+      roseIconStatus: document.getElementById('roseIconStatus'),
+      roseIconImg: document.getElementById('roseIconImg'),
+      roseIconFallback: document.getElementById('roseIconFallback'),
+      inputGiftIcon: document.getElementById('inputGiftIcon'),
+      resetGiftIconBtn: document.getElementById('resetGiftIconBtn'),
+      giftIconStatus: document.getElementById('giftIconStatus'),
+      giftIconImg: document.getElementById('giftIconImg'),
+      giftIconFallback: document.getElementById('giftIconFallback'),
+      topBarPhoto: document.getElementById('topBarPhoto'),
+      bottomBarPhotoWrap: document.getElementById('bottomBarPhotoWrap'),
+      bottomBarPhoto: document.getElementById('bottomBarPhoto'),
+      inputBottomBarPhoto: document.getElementById('inputBottomBarPhoto'),
+      resetBottomBarPhotoBtn: document.getElementById('resetBottomBarPhotoBtn'),
+      bottomBarPhotoStatus: document.getElementById('bottomBarPhotoStatus'),
+      inputGiftPopupPhoto: document.getElementById('inputGiftPopupPhoto'),
+      resetGiftPopupPhotoBtn: document.getElementById('resetGiftPopupPhotoBtn'),
+      giftPopupPhotoStatus: document.getElementById('giftPopupPhotoStatus'),
+      topHeaderRow: document.getElementById('topHeaderRow'),
+      inputTopBarPhoto: document.getElementById('inputTopBarPhoto'),
+      resetTopBarPhotoBtn: document.getElementById('resetTopBarPhotoBtn'),
+      topBarPhotoStatus: document.getElementById('topBarPhotoStatus'),
+      topBarPhotoWrap: document.getElementById('topBarPhotoWrap'),
+      topBarDynamicPill: document.getElementById('topBarDynamicPill'),
+      topBarTextCol: document.getElementById('topBarTextCol'),
+      topBarFollowCapImg: document.getElementById('topBarFollowCapImg'),
+      topBarNameOverlay: document.getElementById('topBarNameOverlay'),
+      topBarLikesOverlay: document.getElementById('topBarLikesOverlay'),
+      topBarLikeCount: document.getElementById('topBarLikeCount'),
+      topBarViewerCountOverlay: document.getElementById('topBarViewerCountOverlay'),
+      selectBlendMode: document.getElementById('selectBlendMode'),
+      toastNotification: document.getElementById('toastNotification')
+    };
+
+    refreshGiftCoinBalance();
+
+    /*************************************************************************
+     * 4. TOAST & ANIMASI LOVE TAP LAYAR
+     *************************************************************************/
+    let toastTimeout = null;
+    function showToast(msg) {
+      els.toastNotification.textContent = msg;
+      els.toastNotification.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        els.toastNotification.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    const HEART_COLORS = ['#FE2C55', '#FF4D79', '#FF85A1', '#25F4EE', '#FFD166'];
+
+    function spawnFloatingHeart(clientX, clientY) {
+      const rect = els.phoneFrame.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      const heart = document.createElement('div');
+      heart.className = 'floating-heart';
+      const color = HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)];
+      const rotStart = `${(Math.random() * 30 - 15).toFixed(0)}deg`;
+      const rotMid = `${(Math.random() * 40 - 20).toFixed(0)}deg`;
+      const rotEnd = `${(Math.random() * 50 - 25).toFixed(0)}deg`;
+      const driftX1 = `${(Math.random() * 40 - 20).toFixed(0)}px`;
+      const driftX2 = `${(Math.random() * 70 - 35).toFixed(0)}px`;
+
+      heart.style.left = `${x}px`;
+      heart.style.top = `${y}px`;
+      heart.style.setProperty('--rot-start', rotStart);
+      heart.style.setProperty('--rot-mid', rotMid);
+      heart.style.setProperty('--rot-end', rotEnd);
+      heart.style.setProperty('--drift-x1', driftX1);
+      heart.style.setProperty('--drift-x2', driftX2);
+
+      heart.innerHTML = `
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="${color}">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      `;
+
+      els.phoneFrame.appendChild(heart);
+      setTimeout(() => heart.remove(), 1200);
+    }
+
+    els.tapCanvasArea.addEventListener('click', (e) => {
+      appSettings.likeCount = (parseInt(appSettings.likeCount, 10) || 0) + 1;
+      if (els.displayLikeCount) els.displayLikeCount.textContent = appSettings.likeCount;
+      if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount;
+      localStorage.setItem('tiktok_live_sim_settings', JSON.stringify(appSettings));
+
+      els.emptyScreenHint.classList.add('hint-off');
+
+      spawnFloatingHeart(e.clientX, e.clientY);
+    });
+
+    /*************************************************************************
+     * 5. RENDER GRID KOTAK HADIAH
+     *************************************************************************/
+    function renderGiftGrid() {
+      els.giftGridContainer.innerHTML = '';
+
+      GIFTS_CATALOG.forEach((gift) => {
+        const isSelected = gift.id === selectedGiftId;
+        const card = document.createElement('div');
+        card.className = `relative flex flex-col items-center justify-between rounded-xl transition cursor-pointer overflow-hidden ${
+          isSelected
+            ? 'bg-[#252530] ring-1 ring-white/15'
+            : 'hover:bg-white/[0.04]'
+        }`;
+
+        const iconHtml =
+          gift.iconType === 'img'
+            ? `<img src="${gift.icon}" alt="${gift.name}" class="w-11 h-11 object-contain drop-shadow-md transition-transform duration-150 ${isSelected ? 'scale-105' : ''}" />`
+            : `<span class="text-[34px] leading-none drop-shadow-md transition-transform duration-150 ${isSelected ? 'scale-105' : ''}">${gift.icon}</span>`;
+
+        if (isSelected) {
+          card.innerHTML = `
+            <div class="pt-2 pb-1 flex flex-col items-center justify-center">
+              <div class="h-11 flex items-center justify-center">${iconHtml}</div>
+              <div class="flex items-center gap-0.5 mt-1 text-[10px] font-bold text-white/95">
+                <span class="w-3 h-3 rounded-full bg-amber-400 text-black text-[8px] font-black flex items-center justify-center">♪</span>
+                <span>${gift.coins}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="send-gift-action w-full bg-[#FE2C55] hover:bg-[#e4244a] active:brightness-90 text-white text-[11px] font-bold py-1.5 text-center transition"
+            >
+              Kirim
+            </button>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="py-2 px-1 flex flex-col items-center justify-center w-full">
+              <div class="h-11 flex items-center justify-center">${iconHtml}</div>
+              <div class="text-[10.5px] font-medium text-white/90 truncate max-w-full mt-1">${gift.name}</div>
+              <div class="flex items-center gap-0.5 mt-0.5 text-[10px] font-semibold text-white/70">
+                <span class="w-3 h-3 rounded-full bg-amber-400 text-black text-[8px] font-black flex items-center justify-center">♪</span>
+                <span>${gift.coins}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (e.target.closest('.send-gift-action')) {
+            closeGiftDrawer();
+            triggerGiftSend(gift);
+            return;
+          }
+          // Menekan ikon/kartu hanya memilih hadiah dan menampilkan tombol Kirim.
+          if (selectedGiftId !== gift.id) {
+            selectedGiftId = gift.id;
+            renderGiftGrid();
+          }
+        });
+
+        els.giftGridContainer.appendChild(card);
+      });
+    }
+
+    function openGiftDrawer() {
+      renderGiftGrid();
+      els.giftDrawerBackdrop.classList.remove('hidden');
+    }
+
+    async function prepareGiftPopupPhoto(blob) {
+      // Foto popup dipertahankan utuh; saldo 50.0M, ikon koin, dan panah pada gambar tidak ditutup.
+      return blob;
+    }
+
+    async function applyGiftPopupPhoto(blob) {
+      if (objectUrls.gift_popup_photo) {
+        URL.revokeObjectURL(objectUrls.gift_popup_photo);
+        objectUrls.gift_popup_photo = null;
+      }
+      if (!blob) {
+        els.customGiftPopupPhoto.removeAttribute('src');
+        els.giftDrawerPanel.classList.remove('custom-popup-active');
+        els.customGiftPopupHotspots.classList.add('hidden');
+        els.giftPopupPhotoStatus.textContent = 'Popup bawaan digunakan sampai boss upload foto popup sendiri.';
+        els.giftPopupPhotoStatus.classList.remove('text-emerald-400');
+        els.giftPopupPhotoStatus.classList.add('text-white/60');
+        return;
+      }
+      try {
+        const cleanBlob = await prepareGiftPopupPhoto(blob);
+        objectUrls.gift_popup_photo = URL.createObjectURL(cleanBlob || blob);
+        els.customGiftPopupPhoto.src = objectUrls.gift_popup_photo;
+        els.giftDrawerPanel.classList.add('custom-popup-active');
+        els.customGiftPopupHotspots.classList.remove('hidden');
+        els.giftPopupPhotoStatus.textContent = `Foto popup tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB). Pilih hadiah lalu tekan Kirim pada foto.`;
+        els.giftPopupPhotoStatus.classList.remove('text-white/60');
+        els.giftPopupPhotoStatus.classList.add('text-emerald-400');
+      } catch (err) {
+        console.error('Gagal merapikan foto popup hadiah:', err);
+        objectUrls.gift_popup_photo = URL.createObjectURL(blob);
+        els.customGiftPopupPhoto.src = objectUrls.gift_popup_photo;
+        els.giftDrawerPanel.classList.add('custom-popup-active');
+        els.customGiftPopupHotspots.classList.remove('hidden');
+      }
+    }
+
+    function closeGiftDrawer() {
+      els.giftDrawerBackdrop.classList.add('hidden');
+    }
+
+    /*************************************************************************
+     * 6. LOGIKA PENGIRIMAN GIFT, BANNER 3 DETIK & TOMBOL COMBO
+     *************************************************************************/
+    function updateComboCounterBadge(num) {
+      els.comboCounterPill.textContent = num;
+      els.comboCounterPill.classList.remove('combo-badge-pop');
+      void els.comboCounterPill.offsetWidth;
+      els.comboCounterPill.classList.add('combo-badge-pop');
+    }
+
+    function hideSenderBannerNow() {
+      clearTimeout(bannerFadeTimeout);
+      clearTimeout(bannerHideTimeout);
+      els.giftBannerContainer.classList.add('hidden');
+      els.giftBannerContainer.classList.remove('opacity-0');
+    }
+
+    function triggerGiftSend(gift) {
+      // Mode simulasi: hadiah tetap bisa dikirim walaupun saldo tidak mencukupi.
+      // Saldo hanya menjadi angka simulasi dan boleh turun sampai negatif.
+      const cost = Math.max(0, parseInt(gift.coins, 10) || 0);
+      giftCoinBalance -= cost;
+      refreshGiftCoinBalance();
+      const isContinuingCombo =
+        activeComboGift && activeComboGift.id === gift.id && comboTimeRemaining > 0;
+
+      if (isContinuingCombo) {
+        comboCount += 1;
+      } else {
+        activeComboGift = gift;
+        comboCount = 1;
+      }
+
+      const senderName = appSettings.senderName || 'JEK 0909';
+      els.displaySenderName.textContent = senderName;
+      els.displayGiftActionText.textContent = `mengirim ${gift.bannerText || gift.name}`;
+
+      if (gift.iconType === 'img') {
+        els.bannerGiftImg.src = gift.icon;
+        els.bannerGiftImg.classList.remove('hidden');
+        els.bannerGiftEmoji.classList.add('hidden');
+      } else {
+        els.bannerGiftEmoji.textContent = gift.icon;
+        els.bannerGiftEmoji.classList.remove('hidden');
+        els.bannerGiftImg.classList.add('hidden');
+      }
+
+      // Saat animasi baru dimulai: tampilkan icon + nama (misal JEK 0909) tepat 3 detik lalu hilang
+      if (!isContinuingCombo) {
+        clearTimeout(bannerFadeTimeout);
+        clearTimeout(bannerHideTimeout);
+        els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
+        els.giftBannerCard.classList.remove('gift-banner-enter');
+        void els.giftBannerCard.offsetWidth;
+        els.giftBannerCard.classList.add('gift-banner-enter');
+
+        bannerFadeTimeout = setTimeout(() => {
+          els.giftBannerContainer.classList.add('opacity-0');
+        }, Math.max(0, BANNER_DURATION_MS - 200));
+
+        bannerHideTimeout = setTimeout(() => {
+          els.giftBannerContainer.classList.add('hidden');
+          els.giftBannerContainer.classList.remove('opacity-0');
+        }, BANNER_DURATION_MS);
+      }
+
+      updateComboCounterBadge(comboCount);
+      els.comboButtonContainer.classList.remove('hidden');
+      startComboCountdown();
+
+      if (!isContinuingCombo) {
+        playGiftAnimationVideo(gift);
+      } else if (gift.videoKey && objectUrls[gift.videoKey]) {
+        if (els.giftOverlayContainer.style.display !== 'block' || els.giftAnimVideo.paused || els.giftAnimVideo.ended) {
+          playGiftAnimationVideo(gift);
+        }
+      } else if (gift.videoKey && !objectUrls[gift.videoKey]) {
+        triggerFallbackGiftVisual(gift);
+      }
+    }
+
+    function triggerFallbackGiftVisual(gift) {
+      clearTimeout(fallbackHideTimeout);
+      stopGiftVideoImmediate();
+      els.giftAnimationWrapper.classList.remove('hidden');
+      els.giftFallbackVisual.classList.remove('hidden');
+      els.giftFallbackVisual.classList.add('flex');
+
+      els.giftFallbackIcon.src = gift.icon;
+      els.giftFallbackTitle.textContent = gift.name;
+
+      els.giftFallbackCard.classList.remove('fallback-gift-anim');
+      void els.giftFallbackCard.offsetWidth;
+      els.giftFallbackCard.classList.add('fallback-gift-anim');
+
+      fallbackHideTimeout = setTimeout(() => {
+        els.giftFallbackVisual.classList.add('hidden');
+        els.giftFallbackVisual.classList.remove('flex');
+        els.giftAnimationWrapper.classList.add('hidden');
+      }, 2800);
+    }
+
+    /*************************************************************************
+     * WEBGL GIFT OVERLAY RENDERER (Utuh Tidak Pecah + Memudar Halus di Atas)
+     *************************************************************************/
+    let gl = null, glProgram = null, glTexture = null, glBuffers = {}, glReady = false;
+    let uTopFadeLoc = null, uSideFadeLoc = null, uMasterAlphaLoc = null, uIsCoverLoc = null;
+    let renderActive = false, renderFrameId = null, lastVideoTime = -1, firstFrameShown = false, textureUploadedOnce = false;
+    let giftVideoGeneration = 0, activeFinishHandler = null, activeSafetyTimer = null, activeLoadTimer = null;
+
+    function initGiftWebGL(canvas) {
+      if (glReady && gl && glProgram && glTexture) return true;
+      try {
+        gl = canvas.getContext('webgl', {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: true,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          powerPreference: 'high-performance'
+        });
+        if (!gl) return false;
+
+        const vs = `attribute vec2 a_pos;attribute vec2 a_tex;varying vec2 v_tex;void main(){gl_Position=vec4(a_pos,0.0,1.0);v_tex=a_tex;}`;
+        const fs = `precision highp float;
+uniform sampler2D u_tex;
+uniform float u_topFade;
+uniform float u_sideFade;
+uniform float u_masterAlpha;
+uniform float u_isCover;
+varying vec2 v_tex;
+
+float getGreenScore(vec3 col) {
+  float maxRB = max(col.r, col.b);
+  float diff = col.g - maxRB;
+  return smoothstep(0.06, 0.22, diff) * smoothstep(0.14, 0.34, col.g);
+}
+
+void main() {
+  vec4 c = texture2D(u_tex, v_tex);
+
+  vec4 s1 = texture2D(u_tex, vec2(0.05, 0.05));
+  vec4 s2 = texture2D(u_tex, vec2(0.95, 0.05));
+  vec4 s3 = texture2D(u_tex, vec2(0.05, 0.95));
+  vec4 s4 = texture2D(u_tex, vec2(0.95, 0.95));
+  vec4 s5 = texture2D(u_tex, vec2(0.50, 0.04));
+  vec4 s6 = texture2D(u_tex, vec2(0.50, 0.96));
+  vec4 s7 = texture2D(u_tex, vec2(0.04, 0.50));
+  vec4 s8 = texture2D(u_tex, vec2(0.96, 0.50));
+
+  float topMask = pow(smoothstep(0.0, max(u_topFade, 0.01), v_tex.y), 1.35);
+  float sideMask = (u_sideFade > 0.001)
+    ? (smoothstep(0.0, u_sideFade, v_tex.x) * (1.0 - smoothstep(1.0 - u_sideFade, 1.0, v_tex.x)))
+    : 1.0;
+  float frameFeather = topMask * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
+
+  float minCornerAlpha = min(min(min(s1.a, s2.a), min(s3.a, s4.a)), min(min(s5.a, s6.a), min(s7.a, s8.a)));
+  if (minCornerAlpha < 0.92) {
+    float a = clamp(c.a, 0.0, 1.0) * frameFeather;
+    gl_FragColor = vec4(c.rgb * a, a);
+    return;
+  }
+
+  float greenScoreCount =
+    step(0.45, getGreenScore(s1.rgb)) +
+    step(0.45, getGreenScore(s2.rgb)) +
+    step(0.45, getGreenScore(s3.rgb)) +
+    step(0.45, getGreenScore(s4.rgb)) +
+    step(0.45, getGreenScore(s5.rgb)) +
+    step(0.45, getGreenScore(s6.rgb)) +
+    step(0.45, getGreenScore(s7.rgb)) +
+    step(0.45, getGreenScore(s8.rgb));
+
+  if (greenScoreCount >= 4.0) {
+    float maxRB = max(c.r, c.b);
+    float greenDiff = c.g - maxRB;
+    float keyMask = smoothstep(0.04, 0.19, greenDiff) * smoothstep(0.11, 0.26, c.g);
+    float alpha = (1.0 - keyMask) * frameFeather;
+
+    float spill = smoothstep(0.01, 0.14, greenDiff);
+    vec3 cleanRgb = c.rgb;
+    cleanRgb.g = mix(c.g, min(c.g, maxRB * 1.02 + 0.012), spill);
+
+    float luma = dot(cleanRgb, vec3(0.299, 0.587, 0.114));
+    cleanRgb = clamp(mix(vec3(luma), cleanRgb, 1.06), 0.0, 1.0);
+
+    gl_FragColor = vec4(cleanRgb * alpha, alpha);
+    return;
+  }
+
+  float l1 = max(s1.r, max(s1.g, s1.b));
+  float l2 = max(s2.r, max(s2.g, s2.b));
+  float l3 = max(s3.r, max(s3.g, s3.b));
+  float l4 = max(s4.r, max(s4.g, s4.b));
+  float l5 = max(s5.r, max(s5.g, s5.b));
+  float l6 = max(s6.r, max(s6.g, s6.b));
+  float l7 = max(s7.r, max(s7.g, s7.b));
+  float l8 = max(s8.r, max(s8.g, s8.b));
+
+  float bgLevel = min(min(min(l1, l2), min(l3, l4)), min(min(l5, l6), min(l7, l8)));
+  float bottomLevel = max(max(l3, l4), l6);
+
+  if (bgLevel > 0.10 || bottomLevel > 0.08) {
+    float sceneMask = (u_isCover > 0.5)
+      ? pow(smoothstep(0.32, 0.54, v_tex.y), 1.30)
+      : pow(smoothstep(0.0, max(u_topFade, 0.28), v_tex.y), 1.35);
+
+    float maxC = max(c.r, max(c.g, c.b));
+    float topBlackFade = (u_isCover > 0.5 && bgLevel <= 0.08)
+      ? mix(smoothstep(0.02, 0.09, maxC), 1.0, smoothstep(0.46, 0.56, v_tex.y))
+      : 1.0;
+
+    float alpha = sceneMask * topBlackFade * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
+    gl_FragColor = vec4(c.rgb * alpha, alpha);
+    return;
+  }
+
+  float blackFloor = clamp(bgLevel + 0.018, 0.020, 0.09);
+  vec3 cleanRgb = max(c.rgb - vec3(blackFloor), vec3(0.0)) / max(1.0 - blackFloor, 0.001);
+  float maxC = max(cleanRgb.r, max(cleanRgb.g, cleanRgb.b));
+
+  float alpha = smoothstep(0.015, 0.26, maxC) * frameFeather;
+  float luma = dot(cleanRgb, vec3(0.299, 0.587, 0.114));
+  cleanRgb = clamp(mix(vec3(luma), cleanRgb, 1.08), 0.0, 1.0);
+
+  gl_FragColor = vec4(cleanRgb * alpha, alpha);
+}`;
+
+        function cs(t, s) {
+          const sh = gl.createShader(t);
+          gl.shaderSource(sh, s);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+            gl.deleteShader(sh);
+            return null;
+          }
+          return sh;
+        }
+
+        const vsh = cs(gl.VERTEX_SHADER, vs), fsh = cs(gl.FRAGMENT_SHADER, fs);
+        if (!vsh || !fsh) return false;
+
+        glProgram = gl.createProgram();
+        gl.attachShader(glProgram, vsh);
+        gl.attachShader(glProgram, fsh);
+        gl.linkProgram(glProgram);
+        gl.deleteShader(vsh);
+        gl.deleteShader(fsh);
+        if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) return false;
+
+        glBuffers.pos = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, glBuffers.pos);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+
+        glBuffers.tex = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, glBuffers.tex);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,1, 1,1, 0,0, 0,0, 1,1, 1,0]), gl.STATIC_DRAW);
+
+        glTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, glTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        gl.useProgram(glProgram);
+        gl.uniform1i(gl.getUniformLocation(glProgram, 'u_tex'), 0);
+        uTopFadeLoc = gl.getUniformLocation(glProgram, 'u_topFade');
+        uSideFadeLoc = gl.getUniformLocation(glProgram, 'u_sideFade');
+        uMasterAlphaLoc = gl.getUniformLocation(glProgram, 'u_masterAlpha');
+        uIsCoverLoc = gl.getUniformLocation(glProgram, 'u_isCover');
+        gl.uniform1f(uTopFadeLoc, 0.28);
+        gl.uniform1f(uSideFadeLoc, 0.0);
+        gl.uniform1f(uMasterAlphaLoc, 1.0);
+        gl.uniform1f(uIsCoverLoc, 1.0);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        glReady = true;
+        return true;
+      } catch (e) {
+        console.error('WebGL error:', e);
+        glReady = false;
+        return false;
+      }
+    }
+
+    function stopGiftRenderer() {
+      renderActive = false;
+      if (renderFrameId !== null) {
+        cancelAnimationFrame(renderFrameId);
+        renderFrameId = null;
+      }
+    }
+
+    function smoothstepJS(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function renderGiftFrame() {
+      if (!renderActive) return;
+      const v = els.giftAnimVideo;
+      const ov = els.giftOverlayContainer;
+
+      if (v.ended) {
+        if (activeFinishHandler) activeFinishHandler();
+        return;
+      }
+
+      if (v.readyState >= v.HAVE_CURRENT_DATA) {
+        const needsUpload = !textureUploadedOnce || v.currentTime !== lastVideoTime;
+        if (needsUpload) lastVideoTime = v.currentTime;
+
+        let masterAlpha = 1.0;
+        if (v.currentTime < 0.10) {
+          masterAlpha *= smoothstepJS(0, 0.10, v.currentTime);
+        }
+        if (v.duration && Number.isFinite(v.duration) && v.duration > 0.45) {
+          const fadeOutDur = Math.min(0.38, v.duration * 0.30);
+          const rem = v.duration - v.currentTime;
+          if (rem < fadeOutDur) {
+            masterAlpha *= smoothstepJS(0, fadeOutDur, rem);
+          }
+        }
+
+        if (glReady && gl) {
+          try {
+            gl.uniform1f(uMasterAlphaLoc, masterAlpha);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.bindTexture(gl.TEXTURE_2D, glTexture);
+            if (needsUpload) {
+              gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+              textureUploadedOnce = true;
+            }
+            if (textureUploadedOnce) gl.drawArrays(gl.TRIANGLES, 0, 6);
+          } catch (e) {
+            if (e && e.name === 'SecurityError') {
+              stopGiftRenderer();
+              ov.classList.add('video-fallback', 'visible');
+              return;
+            }
+            console.error('Render error:', e);
+          }
+        }
+
+        if (textureUploadedOnce && !firstFrameShown) {
+          firstFrameShown = true;
+          ov.classList.remove('fading-out');
+          ov.classList.add('visible');
+        }
+      }
+
+      renderFrameId = requestAnimationFrame(renderGiftFrame);
+    }
+
+    function stopGiftVideoImmediate() {
+      giftVideoGeneration++;
+      clearTimeout(activeSafetyTimer);
+      clearTimeout(activeLoadTimer);
+      activeFinishHandler = null;
+      stopGiftRenderer();
+
+      const v = els.giftAnimVideo;
+      const ov = els.giftOverlayContainer;
+      ov.style.display = 'none';
+      ov.classList.remove('visible', 'video-fallback', 'video-normal', 'fading-out');
+
+      v.onended = null;
+      v.onerror = null;
+      v.onloadedmetadata = null;
+      v.onplaying = null;
+      v.style.objectFit = '';
+      v.style.objectPosition = '';
+      v.style.webkitMaskImage = '';
+      v.style.maskImage = '';
+      try {
+        v.pause();
+        v.muted = true;
+        v.volume = 0;
+        v.removeAttribute('src');
+        v.load();
+      } catch (e) {}
+
+      if (glReady && gl) {
+        try {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        } catch (e) {}
+      }
+    }
+
+    function playGiftAnimationVideo(gift) {
+      if (!gift.videoKey) return;
+
+      const videoUrl = objectUrls[gift.videoKey];
+      if (!videoUrl) {
+        triggerFallbackGiftVisual(gift);
+        return;
+      }
+
+      clearTimeout(fallbackHideTimeout);
+      els.giftFallbackVisual.classList.add('hidden');
+      els.giftFallbackVisual.classList.remove('flex');
+      els.giftAnimationWrapper.classList.remove('hidden');
+      els.tapCanvasArea.classList.remove('host-shrunk');
+
+      const v = els.giftAnimVideo;
+      const c = els.giftAnimCanvas;
+      const ov = els.giftOverlayContainer;
+      const gen = ++giftVideoGeneration;
+      let finished = false;
+
+      clearTimeout(activeSafetyTimer);
+      clearTimeout(activeLoadTimer);
+      stopGiftRenderer();
+      lastVideoTime = -1;
+      firstFrameShown = false;
+      textureUploadedOnce = false;
+
+      function finish() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(activeSafetyTimer);
+        clearTimeout(activeLoadTimer);
+        if (gen !== giftVideoGeneration) return;
+
+        activeFinishHandler = null;
+        ov.classList.remove('visible');
+        ov.classList.add('fading-out');
+
+        setTimeout(() => {
+          if (gen !== giftVideoGeneration) return;
+          stopGiftRenderer();
+          ov.style.display = 'none';
+          ov.classList.remove('video-fallback', 'video-normal', 'fading-out');
+          if (els.giftFallbackVisual.classList.contains('hidden')) {
+            els.giftAnimationWrapper.classList.add('hidden');
+          }
+
+          v.onended = null;
+          v.onerror = null;
+          v.onloadedmetadata = null;
+          v.onplaying = null;
+          v.style.objectFit = '';
+          v.style.objectPosition = '';
+          v.style.webkitMaskImage = '';
+          v.style.maskImage = '';
+          try {
+            v.pause();
+            v.muted = true;
+            v.volume = 0;
+            v.removeAttribute('src');
+            v.load();
+          } catch (e) {}
+
+          if (glReady && gl) {
+            try {
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+            } catch (e) {}
+          }
+        }, 300);
+      }
+
+      activeFinishHandler = finish;
+      ov.style.display = 'block';
+      ov.classList.remove('visible', 'video-fallback', 'video-normal', 'fading-out');
+      v.style.objectFit = '';
+      v.style.objectPosition = '';
+      v.style.webkitMaskImage = '';
+      v.style.maskImage = '';
+
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch (e) {}
+
+      v.muted = false;
+      v.volume = 1;
+      v.playsInline = true;
+
+      const isNormalMode = appSettings.blendMode === 'normal';
+      glReady = isNormalMode ? false : initGiftWebGL(c);
+
+      if (isNormalMode) {
+        ov.classList.add('video-normal');
+        v.onplaying = () => {
+          if (!finished && gen === giftVideoGeneration) ov.classList.add('visible');
+        };
+      } else if (!glReady) {
+        ov.classList.add('video-fallback');
+        v.onplaying = () => {
+          if (!finished && gen === giftVideoGeneration) ov.classList.add('visible');
+        };
+      } else {
+        v.onplaying = null;
+      }
+
+      v.onerror = () => finish();
+      v.onended = () => finish();
+
+      v.onloadedmetadata = async () => {
+        if (finished || gen !== giftVideoGeneration) return;
+
+        const ow = v.videoWidth || 720, oh = v.videoHeight || 1280;
+        const sc = Math.min(1, 1080 / ow, 1920 / oh);
+        const rw = Math.max(1, Math.round(ow * sc)), rh = Math.max(1, Math.round(oh * sc));
+        const videoAspect = ow / oh;
+        const useCover = videoAspect < 0.85;
+
+        c.width = rw;
+        c.height = rh;
+        c.style.width = '100%';
+        c.style.height = '100%';
+        c.style.objectFit = useCover ? 'cover' : 'contain';
+        c.style.objectPosition = 'center bottom';
+
+        if (isNormalMode) {
+          const frameW = ov.clientWidth || 360;
+          const frameH = ov.clientHeight || 640;
+          const containerAspect = frameW / frameH;
+          v.style.objectFit = useCover ? 'cover' : 'contain';
+          v.style.objectPosition = 'center bottom';
+          let topPct = 0;
+          if (!useCover && videoAspect > containerAspect) {
+            const renderedH = frameW / videoAspect;
+            topPct = Math.max(0, ((frameH - renderedH) / frameH) * 100);
+          }
+          const startPct = useCover ? 32 : topPct;
+          const span = useCover ? 24 : 28;
+          const fadeEndPct = Math.min(100, startPct + span);
+          const midPct = startPct + span * 0.50;
+          const maskGrad = `linear-gradient(to bottom, transparent ${startPct.toFixed(1)}%, rgba(0,0,0,0.55) ${midPct.toFixed(1)}%, #000 ${fadeEndPct.toFixed(1)}%, #000 100%)`;
+          v.style.webkitMaskImage = maskGrad;
+          v.style.maskImage = maskGrad;
+        }
+
+        if (glReady && gl) {
+          gl.viewport(0, 0, rw, rh);
+          gl.useProgram(glProgram);
+          gl.uniform1f(uTopFadeLoc, useCover ? 0.14 : 0.28);
+          gl.uniform1f(uSideFadeLoc, 0.0);
+          gl.uniform1f(uMasterAlphaLoc, 0.0);
+          gl.uniform1f(uIsCoverLoc, useCover ? 1.0 : 0.0);
+
+          const pl = gl.getAttribLocation(glProgram, 'a_pos');
+          gl.bindBuffer(gl.ARRAY_BUFFER, glBuffers.pos);
+          gl.enableVertexAttribArray(pl);
+          gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
+
+          const tl = gl.getAttribLocation(glProgram, 'a_tex');
+          gl.bindBuffer(gl.ARRAY_BUFFER, glBuffers.tex);
+          gl.enableVertexAttribArray(tl);
+          gl.vertexAttribPointer(tl, 2, gl.FLOAT, false, 0, 0);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, glTexture);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+
+        try {
+          try {
+            v.muted = false;
+            v.volume = 1;
+            await v.play();
+          } catch (pe) {
+            if (pe && (pe.name === 'NotAllowedError' || pe.name === 'NotSupportedError')) {
+              v.muted = true;
+              v.volume = 0;
+              await v.play();
+            } else {
+              throw pe;
+            }
+          }
+
+          if (finished || gen !== giftVideoGeneration) return;
+
+          if (glReady && gl) {
+            renderActive = true;
+            renderGiftFrame();
+          } else {
+            ov.classList.add('visible');
+          }
+
+          activeSafetyTimer = setTimeout(() => {
+            if (!finished) finish();
+          }, (v.duration && Number.isFinite(v.duration)) ? (v.duration * 1000 + 5000) : 120000);
+        } catch (e) {
+          console.error('Video playback error:', e);
+          finish();
+        }
+      };
+
+      activeLoadTimer = setTimeout(() => {
+        if (!finished && v.readyState < v.HAVE_CURRENT_DATA) finish();
+      }, 20000);
+
+      v.removeAttribute('crossorigin');
+      v.src = videoUrl;
+      v.load();
+    }
+
+    // Tombol X Kanan Atas: Hentikan Animasi & Combo
+    els.closeLiveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearTimeout(fallbackHideTimeout);
+      stopGiftVideoImmediate();
+      els.giftFallbackVisual.classList.add('hidden');
+      els.giftFallbackVisual.classList.remove('flex');
+      els.giftAnimationWrapper.classList.add('hidden');
+      els.tapCanvasArea.classList.remove('host-shrunk');
+      clearInterval(comboTimerInterval);
+      comboTimeRemaining = 0;
+      hideComboButton();
+      hideSenderBannerNow();
+      showToast('Animasi & Combo dihentikan');
+    });
+
+    // Bottom Bar Actions
+    els.openGiftDrawerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openGiftDrawer();
+    });
+
+    els.giftDrawerDismissArea.addEventListener('click', closeGiftDrawer);
+    els.customGiftPopupHotspots.querySelectorAll('[data-popup-gift]').forEach((button) => {
+      button.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const gift = GIFTS_CATALOG[Number(button.dataset.popupGift)];
+        if (!gift) return;
+        // Tap ikon hadiah langsung kirim dan jalankan animasi aslinya.
+        // Tidak ada tahap pilih, kotak selected, atau tombol Kirim tambahan.
+        closeGiftDrawer();
+        triggerGiftSend(gift);
+      });
+    });
+    document.getElementById('customPopupSendHotspot').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gift = GIFTS_CATALOG.find((item) => item.id === selectedGiftId) || GIFTS_CATALOG[0];
+      closeGiftDrawer();
+      triggerGiftSend(gift);
+    });
+    els.bottomRoseHotspot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar');
+      if (roseGift) triggerGiftSend(roseGift);
+    });
+    els.bottomGiftHotspot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openGiftDrawer();
+    });
+    els.bottomShareHotspot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showToast('Siaran LIVE dibagikan!');
+    });
+
+    els.quickRoseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar');
+      if (roseGift) triggerGiftSend(roseGift);
+    });
+
+    els.shareBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showToast('Siaran LIVE dibagikan!');
+    });
+
+    els.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && els.chatInput.value.trim()) {
+        els.chatInput.value = '';
+      }
+    });
+
+    els.quickEmojiBtn.addEventListener('click', () => {
+      const rect = els.phoneFrame.getBoundingClientRect();
+      spawnFloatingHeart(rect.left + rect.width * 0.8, rect.top + rect.height * 0.75);
+    });
+
+    /*************************************************************************
+     * 7. COUNTDOWN RING COMBO & TOMBOL COMBO BERUNTUN
+     *************************************************************************/
+    function hideComboButton() {
+      els.comboButtonContainer.classList.add('hidden');
+      hideSenderBannerNow();
+      activeComboGift = null;
+      comboCount = 0;
+    }
+
+    function startComboCountdown() {
+      clearInterval(comboTimerInterval);
+      comboTimeRemaining = COMBO_DURATION_MS;
+      els.comboProgressRing.style.strokeDashoffset = '0';
+
+      const tickMs = 30;
+      comboTimerInterval = setInterval(() => {
+        comboTimeRemaining -= tickMs;
+        const ratio = Math.max(0, comboTimeRemaining / COMBO_DURATION_MS);
+        const offset = RING_CIRCUMFERENCE * (1 - ratio);
+        els.comboProgressRing.style.strokeDashoffset = offset.toFixed(2);
+
+        if (comboTimeRemaining <= 0) {
+          clearInterval(comboTimerInterval);
+          hideComboButton();
+        }
+      }, tickMs);
+    }
+
+    els.comboTapBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!activeComboGift) return;
+      triggerGiftSend(activeComboGift);
+    });
+
+    let isFollowingHost = false;
+    if (els.followBtn) {
+      els.followBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isFollowingHost = !isFollowingHost;
+        if (isFollowingHost) {
+          els.followBtn.textContent = 'Diikuti';
+          els.followBtn.classList.remove('bg-[#FE2C55]', 'hover:bg-[#e6254b]');
+          els.followBtn.classList.add('bg-white/20', 'hover:bg-white/30');
+          showToast(`Mengikuti ${appSettings.hostName}`);
+        } else {
+          els.followBtn.textContent = '+ Ikuti';
+          els.followBtn.classList.remove('bg-white/20', 'hover:bg-white/30');
+          els.followBtn.classList.add('bg-[#FE2C55]', 'hover:bg-[#e6254b]');
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 8. PENGATURAN, UPLOAD MEDIA & PEMUATAN DATA PERMANEN
+     *************************************************************************/
+    function normalizeTikTokUsername(raw) {
+      const value = String(raw || '').trim();
+      const atMatch = value.match(/tiktok\.com\/@([^/?#]+)/i);
+      return (atMatch ? atMatch[1] : value.replace(/^@+/, '').split(/[/?#\s]/)[0]).trim();
+    }
+
+    async function fetchTikwmJson(url) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function parseTikwmHostProfile(json, requestedUsername) {
+      if (!json || (json.code !== undefined && Number(json.code) !== 0)) return null;
+      const root = json.data || json;
+      const user = root.user || root.user_info || root.userInfo || root;
+      if (!user || typeof user !== 'object') return null;
+
+      const uniqueId = String(
+        user.uniqueId || user.unique_id || user.unique_id_name ||
+        user.username || user.secUid || ''
+      ).replace(/^@+/, '');
+      const nickname = String(
+        user.nickname || user.display_name || user.displayName ||
+        user.name || uniqueId
+      );
+      const avatarValue =
+        user.avatarLarger || user.avatar_larger ||
+        user.avatarMedium || user.avatar_medium ||
+        user.avatarThumb || user.avatar_thumb ||
+        user.avatar || user.avatarUrl || user.avatar_url ||
+        user.profilePictureUrl || user.profile_picture_url || '';
+      const avatar = Array.isArray(avatarValue) ? (avatarValue[0] || '') : avatarValue;
+
+      if (!uniqueId || !nickname || typeof avatar !== 'string' || !avatar) return null;
+      if (uniqueId.toLowerCase() !== requestedUsername.toLowerCase()) return null;
+
+      return { uniqueId, nickname, avatar };
+    }
+
+    async function detectTikwmHost() {
+      const username = normalizeTikTokUsername(els.tikwmHostUsername?.value);
+      if (!username) {
+        if (els.tikwmHostStatus) els.tikwmHostStatus.textContent = 'Masukkan username TikTok terlebih dahulu.';
+        return;
+      }
+
+      const button = els.fetchTikwmHostBtn;
+      const originalText = button?.textContent || 'Deteksi';
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Memuat...';
+      }
+      if (els.tikwmHostStatus) {
+        els.tikwmHostStatus.textContent = `Mengambil profil @${username} dari TikWM...`;
+        els.tikwmHostStatus.className = 'text-[11px] text-amber-300';
+      }
+
+      const endpoint = `https://www.tikwm.com/api/user/info?unique_id=${encodeURIComponent(username)}`;
+      const attempts = [
+        async () => await fetchTikwmJson(endpoint),
+        async () => {
+          const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(endpoint)}`;
+          return await fetchTikwmJson(proxy);
+        },
+        async () => {
+          const proxy = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(endpoint)}`;
+          return await fetchTikwmJson(proxy);
+        }
+      ];
+
+      let profile = null;
+      for (const attempt of attempts) {
+        try {
+          profile = parseTikwmHostProfile(await attempt(), username);
+          if (profile) break;
+        } catch (error) {
+          console.warn('TikWM host lookup attempt failed:', error);
+        }
+      }
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+
+      if (!profile) {
+        if (els.tikwmHostStatus) {
+          els.tikwmHostStatus.textContent = `Profil @${username} belum berhasil dibaca. Periksa username atau coba lagi saat TikWM tersedia.`;
+          els.tikwmHostStatus.className = 'text-[11px] text-red-400';
+        }
+        return;
+      }
+
+      appSettings.hostUsername = profile.uniqueId;
+      appSettings.hostName = profile.nickname;
+      appSettings.hostAvatarUrl = profile.avatar;
+
+      if (els.inputHostName) els.inputHostName.value = profile.nickname;
+      if (els.topBarNameOverlay) els.topBarNameOverlay.textContent = profile.nickname;
+      if (els.displayHostName) els.displayHostName.textContent = profile.nickname;
+
+      if (els.hostAvatarImg) {
+        if (objectUrls.host_avatar) {
+          URL.revokeObjectURL(objectUrls.host_avatar);
+          objectUrls.host_avatar = null;
+        }
+        els.hostAvatarImg.referrerPolicy = 'no-referrer';
+        els.hostAvatarImg.src = profile.avatar;
+        els.hostAvatarImg.classList.remove('hidden');
+      }
+
+      try {
+        localStorage.setItem('tiktok_live_sim_settings', JSON.stringify(appSettings));
+      } catch (error) {
+        console.warn('Profil host tidak dapat disimpan:', error);
+      }
+
+      if (els.tikwmHostStatus) {
+        els.tikwmHostStatus.textContent = `Berhasil: ${profile.nickname} (@${profile.uniqueId})`;
+        els.tikwmHostStatus.className = 'text-[11px] text-emerald-400';
+      }
+      showToast(`Profil host ${profile.nickname} berhasil dimuat dari TikWM.`);
+    }
+
+    function applySettingsToUI() {
+      if (els.displayHostName) els.displayHostName.textContent = appSettings.hostName || DEFAULT_SETTINGS.hostName;
+      if (els.topBarNameOverlay) els.topBarNameOverlay.textContent = appSettings.hostName || DEFAULT_SETTINGS.hostName;
+      const viewerCount = Math.max(0, Number(appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount) || 0);
+      if (els.displayViewerCount) els.displayViewerCount.textContent = viewerCount ? String(viewerCount) : '';
+      if (els.topBarViewerCountOverlay) {
+        els.topBarViewerCountOverlay.textContent = viewerCount ? String(viewerCount) : '';
+        els.topBarViewerCountOverlay.classList.toggle('hidden', viewerCount === 0);
+        els.topBarViewerCountOverlay.classList.toggle('flex', viewerCount > 0);
+      }
+      if (els.displayLikeCount) els.displayLikeCount.textContent = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
+      if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
+      if (els.displaySenderName) els.displaySenderName.textContent = appSettings.senderName || DEFAULT_SETTINGS.senderName;
+
+      els.inputHostName.value = appSettings.hostName || DEFAULT_SETTINGS.hostName;
+      if (els.tikwmHostUsername) els.tikwmHostUsername.value = appSettings.hostUsername || '';
+      els.inputSenderName.value = appSettings.senderName || DEFAULT_SETTINGS.senderName;
+      els.inputViewerCount.value = appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount;
+      els.inputLikeCount.value = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
+      els.selectBlendMode.value = appSettings.blendMode || 'screen';
+
+      if (appSettings.blendMode === 'screen') {
+        els.giftAnimVideo.classList.add('blend-screen');
+      } else {
+        els.giftAnimVideo.classList.remove('blend-screen');
+      }
+    }
+
+    function updateAvatarPreview(key, blob) {
+      if (objectUrls[key]) {
+        URL.revokeObjectURL(objectUrls[key]);
+        objectUrls[key] = null;
+      }
+
+      if (key === 'host_avatar') {
+        if (!els.hostAvatarImg) return;
+        if (blob) {
+          objectUrls.host_avatar = URL.createObjectURL(blob);
+          els.hostAvatarImg.src = objectUrls.host_avatar;
+          els.hostAvatarImg.classList.remove('hidden');
+          if (els.hostAvatarFallback) els.hostAvatarFallback.classList.add('hidden');
+        } else if (appSettings.hostAvatarUrl) {
+          els.hostAvatarImg.src = appSettings.hostAvatarUrl;
+          els.hostAvatarImg.classList.remove('hidden');
+          if (els.hostAvatarFallback) els.hostAvatarFallback.classList.add('hidden');
+        } else {
+          els.hostAvatarImg.src = 'https://cdn.imagetourls.com/uploads/tyImg/g3p87tFW.png';
+          els.hostAvatarImg.classList.remove('hidden');
+          if (els.hostAvatarFallback) els.hostAvatarFallback.classList.add('hidden');
+        }
+      } else if (key === 'sender_avatar') {
+        if (blob) {
+          objectUrls.sender_avatar = URL.createObjectURL(blob);
+          els.senderAvatarImg.src = objectUrls.sender_avatar;
+          els.senderAvatarImg.classList.remove('hidden');
+          els.senderAvatarFallback.classList.add('hidden');
+        } else {
+          els.senderAvatarImg.src = '';
+          els.senderAvatarImg.classList.add('hidden');
+          els.senderAvatarFallback.classList.remove('hidden');
+        }
+      }
+    }
+
+    function updateHostVideoPreview(blob) {
+      if (objectUrls.host_video) {
+        URL.revokeObjectURL(objectUrls.host_video);
+        objectUrls.host_video = null;
+      }
+
+      if (blob) {
+        objectUrls.host_video = URL.createObjectURL(blob);
+        els.hostVideo.src = objectUrls.host_video;
+        els.hostVideo.classList.remove('hidden');
+        els.emptyScreenHint.classList.add('hint-off');
+        els.hostVideoStatus.textContent = `Status: Video Host Aktif (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`;
+        els.hostVideo.play().catch((err) => {
+          console.warn('Autoplay video host tertahan browser:', err);
+        });
+      } else {
+        els.hostVideo.pause();
+        els.hostVideo.removeAttribute('src');
+        els.hostVideo.load();
+        els.hostVideo.classList.add('hidden');
+        els.emptyScreenHint.classList.add('hint-off');
+        els.hostVideoStatus.textContent = 'Status: Belum ada video host';
+      }
+    }
+
+    function updateHostPhotoPreview(blob) {
+      if (objectUrls.host_photo) {
+        URL.revokeObjectURL(objectUrls.host_photo);
+        objectUrls.host_photo = null;
+      }
+
+      if (blob) {
+        objectUrls.host_photo = URL.createObjectURL(blob);
+        els.hostPhoto.src = objectUrls.host_photo;
+        els.hostPhoto.classList.remove('hidden');
+        els.emptyScreenHint.classList.add('hint-off');
+        els.hostPhotoStatus.textContent = `Status: Foto Latar Aktif (${(blob.size / (1024 * 1024)).toFixed(2)} MB)`;
+      } else if (DEFAULT_HOST_PHOTO) {
+        els.hostPhoto.src = DEFAULT_HOST_PHOTO;
+        els.hostPhoto.classList.remove('hidden');
+        els.emptyScreenHint.classList.add('hint-off');
+        els.hostPhotoStatus.textContent = 'Status: Foto Latar Bawaan Aktif (bisa diganti lewat galeri)';
+      } else {
+        els.hostPhoto.removeAttribute('src');
+        els.hostPhoto.classList.add('hidden');
+        els.hostPhotoStatus.textContent = 'Status: Layar hitam default (upload foto latar lewat galeri jika perlu)';
+      }
+    }
+
+    /*************************************************************************
+     * FOTO BAR ATAS: AUTO GREEN SCREEN + PILL, +IKUTI & JUMLAH PENONTON DINAMIS
+     *************************************************************************/
+    let topBarPhotoLayout = null;
+
+    function detectTopBarPhotoLayout(img) {
+      const natW = img.naturalWidth;
+      const natH = img.naturalHeight;
+      if (!natW || !natH) return null;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = natW;
+      canvas.height = natH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      let imageData;
+      try {
+        imageData = ctx.getImageData(0, 0, natW, natH);
+      } catch (err) {
+        console.warn('Gagal membaca piksel foto bar atas:', err);
+        return null;
+      }
+      const px = imageData.data;
+      const idx = (x, y) => (y * natW + x) * 4;
+      const avgOf = (i) => (px[i] + px[i + 1] + px[i + 2]) / 3;
+
+      // 0. Deteksi & hapus latar Green Screen (jika foto berlatar hijau)
+      const probePts = [
+        [2, 2],
+        [natW - 3, 2],
+        [2, natH - 3],
+        [natW - 3, natH - 3],
+        [Math.round(natW * 0.64), Math.round(natH * 0.5)],
+        [Math.round(natW * 0.5), 2]
+      ];
+      const greenSamples = [];
+      for (const [sx, sy] of probePts) {
+        const cx = Math.max(0, Math.min(natW - 1, sx));
+        const cy = Math.max(0, Math.min(natH - 1, sy));
+        const i = idx(cx, cy);
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        if (g > 80 && (g - Math.max(r, b)) > 24) {
+          greenSamples.push([r, g, b]);
+        }
+      }
+
+      if (greenSamples.length >= 2) {
+        const medGreen = (ch) => {
+          const arr = greenSamples.map((s) => s[ch]).sort((a, b) => a - b);
+          return arr[Math.floor(arr.length / 2)];
+        };
+        const gR = medGreen(0), gG = medGreen(1), gB = medGreen(2);
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+          const maxRB = Math.max(r, b);
+          const greenDiff = g - maxRB;
+          const dist = Math.hypot(r - gR, g - gG, b - gB);
+          let key = 0;
+          if (greenDiff > 16 && g > 65) {
+            const k1 = Math.max(0, Math.min(1, (greenDiff - 16) / 36));
+            const k2 = Math.max(0, Math.min(1, (g - 65) / 45));
+            key = k1 * k2;
+          }
+          if (dist < 46 && greenDiff > 14) {
+            key = Math.max(key, Math.max(0, Math.min(1, (46 - dist) / 24)));
+          }
+          if (key > 0.01) {
+            px[i + 3] = Math.round(a * (1 - key));
+            if (key < 0.99) {
+              px[i + 1] = Math.round(g * (1 - key * 0.85) + Math.min(g, maxRB + 3) * (key * 0.85));
+            }
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+      }
+
+      // 1. Deteksi batas tinggi pill maroon dari area tengah pill
+      const isMaroon = (i) => {
+        const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+        return a > 128 && r > 22 && r < 145 && g < 60 && b < 68 && (r - g) >= 12 && (r - b) >= 6;
+      };
+      let pillMinY = natH, pillMaxY = 0, midMaroonCount = 0;
+      const midX0 = Math.round(natW * 0.12), midX1 = Math.round(natW * 0.50);
+      for (let y = 0; y < natH; y++) {
+        for (let x = midX0; x <= midX1; x++) {
+          if (isMaroon(idx(x, y))) {
+            midMaroonCount++;
+            if (y < pillMinY) pillMinY = y;
+            if (y > pillMaxY) pillMaxY = y;
+          }
+        }
+      }
+      if (midMaroonCount < natW * natH * 0.002) {
+        let fallbackURL = null;
+        try { fallbackURL = canvas.toDataURL('image/png'); } catch (e) {}
+        return fallbackURL ? { dataURL: fallbackURL, layout: null } : null;
+      }
+
+      const pillTop = Math.max(0, pillMinY - 2);
+      const pillBot = Math.min(natH - 1, pillMaxY + 2);
+      const pillH = pillBot - pillTop + 1;
+
+      // 2. Deteksi tombol pink "+ Ikuti" secara kontigu kolom-per-kolom
+      const isPinkBtn = (i) => {
+        const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+        return a > 128 && r > 185 && g < 120 && b > 50 && b < 155 && (r - g) > 80;
+      };
+      let btnMinX = -1, btnMaxX = -1, inPinkBtn = false, pinkMissCols = 0;
+      const minPinkRows = Math.max(4, Math.round(pillH * 0.22));
+      const minPinkWidth = Math.max(12, Math.round(natW * 0.05));
+      const btnSearchEnd = Math.round(natW * 0.70);
+
+      for (let x = midX0; x <= btnSearchEnd; x++) {
+        let pinkInCol = 0;
+        for (let y = pillTop; y <= pillBot; y++) {
+          if (isPinkBtn(idx(x, y))) pinkInCol++;
+        }
+        if (!inPinkBtn) {
+          if (pinkInCol >= minPinkRows) {
+            inPinkBtn = true;
+            btnMinX = x;
+            btnMaxX = x;
+            pinkMissCols = 0;
+          }
+        } else {
+          if (pinkInCol >= 2) {
+            btnMaxX = x;
+            pinkMissCols = 0;
+          } else {
+            pinkMissCols++;
+            if (pinkMissCols > 2) {
+              if ((btnMaxX - btnMinX + 1) >= minPinkWidth) {
+                break;
+              }
+              inPinkBtn = false;
+              btnMinX = -1;
+              btnMaxX = -1;
+              pinkMissCols = 0;
+            }
+          }
+        }
+      }
+
+      if (btnMinX < 0 || (btnMaxX - btnMinX + 1) < minPinkWidth) {
+        let fallbackURL = null;
+        try { fallbackURL = canvas.toDataURL('image/png'); } catch (e) {}
+        return fallbackURL ? { dataURL: fallbackURL, layout: null } : null;
+      }
+
+      // Cari ujung bulat kanan pill maroon tepat di kanan tombol + Ikuti
+      let pillRightX = btnMaxX;
+      let maroonMissCols = 0;
+      const rightScanMax = Math.min(natW - 1, btnMaxX + Math.round(natW * 0.025));
+      for (let x = btnMaxX + 1; x <= rightScanMax; x++) {
+        let hasPill = false;
+        for (let y = pillTop + 2; y <= pillBot - 2; y++) {
+          const i = idx(x, y);
+          const r = px[i], g = px[i + 1], a = px[i + 3];
+          if (a > 60 && r > 20 && r < 150 && (r - g) >= 10) {
+            hasPill = true;
+            break;
+          }
+        }
+        if (hasPill) {
+          pillRightX = x;
+          maroonMissCols = 0;
+        } else {
+          maroonMissCols++;
+          if (maroonMissCols >= 2) break;
+        }
+      }
+
+      // 3. Deteksi posisi teks nama & jumlah love di dalam pill
+      const xL = Math.round(natW * 0.088);
+      const xR = btnMinX - 3;
+      const yT = pillTop + 2;
+      const yB = pillBot - 2;
+      if (xR - xL < 10 || yB - yT < 10) {
+        let fallbackURL = null;
+        try { fallbackURL = canvas.toDataURL('image/png'); } catch (e) {}
+        return fallbackURL ? { dataURL: fallbackURL, layout: null } : null;
+      }
+
+      const brightAt = (x, y) => {
+        const i = idx(x, y);
+        return px[i + 3] > 128 && avgOf(i) > 150;
+      };
+
+      const bands = [];
+      let cur = null;
+      for (let y = yT; y <= yB; y++) {
+        let c = 0;
+        for (let x = xL; x <= xR; x++) {
+          if (brightAt(x, y)) c++;
+        }
+        if (c >= 2) {
+          if (!cur) cur = { y0: y, y1: y };
+          else cur.y1 = y;
+        } else if (cur && y - cur.y1 >= 3) {
+          bands.push(cur);
+          cur = null;
+        }
+      }
+      if (cur) bands.push(cur);
+      if (!bands.length) {
+        let fallbackURL = null;
+        try { fallbackURL = canvas.toDataURL('image/png'); } catch (e) {}
+        return fallbackURL ? { dataURL: fallbackURL, layout: null } : null;
+      }
+
+      const bandBox = (band) => {
+        let x0 = xR, x1 = xL, y1 = band.y0;
+        for (let y = band.y0; y <= Math.min(band.y1 + 1, yB); y++) {
+          for (let x = xL; x <= xR; x++) {
+            if (brightAt(x, y)) {
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 < x0) return null;
+        return { x0, y0: band.y0, x1, y1 };
+      };
+
+      const nameBox = bandBox(bands[0]);
+      if (!nameBox || nameBox.y1 - nameBox.y0 < 5) {
+        let fallbackURL = null;
+        try { fallbackURL = canvas.toDataURL('image/png'); } catch (e) {}
+        return fallbackURL ? { dataURL: fallbackURL, layout: null } : null;
+      }
+
+      let likesBox = null;
+      if (bands.length > 1) {
+        const b2 = bandBox(bands[1]);
+        if (b2 && b2.y1 - b2.y0 >= 4 && b2.y0 > nameBox.y1) likesBox = b2;
+      }
+
+      // 4. Cari batas awal elemen kanan (avatar penonton 4 & 3)
+      let firstViewerX = natW - 4;
+      for (let x = pillRightX + 4; x < natW; x++) {
+        let opaqueCount = 0;
+        for (let y = pillTop; y <= pillBot; y++) {
+          if (px[idx(x, y) + 3] > 120) opaqueCount++;
+        }
+        if (opaqueCount >= 3) {
+          firstViewerX = x;
+          break;
+        }
+      }
+      const maxEndX = Math.max(pillRightX + 2, firstViewerX - Math.round(natW * 0.012));
+
+      // 4B. Deteksi pill gelap jumlah penonton (misal "58") di sebelah kanan avatar 4 & 3, lalu hapus angkanya
+      let viewerPill = null;
+      const isDarkNeutral = (i) => {
+        const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+        if (a <= 140) return false;
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        return maxC < 78 && (maxC - minC) <= 22;
+      };
+      const vSearchStart = Math.min(natW - 1, firstViewerX + Math.round(natW * 0.035));
+      const vSearchEnd = Math.round(natW * 0.90);
+      const minDarkRows = Math.max(4, Math.round(pillH * 0.28));
+      const minVPillW = Math.max(10, Math.round(natW * 0.035));
+
+      let bestVPill = null;
+      let curVS = -1, curVE = -1, vMiss = 0;
+      const recordBestVPill = (sX, eX) => {
+        if (sX < 0 || (eX - sX + 1) < minVPillW) return;
+        if (!bestVPill || (eX - sX) >= (bestVPill.eX - bestVPill.sX)) {
+          bestVPill = { sX, eX };
+        }
+      };
+
+      for (let x = vSearchStart; x <= vSearchEnd; x++) {
+        let darkCount = 0, firstDarkY = -1, lastDarkY = -1;
+        for (let y = pillTop; y <= pillBot; y++) {
+          if (isDarkNeutral(idx(x, y))) {
+            darkCount++;
+            if (firstDarkY < 0) firstDarkY = y;
+            lastDarkY = y;
+          }
+        }
+        const spanOk = firstDarkY >= 0 && (lastDarkY - firstDarkY + 1) >= Math.round(pillH * 0.38);
+        if (darkCount >= minDarkRows && spanOk) {
+          if (curVS < 0) curVS = x;
+          curVE = x;
+          vMiss = 0;
+        } else if (curVS >= 0) {
+          vMiss++;
+          if (vMiss > 2) {
+            recordBestVPill(curVS, curVE);
+            curVS = -1;
+            curVE = -1;
+            vMiss = 0;
+          }
+        }
+      }
+      if (curVS >= 0) recordBestVPill(curVS, curVE);
+
+      if (bestVPill) {
+        const vMinX = bestVPill.sX;
+        const vMaxX = bestVPill.eX;
+        let vMinY = natH, vMaxY = 0;
+        const vSamples = [];
+        for (let y = pillTop; y <= pillBot; y++) {
+          for (let x = vMinX; x <= vMaxX; x++) {
+            const i = idx(x, y);
+            if (isDarkNeutral(i)) {
+              if (y < vMinY) vMinY = y;
+              if (y > vMaxY) vMaxY = y;
+              vSamples.push([px[i], px[i + 1], px[i + 2]]);
+            }
+          }
+        }
+        if (vSamples.length > 0 && vMaxY > vMinY) {
+          const medVP = (ch) => {
+            const a = vSamples.map((s) => s[ch]).sort((u, v) => u - v);
+            return a[Math.floor(a.length / 2)];
+          };
+          const vpR = medVP(0), vpG = medVP(1), vpB = medVP(2);
+          const vpAvg = (vpR + vpG + vpB) / 3;
+
+          const txL = Math.min(vMaxX, vMinX + 3);
+          const txR = Math.max(txL, vMaxX - 3);
+          const tyT = Math.min(vMaxY, vMinY + 2);
+          const tyB = Math.max(tyT, vMaxY - 2);
+
+          let vtY0 = tyB, vtY1 = tyT, vtX0 = txR, vtX1 = txL, hasVt = false;
+          for (let y = tyT; y <= tyB; y++) {
+            for (let x = txL; x <= txR; x++) {
+              const i = idx(x, y);
+              if (px[i + 3] > 128 && avgOf(i) > vpAvg + 50) {
+                hasVt = true;
+                if (x < vtX0) vtX0 = x;
+                if (x > vtX1) vtX1 = x;
+                if (y < vtY0) vtY0 = y;
+                if (y > vtY1) vtY1 = y;
+              }
+            }
+          }
+
+          // Hapus seluruh latar pill angka penonton dari foto sumber.
+          // Angka baru akan ditampilkan sebagai teks putih tanpa kapsul/latar hitam.
+          for (let y = Math.max(0, vMinY); y <= Math.min(natH - 1, vMaxY); y++) {
+            for (let x = Math.max(0, vMinX); x <= Math.min(natW - 1, vMaxX); x++) {
+              const i = idx(x, y);
+              px[i + 3] = 0;
+            }
+          }
+
+          const vTextH = hasVt && (vtY1 - vtY0 + 1) >= 4
+            ? (vtY1 - vtY0 + 1)
+            : Math.round((vMaxY - vMinY + 1) * 0.45);
+          const padLeftX = Math.max(vMinX, txL);
+          viewerPill = {
+            leftPct: (padLeftX / natW) * 100,
+            topPct: (vMinY / natH) * 100,
+            widthPct: ((vMaxX - padLeftX + 1) / natW) * 100,
+            heightPct: ((vMaxY - vMinY + 1) / natH) * 100,
+            fontPxBase: vTextH / 0.78
+          };
+        }
+      }
+
+      // 5. Buat potongan vertikal 1px badan pill maroon (sliceCanvas)
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = 1;
+      sliceCanvas.height = pillH;
+      const sliceCtx = sliceCanvas.getContext('2d');
+      const sliceImg = sliceCtx.createImageData(1, pillH);
+      for (let ry = 0; ry < pillH; ry++) {
+        const y = pillTop + ry;
+        const rowPx = [];
+        for (let x = xL; x <= xR; x += 2) {
+          const i = idx(x, y);
+          if (px[i + 3] > 40 && avgOf(i) < 120) {
+            rowPx.push([px[i], px[i + 1], px[i + 2], px[i + 3]]);
+          }
+        }
+        if (!rowPx.length) {
+          for (let x = xL; x <= xR; x += 2) {
+            const i = idx(x, y);
+            if (px[i + 3] > 20 && px[i] >= px[i + 1]) {
+              rowPx.push([px[i], px[i + 1], px[i + 2], px[i + 3]]);
+            }
+          }
+        }
+        const si = ry * 4;
+        if (rowPx.length) {
+          const medCh = (ch) => {
+            const a = rowPx.map((p) => p[ch]).sort((u, v) => u - v);
+            return a[Math.floor(a.length / 2)];
+          };
+          sliceImg.data[si] = medCh(0);
+          sliceImg.data[si + 1] = medCh(1);
+          sliceImg.data[si + 2] = medCh(2);
+          sliceImg.data[si + 3] = medCh(3);
+        } else {
+          sliceImg.data[si] = 0;
+          sliceImg.data[si + 1] = 0;
+          sliceImg.data[si + 2] = 0;
+          sliceImg.data[si + 3] = 0;
+        }
+      }
+      sliceCtx.putImageData(sliceImg, 0, 0);
+
+      // 6. Potong tombol "+ Ikuti" + ujung bulat kanan pill maroon asli dari foto
+      const capStartX = Math.max(xL, btnMinX - Math.round(natW * 0.008));
+      const capEndX = Math.min(firstViewerX - 2, pillRightX + 2);
+      const capW = Math.max(1, capEndX - capStartX + 1);
+      const capCanvas = document.createElement('canvas');
+      capCanvas.width = capW;
+      capCanvas.height = pillH;
+      const capCtx = capCanvas.getContext('2d');
+      const capImg = capCtx.createImageData(capW, pillH);
+      for (let ry = 0; ry < pillH; ry++) {
+        for (let rx = 0; rx < capW; rx++) {
+          const srcI = idx(capStartX + rx, pillTop + ry);
+          const dstI = (ry * capW + rx) * 4;
+          capImg.data[dstI] = px[srcI];
+          capImg.data[dstI + 1] = px[srcI + 1];
+          capImg.data[dstI + 2] = px[srcI + 2];
+          capImg.data[dstI + 3] = px[srcI + 3];
+        }
+      }
+      capCtx.putImageData(capImg, 0, 0);
+
+      // 7. Hapus badan pill & tombol "+ Ikuti" lama di gambar dasar agar tidak ada sisa ekor panjang
+      const pillStartX = Math.max(xL, nameBox.x0 - 2);
+      for (let y = pillTop; y <= pillBot; y++) {
+        for (let x = pillStartX; x <= capEndX; x++) {
+          px[idx(x, y) + 3] = 0;
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+
+      let dataURL = null, sliceDataURL = null, capDataURL = null;
+      try {
+        dataURL = canvas.toDataURL('image/png');
+        sliceDataURL = sliceCanvas.toDataURL('image/png');
+        capDataURL = capCanvas.toDataURL('image/png');
+      } catch (err) {
+        return null;
+      }
+
+      const nameH = nameBox.y1 - nameBox.y0 + 1;
+      const baseFont = nameH / 0.85;
+      const likesFont = likesBox ? (likesBox.y1 - likesBox.y0 + 1) / 1.05 : baseFont * 0.55;
+
+      return {
+        dataURL,
+        layout: {
+          baseFont,
+          likesFontEm: likesFont / baseFont,
+          pillLeftPct: (pillStartX / natW) * 100,
+          pillTopPct: (pillTop / natH) * 100,
+          pillHeightPct: (pillH / natH) * 100,
+          pillMaxWidthPct: ((maxEndX - pillStartX) / natW) * 100,
+          textPadLeftBase: Math.max(1, nameBox.x0 - pillStartX),
+          textPadRightBase: Math.max(4, Math.min(18, capStartX - nameBox.x1)),
+          sliceDataURL,
+          capDataURL,
+          viewerPill
+        }
+      };
+    }
+
+    function applyTopBarPhotoLayout() {
+      const img = els.topBarPhoto;
+      if (!img.naturalWidth || !img.clientWidth) {
+        els.topBarDynamicPill.classList.add('hidden');
+        els.topBarDynamicPill.classList.remove('flex');
+        els.topBarViewerCountOverlay.classList.add('hidden');
+        els.topBarViewerCountOverlay.classList.remove('flex');
+        return;
+      }
+      const scale = img.clientWidth / img.naturalWidth;
+      const viewerCount = Math.max(0, Number(appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount) || 0);
+      if (!topBarPhotoLayout) {
+        // Foto bar atas tanpa pill maroon (seperti referensi terbaru): angka putih di kanan avatar 4/3, sebelum ikon centang.
+        els.topBarDynamicPill.classList.add('hidden');
+        els.topBarDynamicPill.classList.remove('flex');
+        if (viewerCount > 0) {
+          els.topBarViewerCountOverlay.style.left = '79.5%';
+          els.topBarViewerCountOverlay.style.top = '22%';
+          els.topBarViewerCountOverlay.style.width = '8.5%';
+          els.topBarViewerCountOverlay.style.height = '56%';
+          els.topBarViewerCountOverlay.style.fontSize = Math.max(10, img.clientWidth * 0.026).toFixed(2) + 'px';
+          els.topBarViewerCountOverlay.style.background = 'transparent';
+          els.topBarViewerCountOverlay.style.borderRadius = '0';
+          els.topBarViewerCountOverlay.style.textShadow = '0 1px 2px rgba(0,0,0,.65)';
+          els.topBarViewerCountOverlay.classList.remove('hidden');
+          els.topBarViewerCountOverlay.classList.add('flex');
+        } else {
+          els.topBarViewerCountOverlay.classList.add('hidden');
+          els.topBarViewerCountOverlay.classList.remove('flex');
+        }
+        return;
+      }
+      const L = topBarPhotoLayout;
+
+      els.topBarDynamicPill.style.left = L.pillLeftPct.toFixed(3) + '%';
+      els.topBarDynamicPill.style.top = L.pillTopPct.toFixed(3) + '%';
+      els.topBarDynamicPill.style.height = L.pillHeightPct.toFixed(3) + '%';
+      els.topBarDynamicPill.style.maxWidth = L.pillMaxWidthPct.toFixed(3) + '%';
+
+      els.topBarTextCol.style.backgroundImage = `url("${L.sliceDataURL}")`;
+      els.topBarTextCol.style.paddingLeft = (L.textPadLeftBase * scale).toFixed(1) + 'px';
+      els.topBarTextCol.style.paddingRight = (L.textPadRightBase * scale).toFixed(1) + 'px';
+      els.topBarTextCol.style.fontSize = (L.baseFont * scale).toFixed(2) + 'px';
+
+      els.topBarNameOverlay.style.fontSize = '1em';
+      els.topBarLikesOverlay.style.fontSize = L.likesFontEm.toFixed(3) + 'em';
+
+      els.topBarFollowCapImg.src = L.capDataURL;
+
+      els.topBarDynamicPill.classList.remove('hidden');
+      els.topBarDynamicPill.classList.add('flex');
+
+      if (L.viewerPill && viewerCount > 0) {
+        els.topBarViewerCountOverlay.style.left = L.viewerPill.leftPct.toFixed(3) + '%';
+        els.topBarViewerCountOverlay.style.top = L.viewerPill.topPct.toFixed(3) + '%';
+        els.topBarViewerCountOverlay.style.width = L.viewerPill.widthPct.toFixed(3) + '%';
+        els.topBarViewerCountOverlay.style.height = L.viewerPill.heightPct.toFixed(3) + '%';
+        els.topBarViewerCountOverlay.style.fontSize = (L.viewerPill.fontPxBase * scale).toFixed(2) + 'px';
+        els.topBarViewerCountOverlay.style.background = 'transparent';
+        els.topBarViewerCountOverlay.style.borderRadius = '0';
+        els.topBarViewerCountOverlay.style.textShadow = '0 1px 2px rgba(0,0,0,.65)';
+        els.topBarViewerCountOverlay.classList.remove('hidden');
+        els.topBarViewerCountOverlay.classList.add('flex');
+      } else if (viewerCount > 0) {
+        els.topBarViewerCountOverlay.style.left = '79.5%';
+        els.topBarViewerCountOverlay.style.top = '22%';
+        els.topBarViewerCountOverlay.style.width = '8.5%';
+        els.topBarViewerCountOverlay.style.height = '56%';
+        els.topBarViewerCountOverlay.style.fontSize = Math.max(10, img.clientWidth * 0.026).toFixed(2) + 'px';
+        els.topBarViewerCountOverlay.style.background = 'transparent';
+        els.topBarViewerCountOverlay.style.borderRadius = '0';
+        els.topBarViewerCountOverlay.style.textShadow = '0 1px 2px rgba(0,0,0,.65)';
+        els.topBarViewerCountOverlay.classList.remove('hidden');
+        els.topBarViewerCountOverlay.classList.add('flex');
+      } else {
+        els.topBarViewerCountOverlay.classList.add('hidden');
+        els.topBarViewerCountOverlay.classList.remove('flex');
+      }
+    }
+
+    els.topBarPhoto.addEventListener('load', () => {
+      if (els.topBarPhoto.src) applyTopBarPhotoLayout();
+    });
+
+    window.addEventListener('resize', () => {
+      if (topBarPhotoLayout) applyTopBarPhotoLayout();
+    });
+
+    // Foto bar bawah: latar hitam secara default; foto galeri disimpan di IndexedDB.
+    async function makeBottomBarGreenTransparent(blob) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = dataUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const px = frame.data, w = canvas.width, h = canvas.height;
+      const isGreenScreen = (i) => {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        return g > 65 && (g - Math.max(r, b)) > 24 && g > r * 1.16 && g > b * 1.10;
+      };
+      // Flood-fill hanya dari tepi: daun hijau pada ikon mawar tidak ikut terhapus.
+      const seen = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0, tail = 0;
+      const add = (x, y) => {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const n = y * w + x;
+        if (seen[n]) return;
+        seen[n] = 1;
+        const i = n * 4;
+        if (px[i + 3] > 0 && isGreenScreen(i)) queue[tail++] = n;
+      };
+      for (let x = 0; x < w; x++) { add(x, 0); add(x, h - 1); }
+      for (let y = 1; y < h - 1; y++) { add(0, y); add(w - 1, y); }
+      while (head < tail) {
+        const n = queue[head++], x = n % w, y = (n / w) | 0, i = n * 4;
+        // Transparansi penuh pada piksel latar yang tersambung ke tepi.
+        px[i + 3] = 0;
+        add(x - 1, y); add(x + 1, y); add(x, y - 1); add(x, y + 1);
+      }
+      ctx.putImageData(frame, 0, 0);
+      return await new Promise((resolve) => canvas.toBlob((out) => resolve(out), 'image/png'));
+    }
+
+    async function updateBottomBarPhotoPreview(blob) {
+      if (objectUrls.bottom_bar_photo) {
+        URL.revokeObjectURL(objectUrls.bottom_bar_photo);
+        objectUrls.bottom_bar_photo = null;
+      }
+      if (!blob) {
+        els.phoneFrame.classList.remove('bottom-photo-active');
+        els.bottomBarPhoto.removeAttribute('src');
+        els.bottomBarPhotoWrap.classList.add('hidden');
+        els.bottomBarPhotoStatus.textContent = 'Belum ada foto. Area bawah hitam sampai boss upload foto.';
+        els.bottomBarPhotoStatus.classList.remove('text-emerald-400');
+        els.bottomBarPhotoStatus.classList.add('text-white/60');
+        return;
+      }
+      try {
+        const keyedBlob = await makeBottomBarGreenTransparent(blob);
+        objectUrls.bottom_bar_photo = URL.createObjectURL(keyedBlob || blob);
+        els.bottomBarPhoto.src = objectUrls.bottom_bar_photo;
+        els.phoneFrame.classList.add('bottom-photo-active');
+        els.bottomBarPhotoWrap.classList.remove('hidden');
+        els.bottomBarPhotoStatus.textContent = `Foto tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB) — green screen diproses`;
+        els.bottomBarPhotoStatus.classList.remove('text-white/60');
+        els.bottomBarPhotoStatus.classList.add('text-emerald-400');
+      } catch (err) {
+        console.error('Gagal memproses foto bar bawah:', err);
+        objectUrls.bottom_bar_photo = URL.createObjectURL(blob);
+        els.bottomBarPhoto.src = objectUrls.bottom_bar_photo;
+        els.phoneFrame.classList.add('bottom-photo-active');
+        els.bottomBarPhotoWrap.classList.remove('hidden');
+        els.bottomBarPhotoStatus.textContent = 'Foto tersimpan, tetapi penghapusan green screen gagal.';
+      }
+    }
+
+    function updateTopBarPhotoPreview(blob) {
+      if (objectUrls.top_bar_photo) {
+        URL.revokeObjectURL(objectUrls.top_bar_photo);
+        objectUrls.top_bar_photo = null;
+      }
+      topBarPhotoLayout = null;
+      els.topBarDynamicPill.classList.add('hidden');
+      els.topBarDynamicPill.classList.remove('flex');
+      els.topBarViewerCountOverlay.classList.add('hidden');
+      els.topBarViewerCountOverlay.classList.remove('flex');
+
+      if (blob) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const probe = new Image();
+          probe.onload = () => {
+            // Bersihkan angka penonton lama yang kadang ikut tercetak di pojok kiri bawah foto bar.
+            let preparedURL = dataUrl;
+            if (probe.naturalWidth / probe.naturalHeight > 4 && probe.naturalWidth / probe.naturalHeight < 7) {
+              const cleanCanvas = document.createElement('canvas');
+              cleanCanvas.width = probe.naturalWidth;
+              cleanCanvas.height = probe.naturalHeight;
+              const cleanCtx = cleanCanvas.getContext('2d', { willReadFrequently: true });
+              cleanCtx.drawImage(probe, 0, 0);
+              const w = cleanCanvas.width, h = cleanCanvas.height;
+              const area = cleanCtx.getImageData(0, Math.floor(h * 0.72), Math.max(1, Math.floor(w * 0.095)), Math.max(1, h - Math.floor(h * 0.72))).data;
+              let bright = 0;
+              for (let i = 0; i < area.length; i += 4) if (area[i + 3] > 100 && (area[i] + area[i + 1] + area[i + 2]) / 3 > 170) bright++;
+              if (bright > 5) {
+                const sample = cleanCtx.getImageData(Math.min(w - 1, Math.floor(w * 0.13)), Math.min(h - 1, Math.floor(h * 0.86)), 1, 1).data;
+                cleanCtx.fillStyle = `rgb(${sample[0]},${sample[1]},${sample[2]})`;
+                cleanCtx.fillRect(0, Math.floor(h * 0.72), Math.floor(w * 0.095), h - Math.floor(h * 0.72));
+                preparedURL = cleanCanvas.toDataURL('image/png');
+              }
+            }
+            const cleanProbe = new Image();
+            cleanProbe.onload = () => {
+              const result = detectTopBarPhotoLayout(cleanProbe);
+              topBarPhotoLayout = result ? result.layout : null;
+              els.topBarPhoto.src = result ? result.dataURL : preparedURL;
+              els.topBarPhotoWrap.classList.remove('hidden');
+              els.topHeaderRow.classList.add('hidden');
+              applyTopBarPhotoLayout();
+              els.topBarPhotoStatus.textContent = `Tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB) - angka penonton dipasang di samping avatar`;
+              els.topBarPhotoStatus.classList.remove('text-white/60');
+              els.topBarPhotoStatus.classList.add('text-emerald-400');
+            };
+            cleanProbe.onerror = () => {
+              els.topBarPhoto.src = preparedURL;
+              els.topBarPhotoWrap.classList.remove('hidden');
+              els.topHeaderRow.classList.add('hidden');
+            };
+            cleanProbe.src = preparedURL;
+          };
+          probe.onerror = () => {
+            els.topBarPhoto.src = dataUrl;
+            els.topBarPhotoWrap.classList.remove('hidden');
+            els.topHeaderRow.classList.add('hidden');
+          };
+          probe.src = dataUrl;
+        };
+        reader.readAsDataURL(blob);
+      } else {
+        els.topBarPhoto.removeAttribute('src');
+        els.topBarPhotoWrap.classList.add('hidden');
+        els.topHeaderRow.classList.remove('hidden');
+        els.topBarPhotoStatus.textContent = 'Status: Belum ada foto bar atas (hanya tombol ⌄ & ✕)';
+        els.topBarPhotoStatus.classList.remove('text-emerald-400');
+        els.topBarPhotoStatus.classList.add('text-white/60');
+      }
+    }
+
+    els.topBarPhotoWrap.addEventListener('click', () => {
+      openSettingsModal();
+    });
+
+    function updateLiveUiPhotoPreview(key, blob) {
+      if (objectUrls[key]) {
+        URL.revokeObjectURL(objectUrls[key]);
+        objectUrls[key] = null;
+      }
+
+      let img, fallback, statusEl, defaultText, defaultSrc;
+      if (key === 'viewer_avatar_1') {
+        img = els.viewerAv1Img; fallback = els.viewerAv1Fallback; statusEl = els.viewerAv1Status;
+        defaultText = 'Default: huruf A'; defaultSrc = null;
+      } else if (key === 'viewer_avatar_2') {
+        img = els.viewerAv2Img; fallback = els.viewerAv2Fallback; statusEl = els.viewerAv2Status;
+        defaultText = 'Default: huruf R'; defaultSrc = null;
+      } else if (key === 'icon_rose') {
+        img = els.roseIconImg; fallback = els.roseIconFallback; statusEl = els.roseIconStatus;
+        defaultText = 'Default: ikon Mawar bawaan'; defaultSrc = DEFAULT_ROSE_ICON || null;
+      } else {
+        img = els.giftIconImg; fallback = els.giftIconFallback; statusEl = els.giftIconStatus;
+        defaultText = 'Default: ikon Kotak bawaan'; defaultSrc = DEFAULT_GIFT_ICON || null;
+      }
+
+      if (blob) {
+        objectUrls[key] = URL.createObjectURL(blob);
+        if (img) {
+          img.src = objectUrls[key];
+          img.classList.remove('hidden');
+        }
+        if (fallback) fallback.classList.add('hidden');
+        statusEl.textContent = `Tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB)`;
+        statusEl.classList.remove('text-white/60');
+        statusEl.classList.add('text-emerald-400');
+      } else if (defaultSrc) {
+        if (img) {
+          img.src = defaultSrc;
+          img.classList.remove('hidden');
+        }
+        if (fallback) fallback.classList.add('hidden');
+        statusEl.textContent = defaultText;
+        statusEl.classList.remove('text-emerald-400');
+        statusEl.classList.add('text-white/60');
+      } else {
+        if (img) {
+          img.removeAttribute('src');
+          img.classList.add('hidden');
+        }
+        if (fallback) fallback.classList.remove('hidden');
+        statusEl.textContent = defaultText;
+        statusEl.classList.remove('text-emerald-400');
+        statusEl.classList.add('text-white/60');
+      }
+    }
+
+    function updateGiftVideoStatusUI(key, blob) {
+      if (objectUrls[key]) {
+        URL.revokeObjectURL(objectUrls[key]);
+        objectUrls[key] = null;
+      }
+
+      const isSinga = key === 'gift_video_singa';
+      const statusEl = isSinga ? els.singaVideoStatus : els.kotaVideoStatus;
+      const deleteBtn = isSinga ? els.deleteSingaVideoBtn : els.deleteKotaVideoBtn;
+
+      if (blob) {
+        objectUrls[key] = URL.createObjectURL(blob);
+        const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
+        statusEl.textContent = `Tersimpan permanen (${sizeMb} MB)`;
+        statusEl.classList.remove('text-white/60');
+        statusEl.classList.add('text-emerald-400');
+        deleteBtn.classList.remove('hidden');
+      } else {
+        statusEl.textContent = 'Belum ada video tersimpan';
+        statusEl.classList.remove('text-emerald-400');
+        statusEl.classList.add('text-white/60');
+        deleteBtn.classList.add('hidden');
+      }
+    }
+
+    async function loadAllPersistedData() {
+      try {
+        const savedJson = localStorage.getItem('tiktok_live_sim_settings');
+        if (savedJson) {
+          appSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedJson) };
+          // 58 was the old hard-coded demo default; new default starts with no viewer count.
+          if (Number(appSettings.viewerCount) === 58) appSettings.viewerCount = 0;
+        }
+      } catch (err) {
+        console.warn('Gagal membaca pengaturan localStorage:', err);
+      }
+      applySettingsToUI();
+
+      try {
+        const [hostVid, hostPhotoBlob, hostAv, senderAv, singaVid, kotaVid, viewerAv1, viewerAv2, roseIc, giftIc, topBarBlob, bottomBarBlob, giftPopupBlob] = await Promise.all([
+          getMediaBlob('host_video'),
+          getMediaBlob('host_photo'),
+          getMediaBlob('host_avatar'),
+          getMediaBlob('sender_avatar'),
+          getMediaBlob('gift_video_singa'),
+          getMediaBlob('gift_video_kota'),
+          getMediaBlob('viewer_avatar_1'),
+          getMediaBlob('viewer_avatar_2'),
+          getMediaBlob('icon_rose'),
+          getMediaBlob('icon_gift'),
+          getMediaBlob('top_bar_photo'),
+          getMediaBlob('bottom_bar_photo'),
+          getMediaBlob('gift_popup_photo')
+        ]);
+
+        updateHostVideoPreview(hostVid);
+        updateHostPhotoPreview(hostPhotoBlob);
+        updateAvatarPreview('host_avatar', hostAv);
+        if (!hostAv && appSettings.hostAvatarUrl && els.hostAvatarImg) {
+          els.hostAvatarImg.src = appSettings.hostAvatarUrl;
+          els.hostAvatarImg.classList.remove('hidden');
+        }
+        updateAvatarPreview('sender_avatar', senderAv);
+        updateGiftVideoStatusUI('gift_video_singa', singaVid);
+        updateGiftVideoStatusUI('gift_video_kota', kotaVid);
+        updateLiveUiPhotoPreview('viewer_avatar_1', viewerAv1);
+        updateLiveUiPhotoPreview('viewer_avatar_2', viewerAv2);
+        updateLiveUiPhotoPreview('icon_rose', roseIc);
+        updateLiveUiPhotoPreview('icon_gift', giftIc);
+        updateTopBarPhotoPreview(topBarBlob);
+        await updateBottomBarPhotoPreview(bottomBarBlob);
+        applyGiftPopupPhoto(giftPopupBlob);
+      } catch (err) {
+        console.warn('Gagal memuat media tersimpan dari IndexedDB:', err);
+      }
+    }
+
+    function openSettingsModal() {
+      applySettingsToUI();
+      els.settingsModal.classList.remove('hidden');
+      els.settingsModal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      els.settingsModal.classList.add('hidden');
+      els.settingsModal.classList.remove('flex');
+    }
+
+    els.topChevronSettingsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openSettingsModal();
+    });
+
+    els.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+
+    els.settingsModal.addEventListener('click', (e) => {
+      if (e.target === els.settingsModal) {
+        closeSettingsModal();
+      }
+    });
+
+    document.querySelectorAll('.preset-sender-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        els.inputSenderName.value = btn.dataset.presetSender || '';
+      });
+    });
+
+    els.inputHostVideo.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('host_video', file);
+        updateHostVideoPreview(file);
+        showToast('Video Host diperbarui!');
+      } catch (err) {
+        console.error('Gagal menyimpan video host:', err);
+        showToast('Gagal menyimpan video host');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.removeHostVideoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('host_video');
+        updateHostVideoPreview(null);
+        showToast('Video host dihapus (kembali ke foto latar)');
+      } catch (err) {
+        console.error('Gagal menghapus video host:', err);
+      }
+    });
+
+    els.inputHostPhoto.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('host_photo', file);
+        updateHostPhotoPreview(file);
+        showToast('Foto latar layar utama tersimpan!');
+      } catch (err) {
+        console.error('Gagal menyimpan foto latar:', err);
+        showToast('Gagal menyimpan foto latar');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.removeHostPhotoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('host_photo');
+        updateHostPhotoPreview(null);
+        showToast('Foto latar dikembalikan ke bawaan');
+      } catch (err) {
+        console.error('Gagal menghapus foto latar:', err);
+      }
+    });
+
+    els.toggleHostSoundBtn.addEventListener('click', () => {
+      els.hostVideo.muted = !els.hostVideo.muted;
+      els.toggleHostSoundBtn.textContent = els.hostVideo.muted
+        ? '🔇 Suara Host: Mati'
+        : '🔊 Suara Host: Aktif';
+    });
+
+    els.fetchTikwmHostBtn.addEventListener('click', detectTikwmHost);
+
+    els.inputHostAvatar.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('host_avatar', file);
+        updateAvatarPreview('host_avatar', file);
+        showToast('Foto profil host tersimpan!');
+      } catch (err) {
+        console.error('Gagal menyimpan foto profil host:', err);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.resetHostAvatarBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('host_avatar');
+        updateAvatarPreview('host_avatar', null);
+        showToast('Foto profil host direset ke ES');
+      } catch (err) {
+        console.error('Gagal mereset foto profil host:', err);
+      }
+    });
+
+    els.inputSenderAvatar.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('sender_avatar', file);
+        updateAvatarPreview('sender_avatar', file);
+        showToast('Foto pengirim gift tersimpan!');
+      } catch (err) {
+        console.error('Gagal menyimpan foto pengirim:', err);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.resetSenderAvatarBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('sender_avatar');
+        updateAvatarPreview('sender_avatar', null);
+        showToast('Foto pengirim direset');
+      } catch (err) {
+        console.error('Gagal mereset foto pengirim:', err);
+      }
+    });
+
+    els.inputBottomBarPhoto.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('bottom_bar_photo', file);
+        await updateBottomBarPhotoPreview(file);
+        showToast('Foto bar bawah tersimpan permanen!');
+      } catch (err) {
+        console.error('Gagal menyimpan foto bar bawah:', err);
+        showToast('Gagal menyimpan foto bar bawah');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.resetBottomBarPhotoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('bottom_bar_photo');
+        await updateBottomBarPhotoPreview(null);
+        showToast('Foto bar bawah dihapus; area bawah kembali hitam');
+      } catch (err) {
+        console.error('Gagal menghapus foto bar bawah:', err);
+      }
+    });
+
+    els.inputGiftPopupPhoto.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('gift_popup_photo', file);
+        applyGiftPopupPhoto(file);
+        showToast('Foto popup hadiah tersimpan permanen!');
+      } catch (err) {
+        console.error('Gagal menyimpan foto popup hadiah:', err);
+        showToast('Gagal menyimpan foto popup');
+      } finally {
+        e.target.value = '';
+      }
+    });
+    els.resetGiftPopupPhotoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('gift_popup_photo');
+        applyGiftPopupPhoto(null);
+        showToast('Foto popup dihapus; popup bawaan dipakai kembali');
+      } catch (err) {
+        console.error('Gagal menghapus foto popup:', err);
+      }
+    });
+
+    els.inputTopBarPhoto.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('top_bar_photo', file);
+        updateTopBarPhotoPreview(file);
+        showToast('Foto bar atas tersimpan! Ketuk bar atas untuk Pengaturan');
+      } catch (err) {
+        console.error('Gagal menyimpan foto bar atas:', err);
+        showToast('Gagal menyimpan foto bar atas');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.resetTopBarPhotoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('top_bar_photo');
+        updateTopBarPhotoPreview(null);
+        showToast('Foto bar atas dihapus');
+      } catch (err) {
+        console.error('Gagal reset foto bar atas:', err);
+      }
+    });
+
+    const liveUiPhotoHandlers = [
+      ['inputViewerAv1', 'resetViewerAv1Btn', 'viewer_avatar_1', 'Foto penonton 1 tersimpan permanen!', 'Foto penonton 1 direset ke huruf A'],
+      ['inputViewerAv2', 'resetViewerAv2Btn', 'viewer_avatar_2', 'Foto penonton 2 tersimpan permanen!', 'Foto penonton 2 direset ke huruf R'],
+      ['inputRoseIcon', 'resetRoseIconBtn', 'icon_rose', 'Foto ikon Mawar tersimpan permanen!', 'Ikon Mawar dikembalikan ke bawaan'],
+      ['inputGiftIcon', 'resetGiftIconBtn', 'icon_gift', 'Foto ikon Kotak Hadiah tersimpan permanen!', 'Ikon Kotak Hadiah dikembalikan ke bawaan']
+    ];
+
+    liveUiPhotoHandlers.forEach(([inputId, resetBtnId, storeKey, okMsg, resetMsg]) => {
+      els[inputId].addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          await saveMediaBlob(storeKey, file);
+          updateLiveUiPhotoPreview(storeKey, file);
+          showToast(okMsg);
+        } catch (err) {
+          console.error('Gagal menyimpan foto UI live:', err);
+          showToast('Gagal menyimpan foto');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      els[resetBtnId].addEventListener('click', async () => {
+        try {
+          await deleteMediaBlob(storeKey);
+          updateLiveUiPhotoPreview(storeKey, null);
+          showToast(resetMsg);
+        } catch (err) {
+          console.error('Gagal mereset foto UI live:', err);
+        }
+      });
+    });
+
+    els.inputSingaVideo.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('gift_video_singa', file);
+        updateGiftVideoStatusUI('gift_video_singa', file);
+        showToast('Video Singa tersimpan permanen!');
+      } catch (err) {
+        console.error('Gagal menyimpan video Singa:', err);
+        showToast('Gagal menyimpan video Singa');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.deleteSingaVideoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('gift_video_singa');
+        updateGiftVideoStatusUI('gift_video_singa', null);
+        showToast('Video Singa dihapus');
+      } catch (err) {
+        console.error('Gagal menghapus video Singa:', err);
+      }
+    });
+
+    els.inputKotaVideo.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await saveMediaBlob('gift_video_kota', file);
+        updateGiftVideoStatusUI('gift_video_kota', file);
+        showToast('Video Paus tersimpan permanen!');
+      } catch (err) {
+        console.error('Gagal menyimpan video Paus:', err);
+        showToast('Gagal menyimpan video Paus');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.deleteKotaVideoBtn.addEventListener('click', async () => {
+      try {
+        await deleteMediaBlob('gift_video_kota');
+        updateGiftVideoStatusUI('gift_video_kota', null);
+        showToast('Video Paus dihapus');
+      } catch (err) {
+        console.error('Gagal menghapus video Paus:', err);
+      }
+    });
+
+    els.saveSettingsBtn.addEventListener('click', () => {
+      appSettings.hostName = els.inputHostName.value.trim() || DEFAULT_SETTINGS.hostName;
+      appSettings.senderName = els.inputSenderName.value.trim() || DEFAULT_SETTINGS.senderName;
+      appSettings.viewerCount = Math.max(0, parseInt(els.inputViewerCount.value, 10) || 0);
+      appSettings.likeCount = Math.max(0, parseInt(els.inputLikeCount.value, 10) || 0);
+      appSettings.blendMode = els.selectBlendMode.value === 'normal' ? 'normal' : 'screen';
+
+      try {
+        localStorage.setItem('tiktok_live_sim_settings', JSON.stringify(appSettings));
+      } catch (err) {
+        console.warn('Gagal menyimpan pengaturan ke localStorage:', err);
+      }
+
+      applySettingsToUI();
+      closeSettingsModal();
+      showToast('Pengaturan disimpan!');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderGiftGrid();
+      loadAllPersistedData();
+    });
+  </script>
+</body>
+</html>
