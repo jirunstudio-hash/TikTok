@@ -938,6 +938,87 @@
           </div>
         </section>
 
+        <!-- BAGIAN 1A: TAUTKAN LAYAR LIVE ANONIM (EULER API) -->
+        <section class="space-y-2.5 bg-white/[0.03] p-3.5 rounded-xl border border-cyan-500/25">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">
+              1A. Tautkan Layar LIVE Anonim (Euler API)
+            </h3>
+            <span class="text-[10px] bg-cyan-500/15 text-cyan-300 px-2 py-0.5 rounded-full font-bold">Layar Saja</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inputEulerTarget" class="block text-white/80 font-semibold mb-1">Username / Room ID</label>
+              <input
+                id="inputEulerTarget"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="@username atau Room ID"
+                class="w-full bg-black/50 border border-white/15 rounded-xl px-2.5 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+            <div>
+              <label for="inputEulerApiKey" class="block text-white/80 font-semibold mb-1">Euler API Key</label>
+              <input
+                id="inputEulerApiKey"
+                type="password"
+                autocomplete="off"
+                placeholder="API Key EulerStream"
+                class="w-full bg-black/50 border border-white/15 rounded-xl px-2.5 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="inputEulerAuthToken" class="block text-white/80 font-semibold mb-1">
+              Cookies TikTok / OAuth Token <span class="text-white/45 font-normal">(Opsional)</span>
+            </label>
+            <input
+              id="inputEulerAuthToken"
+              type="password"
+              autocomplete="off"
+              placeholder="sessionid=...; tt-target-idc=alisg atau OAuth Token"
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          <div>
+            <label for="inputStreamProxyUrl" class="block text-white/80 font-semibold mb-1">
+              Stream Proxy URL <span class="text-white/45 font-normal">(Opsional, jika video terblokir CORS)</span>
+            </label>
+            <input
+              id="inputStreamProxyUrl"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Contoh: https://proxy-anda.workers.dev/?url="
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 pt-0.5">
+            <button
+              id="connectEulerLiveBtn"
+              type="button"
+              class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-3 rounded-xl transition"
+            >
+              ▶ Tautkan Layar LIVE
+            </button>
+            <button
+              id="disconnectEulerLiveBtn"
+              type="button"
+              class="bg-white/10 hover:bg-red-500/30 text-white/85 font-semibold py-2 px-3 rounded-xl transition hidden"
+            >
+              Putuskan
+            </button>
+          </div>
+          <p id="eulerLiveStatus" class="text-[11px] text-white/60">
+            Menampilkan layar video LIVE secara anonim di tempat video host (tanpa mengubah komen/gift simulator).
+          </p>
+        </section>
+
         <!-- BAGIAN 1B: FOTO BARIS ATAS & IKON BAWAH (VIA GALERI, PERMANEN) -->
         <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
           <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-pink-400">
