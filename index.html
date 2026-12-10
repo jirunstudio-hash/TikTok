@@ -1736,6 +1736,7 @@
       updateComboCounterBadge(comboCount);
       els.comboButtonContainer.classList.remove('hidden');
       startComboCountdown();
+      recordOrUpdateGiftHistory(gift, comboCount, isContinuingCombo);
 
       if (!isContinuingCombo) {
         playGiftAnimationVideo(gift);
