@@ -1509,7 +1509,7 @@
       }, 2200);
     }
 
-    const HEART_COLORS = ['#FE2C55', '#FF4D79', '#FF85A1', '#25F4EE', '#FFD166'];
+    const HEART_COLORS = ['#FE2C55', '#FF1F45', '#F41B3F', '#E8173A'];
 
     function spawnFloatingHeart(clientX, clientY) {
       const rect = els.phoneFrame.getBoundingClientRect();
@@ -1519,14 +1519,16 @@
       const heart = document.createElement('div');
       heart.className = 'floating-heart';
       const color = HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)];
-      const rotStart = `${(Math.random() * 30 - 15).toFixed(0)}deg`;
-      const rotMid = `${(Math.random() * 40 - 20).toFixed(0)}deg`;
-      const rotEnd = `${(Math.random() * 50 - 25).toFixed(0)}deg`;
-      const driftX1 = `${(Math.random() * 40 - 20).toFixed(0)}px`;
-      const driftX2 = `${(Math.random() * 70 - 35).toFixed(0)}px`;
+      const size = Math.floor(34 + Math.random() * 9);
+      const rotStart = `${(Math.random() * 28 - 14).toFixed(0)}deg`;
+      const rotMid = `${(Math.random() * 36 - 18).toFixed(0)}deg`;
+      const rotEnd = `${(Math.random() * 44 - 22).toFixed(0)}deg`;
+      const driftX1 = `${(Math.random() * 34 - 17).toFixed(0)}px`;
+      const driftX2 = `${(Math.random() * 58 - 29).toFixed(0)}px`;
 
       heart.style.left = `${x}px`;
       heart.style.top = `${y}px`;
+      heart.style.filter = 'drop-shadow(0 3px 10px rgba(254, 44, 85, 0.55))';
       heart.style.setProperty('--rot-start', rotStart);
       heart.style.setProperty('--rot-mid', rotMid);
       heart.style.setProperty('--rot-end', rotEnd);
@@ -1534,7 +1536,7 @@
       heart.style.setProperty('--drift-x2', driftX2);
 
       heart.innerHTML = `
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="${color}">
+        <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}">
           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
         </svg>
       `;
@@ -1543,7 +1545,9 @@
       setTimeout(() => heart.remove(), 1200);
     }
 
-    els.tapCanvasArea.addEventListener('click', (e) => {
+    els.tapCanvasArea.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+
       appSettings.likeCount = (parseInt(appSettings.likeCount, 10) || 0) + 1;
       if (els.displayLikeCount) els.displayLikeCount.textContent = appSettings.likeCount;
       if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount;
@@ -1553,7 +1557,6 @@
 
       spawnFloatingHeart(e.clientX, e.clientY);
     });
-
     /*************************************************************************
      * 5. RENDER GRID KOTAK HADIAH
      *************************************************************************/
