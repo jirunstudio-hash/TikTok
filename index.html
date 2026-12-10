@@ -162,6 +162,128 @@
       flex-shrink: 0;
     }
 
+    @keyframes feedCommentUp {
+      0% {
+        opacity: 0;
+        transform: translateY(18px);
+        max-height: 0px;
+        margin-top: 0px;
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        max-height: 82px;
+        margin-top: 7px;
+      }
+    }
+
+    /* Baris Komentar Aktif (Tanpa Ikon Segitiga Angka 3) */
+    .feed-comment-item {
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      animation: feedCommentUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .feed-comment-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      overflow: hidden;
+      flex-shrink: 0;
+      margin-top: 1px;
+      background: rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .feed-comment-body {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      font-size: 12.5px;
+      line-height: 1.25;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    .feed-comment-name {
+      color: rgba(255, 255, 255, 0.64);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+
+    .feed-comment-text {
+      color: #ffffff;
+      font-weight: 500;
+      word-break: break-word;
+      line-height: 1.28;
+      margin-top: 1px;
+    }
+
+    /* Baris Bekas Gift (Contoh: Enigma INVKER mengirim Singa × 30) */
+    .feed-gift-item {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      animation: feedCommentUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .feed-gift-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .feed-gift-text {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-width: 0;
+      font-size: 12.5px;
+      line-height: 1.25;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    .feed-gift-sender {
+      color: rgba(255, 255, 255, 0.64);
+      font-weight: 500;
+      max-width: 115px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .feed-gift-icon {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .feed-gift-count {
+      color: #ffffff;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     /* Animasi Masuk Banner Pengirim Gift (Kiri Tengah) */
     @keyframes bannerSlideIn {
       0% {
