@@ -237,6 +237,26 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    .settings-modal-card {
+      max-height: 90%;
+      max-height: 90vh;
+      max-height: 90dvh;
+    }
+
+    .settings-scroll-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
   </style>
 </head>
 <body>
