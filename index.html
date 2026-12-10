@@ -2409,61 +2409,138 @@ void main() {
     /*************************************************************************
      * 8. PENGATURAN, UPLOAD MEDIA & PEMUATAN DATA PERMANEN
      *************************************************************************/
-    function normalizeTikTokUsername(raw) {
+    function normalizeTikTokInput(raw) {
       const value = String(raw || '').trim();
+      const isVideoUrl = /tiktok\.com\/.*\/video\/|vt\.tiktok\.com\/|vm\.tiktok\.com\//i.test(value);
       const atMatch = value.match(/tiktok\.com\/@([^/?#]+)/i);
-      return (atMatch ? atMatch[1] : value.replace(/^@+/, '').split(/[/?#\s]/)[0]).trim();
+      const username = (atMatch ? atMatch[1] : value.replace(/^@+/, '').split(/[/?#\s]/)[0]).trim();
+      return { raw: value, username, isVideoUrl };
     }
 
-    async function fetchTikwmJson(url) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      try {
-        const response = await fetch(url, {
-          method: 'GET',
-          headers: { 'Accept': 'application/json' },
-          cache: 'no-store',
-          signal: controller.signal
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return await response.json();
-      } finally {
-        clearTimeout(timer);
-      }
+    function normalizeTikwmUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      const trimmed = url.trim();
+      if (trimmed.startsWith('//')) return `https:${trimmed}`;
+      if (trimmed.startsWith('/')) return `https://www.tikwm.com${trimmed}`;
+      return trimmed;
     }
 
-    function parseTikwmHostProfile(json, requestedUsername) {
-      if (!json || (json.code !== undefined && Number(json.code) !== 0)) return null;
-      const root = json.data || json;
-      const user = root.user || root.user_info || root.userInfo || root;
-      if (!user || typeof user !== 'object') return null;
-
-      const uniqueId = String(
-        user.uniqueId || user.unique_id || user.unique_id_name ||
-        user.username || user.secUid || ''
-      ).replace(/^@+/, '');
-      const nickname = String(
-        user.nickname || user.display_name || user.displayName ||
-        user.name || uniqueId
-      );
-      const avatarValue =
+    function extractTikwmAvatar(user) {
+      if (!user || typeof user !== 'object') return '';
+      const rawVal =
         user.avatarLarger || user.avatar_larger ||
         user.avatarMedium || user.avatar_medium ||
         user.avatarThumb || user.avatar_thumb ||
         user.avatar || user.avatarUrl || user.avatar_url ||
         user.profilePictureUrl || user.profile_picture_url || '';
-      const avatar = Array.isArray(avatarValue) ? (avatarValue[0] || '') : avatarValue;
+      if (typeof rawVal === 'string') return normalizeTikwmUrl(rawVal);
+      if (Array.isArray(rawVal)) return normalizeTikwmUrl(rawVal[0] || '');
+      if (rawVal && typeof rawVal === 'object') {
+        if (Array.isArray(rawVal.url_list) && rawVal.url_list[0]) return normalizeTikwmUrl(rawVal.url_list[0]);
+        if (typeof rawVal.url === 'string') return normalizeTikwmUrl(rawVal.url);
+      }
+      return '';
+    }
 
-      if (!uniqueId || !nickname || typeof avatar !== 'string' || !avatar) return null;
-      if (uniqueId.toLowerCase() !== requestedUsername.toLowerCase()) return null;
+    async function fetchTikwmJson(url, options = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8500);
+      try {
+        const response = await fetch(url, {
+          method: options.method || 'GET',
+          headers: options.headers || { 'Accept': 'application/json' },
+          body: options.body || undefined,
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const text = await response.text();
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.contents === 'string') {
+          return JSON.parse(parsed.contents);
+        }
+        return parsed;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
-      return { uniqueId, nickname, avatar };
+    function extractUserObjToProfile(user, requestedUsername, strictMatch = true) {
+      if (!user || typeof user !== 'object') return null;
+      const uniqueId = String(
+        user.uniqueId || user.unique_id || user.unique_id_name ||
+        user.username || ''
+      ).replace(/^@+/, '').trim();
+      const nickname = String(
+        user.nickname || user.display_name || user.displayName ||
+        user.name || uniqueId || ''
+      ).trim();
+      const avatar = extractTikwmAvatar(user);
+
+      if (!nickname || !avatar) return null;
+      if (strictMatch && requestedUsername && uniqueId && uniqueId.toLowerCase() !== requestedUsername.toLowerCase()) {
+        return null;
+      }
+      return {
+        uniqueId: uniqueId || requestedUsername,
+        nickname,
+        avatar
+      };
+    }
+
+    function parseTikwmHostProfile(json, requestedUsername, isVideoUrl = false) {
+      if (!json || (json.code !== undefined && Number(json.code) !== 0)) return null;
+      const root = json.data || json;
+      if (!root || typeof root !== 'object') return null;
+
+      // 1. Format /api/user/info atau /api/?url=... (author)
+      const directCandidate = root.user || root.user_info || root.userInfo || root.author || root;
+      const directProfile = extractUserObjToProfile(directCandidate, requestedUsername, !isVideoUrl);
+      if (directProfile) return directProfile;
+
+      // 2. Format /api/user/posts
+      if (Array.isArray(root.videos) && root.videos.length > 0 && root.videos[0]?.author) {
+        const postProfile = extractUserObjToProfile(root.videos[0].author, requestedUsername, true);
+        if (postProfile) return postProfile;
+      }
+
+      // 3. Format /api/user/search
+      const list = Array.isArray(root.user_list) ? root.user_list : (Array.isArray(root) ? root : []);
+      for (const item of list) {
+        const u = item?.user || item;
+        const p = extractUserObjToProfile(u, requestedUsername, true);
+        if (p) return p;
+      }
+      return null;
+    }
+
+    async function fetchAvatarBlobWithFallback(avatarUrl) {
+      const candidates = [
+        avatarUrl,
+        `https://corsproxy.io/?url=${encodeURIComponent(avatarUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(avatarUrl)}`
+      ];
+      for (const src of candidates) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const res = await fetch(src, { cache: 'no-store', signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          if (blob && blob.size > 100 && blob.type.startsWith('image/')) {
+            return blob;
+          }
+        } catch (e) {}
+      }
+      return null;
     }
 
     async function detectTikwmHost() {
-      const username = normalizeTikTokUsername(els.tikwmHostUsername?.value);
-      if (!username) {
-        if (els.tikwmHostStatus) els.tikwmHostStatus.textContent = 'Masukkan username TikTok terlebih dahulu.';
+      const input = normalizeTikTokInput(els.tikwmHostUsername?.value);
+      const username = input.username;
+      if (!input.raw) {
+        if (els.tikwmHostStatus) els.tikwmHostStatus.textContent = 'Masukkan username atau link TikTok terlebih dahulu.';
         return;
       }
 
@@ -2474,41 +2551,55 @@ void main() {
         button.textContent = 'Memuat...';
       }
       if (els.tikwmHostStatus) {
-        els.tikwmHostStatus.textContent = `Mengambil profil @${username} dari TikWM...`;
+        els.tikwmHostStatus.textContent = input.isVideoUrl
+          ? 'Mengambil profil host dari link TikTok via TikWM...'
+          : `Mengambil profil @${username} dari TikWM...`;
         els.tikwmHostStatus.className = 'text-[11px] text-amber-300';
       }
 
-      const endpoint = `https://www.tikwm.com/api/user/info?unique_id=${encodeURIComponent(username)}`;
-      const attempts = [
-        async () => await fetchTikwmJson(endpoint),
-        async () => {
-          const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(endpoint)}`;
-          return await fetchTikwmJson(proxy);
-        },
-        async () => {
-          const proxy = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(endpoint)}`;
-          return await fetchTikwmJson(proxy);
-        }
-      ];
+      const endpoints = input.isVideoUrl
+        ? [`https://www.tikwm.com/api/?url=${encodeURIComponent(input.raw)}`]
+        : [
+            `https://www.tikwm.com/api/user/info?unique_id=${encodeURIComponent(username)}`,
+            `https://www.tikwm.com/api/user/posts?unique_id=${encodeURIComponent(username)}&count=1`,
+            `https://tikwm.com/api/user/info?unique_id=${encodeURIComponent(username)}`,
+            `https://www.tikwm.com/api/user/search?keywords=${encodeURIComponent(username)}&count=5`
+          ];
+
+      const attempts = [];
+      if (!input.isVideoUrl) {
+        attempts.push(() => fetchTikwmJson('https://www.tikwm.com/api/user/info/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+          body: `unique_id=${encodeURIComponent(username)}`
+        }));
+      }
+      for (const ep of endpoints) {
+        attempts.push(() => fetchTikwmJson(ep));
+      }
+      for (const ep of endpoints.slice(0, 2)) {
+        attempts.push(() => fetchTikwmJson(`https://corsproxy.io/?url=${encodeURIComponent(ep)}`));
+        attempts.push(() => fetchTikwmJson(`https://api.allorigins.win/get?url=${encodeURIComponent(ep)}`));
+        attempts.push(() => fetchTikwmJson(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(ep)}`));
+      }
 
       let profile = null;
       for (const attempt of attempts) {
         try {
-          profile = parseTikwmHostProfile(await attempt(), username);
+          profile = parseTikwmHostProfile(await attempt(), username, input.isVideoUrl);
           if (profile) break;
         } catch (error) {
           console.warn('TikWM host lookup attempt failed:', error);
         }
       }
 
-      if (button) {
-        button.disabled = false;
-        button.textContent = originalText;
-      }
-
       if (!profile) {
+        if (button) {
+          button.disabled = false;
+          button.textContent = originalText;
+        }
         if (els.tikwmHostStatus) {
-          els.tikwmHostStatus.textContent = `Profil @${username} belum berhasil dibaca. Periksa username atau coba lagi saat TikWM tersedia.`;
+          els.tikwmHostStatus.textContent = `Profil @${username || 'akun'} belum berhasil dibaca. Cek username/koneksi atau coba pakai link video TikTok host.`;
           els.tikwmHostStatus.className = 'text-[11px] text-red-400';
         }
         return;
@@ -2518,18 +2609,23 @@ void main() {
       appSettings.hostName = profile.nickname;
       appSettings.hostAvatarUrl = profile.avatar;
 
+      if (els.tikwmHostUsername) els.tikwmHostUsername.value = profile.uniqueId;
       if (els.inputHostName) els.inputHostName.value = profile.nickname;
       if (els.topBarNameOverlay) els.topBarNameOverlay.textContent = profile.nickname;
       if (els.displayHostName) els.displayHostName.textContent = profile.nickname;
 
-      if (els.hostAvatarImg) {
-        if (objectUrls.host_avatar) {
-          URL.revokeObjectURL(objectUrls.host_avatar);
-          objectUrls.host_avatar = null;
-        }
-        els.hostAvatarImg.referrerPolicy = 'no-referrer';
-        els.hostAvatarImg.src = profile.avatar;
-        els.hostAvatarImg.classList.remove('hidden');
+      // Simpan foto profil ke IndexedDB agar permanen & tidak terblokir saat link CDN kedaluwarsa
+      const avatarBlob = await fetchAvatarBlobWithFallback(profile.avatar);
+      if (avatarBlob) {
+        try {
+          await saveMediaBlob('host_avatar', avatarBlob);
+        } catch (err) {}
+        updateAvatarPreview('host_avatar', avatarBlob);
+      } else {
+        try {
+          await deleteMediaBlob('host_avatar');
+        } catch (err) {}
+        updateAvatarPreview('host_avatar', null);
       }
 
       try {
@@ -2538,11 +2634,26 @@ void main() {
         console.warn('Profil host tidak dapat disimpan:', error);
       }
 
-      if (els.tikwmHostStatus) {
-        els.tikwmHostStatus.textContent = `Berhasil: ${profile.nickname} (@${profile.uniqueId})`;
-        els.tikwmHostStatus.className = 'text-[11px] text-emerald-400';
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
       }
-      showToast(`Profil host ${profile.nickname} berhasil dimuat dari TikWM.`);
+
+      if (els.tikwmHostStatus) {
+        const previewSrc = objectUrls.host_avatar || profile.avatar;
+        els.tikwmHostStatus.className = 'text-[11px] text-emerald-400 flex items-center gap-2 mt-1';
+        els.tikwmHostStatus.innerHTML = '';
+        const avImg = document.createElement('img');
+        avImg.src = previewSrc;
+        avImg.referrerPolicy = 'no-referrer';
+        avImg.alt = profile.nickname;
+        avImg.className = 'w-6 h-6 rounded-full object-cover border border-white/30 shrink-0';
+        const infoSpan = document.createElement('span');
+        infoSpan.textContent = `Berhasil: ${profile.nickname} (@${profile.uniqueId})`;
+        els.tikwmHostStatus.appendChild(avImg);
+        els.tikwmHostStatus.appendChild(infoSpan);
+      }
+      showToast(`Profil host ${profile.nickname} berhasil dimuat!`);
     }
 
     function applySettingsToUI() {
