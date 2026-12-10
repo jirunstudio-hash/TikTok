@@ -4447,9 +4447,392 @@ void main() {
       }, 3000);
     }
 
+    const EULER_STORAGE_KEY = 'tiktok_live_sim_euler_cfg';
+    let eulerSocket = null;
+    let eulerHlsPlayer = null;
+    let eulerMpegtsPlayer = null;
+    let eulerLiveActive = false;
+
+    function loadEulerConfig() {
+      try {
+        const raw = localStorage.getItem(EULER_STORAGE_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (els.inputEulerTarget) els.inputEulerTarget.value = cfg.target || '';
+        if (els.inputEulerApiKey) els.inputEulerApiKey.value = cfg.apiKey || '';
+        if (els.inputEulerAuthToken) els.inputEulerAuthToken.value = cfg.authToken || '';
+        if (els.inputStreamProxyUrl) els.inputStreamProxyUrl.value = cfg.proxyUrl || '';
+      } catch (e) {}
+    }
+
+    function saveEulerConfig() {
+      try {
+        localStorage.setItem(EULER_STORAGE_KEY, JSON.stringify({
+          target: els.inputEulerTarget?.value.trim() || '',
+          apiKey: els.inputEulerApiKey?.value.trim() || '',
+          authToken: els.inputEulerAuthToken?.value.trim() || '',
+          proxyUrl: els.inputStreamProxyUrl?.value.trim() || ''
+        }));
+      } catch (e) {}
+    }
+
+    function setEulerStatus(msg, tone = 'muted') {
+      if (!els.eulerLiveStatus) return;
+      els.eulerLiveStatus.textContent = msg;
+      const cls = tone === 'ok' ? 'text-emerald-400'
+        : tone === 'warn' ? 'text-amber-300'
+        : tone === 'err' ? 'text-red-400'
+        : 'text-white/60';
+      els.eulerLiveStatus.className = `text-[11px] ${cls}`;
+    }
+
+    function buildProxiedUrl(proxyBase, targetUrl) {
+      const p = (proxyBase || '').trim();
+      if (!p) return targetUrl;
+      if (p.includes('{url}')) return p.replace('{url}', encodeURIComponent(targetUrl));
+      if (p.endsWith('=') || p.endsWith('?') || p.endsWith('&')) return `${p}${encodeURIComponent(targetUrl)}`;
+      return `${p.replace(/\/$/, '')}/?url=${encodeURIComponent(targetUrl)}`;
+    }
+
+    function loadExternalScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`Gagal memuat ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    function destroyLiveStreamPlayers() {
+      if (eulerHlsPlayer) {
+        try { eulerHlsPlayer.destroy(); } catch (e) {}
+        eulerHlsPlayer = null;
+      }
+      if (eulerMpegtsPlayer) {
+        try { eulerMpegtsPlayer.destroy(); } catch (e) {}
+        eulerMpegtsPlayer = null;
+      }
+    }
+
+    function extractStreamUrlsFromObj(obj) {
+      let hlsUrl = '';
+      let flvUrl = '';
+      const visited = new Set();
+
+      function walk(node) {
+        if (!node || typeof node !== 'object' || visited.has(node)) return;
+        visited.add(node);
+
+        if (typeof node.hls_pull_url === 'string' && node.hls_pull_url && !hlsUrl) {
+          hlsUrl = node.hls_pull_url;
+        }
+        if (typeof node.flv_pull_url === 'string' && node.flv_pull_url && !flvUrl) {
+          flvUrl = node.flv_pull_url;
+        }
+        if (node.flv_pull_url && typeof node.flv_pull_url === 'object' && !flvUrl) {
+          flvUrl = node.flv_pull_url.FULL_HD1 || node.flv_pull_url.HD1 || node.flv_pull_url.SD2 || node.flv_pull_url.SD1 || Object.values(node.flv_pull_url).find((v) => typeof v === 'string' && v.includes('.flv')) || '';
+        }
+        if (typeof node.stream_data === 'string' && node.stream_data.trim().startsWith('{')) {
+          try { walk(JSON.parse(node.stream_data)); } catch (e) {}
+        }
+        if (node.main && typeof node.main === 'object') {
+          if (typeof node.main.hls === 'string' && node.main.hls && !hlsUrl) hlsUrl = node.main.hls;
+          if (typeof node.main.flv === 'string' && node.main.flv && !flvUrl) flvUrl = node.main.flv;
+        }
+
+        const values = Array.isArray(node) ? node : Object.values(node);
+        for (const v of values) {
+          if (typeof v === 'string') {
+            if (!hlsUrl && /^https?:\/\/.*\.m3u8(\?|$)/i.test(v)) hlsUrl = v;
+            else if (!flvUrl && /^https?:\/\/.*\.flv(\?|$)/i.test(v)) flvUrl = v;
+          } else if (v && typeof v === 'object') {
+            walk(v);
+          }
+        }
+      }
+
+      walk(obj);
+      return { hlsUrl, flvUrl };
+    }
+
+    async function playLiveStreamInHostVideo(urls, proxyBase) {
+      const video = els.hostVideo;
+      if (!video) return false;
+      destroyLiveStreamPlayers();
+
+      const { hlsUrl, flvUrl } = urls;
+      if (!hlsUrl && !flvUrl) return false;
+
+      video.loop = false;
+      video.playsInline = true;
+      els.hostPhoto?.classList.add('hidden');
+      video.classList.remove('hidden');
+      els.emptyScreenHint.classList.add('hint-off');
+
+      if (hlsUrl) {
+        const isNativeHls = video.canPlayType('application/vnd.apple.mpegurl') !== '';
+        try {
+          await loadExternalScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
+        } catch (e) {}
+
+        if (window.Hls && window.Hls.isSupported()) {
+          return await new Promise((resolve) => {
+            let settled = false;
+            const hls = new window.Hls({
+              lowLatencyMode: true,
+              xhrSetup: (xhr, url) => {
+                if (proxyBase && !url.startsWith(proxyBase)) {
+                  xhr.open('GET', buildProxiedUrl(proxyBase, url), true);
+                }
+              }
+            });
+            eulerHlsPlayer = hls;
+            hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+              video.play().catch(() => {});
+              if (!settled) { settled = true; resolve(true); }
+            });
+            hls.on(window.Hls.Events.ERROR, (ev, data) => {
+              if (data?.fatal && !settled) {
+                settled = true;
+                resolve(false);
+              }
+            });
+            hls.loadSource(hlsUrl);
+            hls.attachMedia(video);
+            setTimeout(() => { if (!settled) { settled = true; resolve(false); } }, 9000);
+          });
+        }
+
+        if (isNativeHls) {
+          video.src = proxyBase ? buildProxiedUrl(proxyBase, hlsUrl) : hlsUrl;
+          try {
+            await video.play();
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+      }
+
+      if (flvUrl) {
+        try {
+          await loadExternalScript('https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js');
+          if (window.mpegts && window.mpegts.isSupported()) {
+            const player = window.mpegts.createPlayer({
+              type: 'flv',
+              isLive: true,
+              url: proxyBase ? buildProxiedUrl(proxyBase, flvUrl) : flvUrl
+            });
+            eulerMpegtsPlayer = player;
+            player.attachMediaElement(video);
+            player.load();
+            await player.play();
+            return true;
+          }
+        } catch (e) {
+          return false;
+        }
+      }
+
+      return false;
+    }
+
+    async function fetchRoomStreamFallback(roomId, username, apiKey, authToken, proxyBase) {
+      const headers = { 'Accept': 'application/json' };
+      if (apiKey) headers['x-api-key'] = apiKey;
+      if (authToken) {
+        if (authToken.includes('=') || authToken.includes(';')) {
+          headers['x-cookie-header'] = authToken;
+        } else {
+          headers['x-oauth-token'] = authToken.replace(/^Bearer\s+/i, '');
+        }
+      }
+
+      if (roomId && apiKey) {
+        try {
+          const endpoint = `https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`;
+          const target = proxyBase ? buildProxiedUrl(proxyBase, endpoint) : endpoint;
+          const res = await fetch(target, { headers, cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            const found = extractStreamUrlsFromObj(json);
+            if (found.hlsUrl || found.flvUrl) return found;
+          }
+        } catch (e) {}
+      }
+
+      if (proxyBase && username) {
+        try {
+          const livePage = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
+          const res = await fetch(buildProxiedUrl(proxyBase, livePage), { cache: 'no-store' });
+          if (res.ok) {
+            const html = await res.text();
+            const m3u8Match = html.match(/https?:\\?\/\\?\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
+            const flvMatch = html.match(/https?:\\?\/\\?\/[^"'\s\\]+\.flv[^"'\s\\]*/i);
+            const cleanUrl = (u) => u ? u.replace(/\\u002F/g, '/').replace(/\\\//g, '/') : '';
+            if (m3u8Match || flvMatch) {
+              return { hlsUrl: cleanUrl(m3u8Match?.[0]), flvUrl: cleanUrl(flvMatch?.[0]) };
+            }
+          }
+        } catch (e) {}
+      }
+
+      return { hlsUrl: '', flvUrl: '' };
+    }
+
+    async function disconnectEulerLiveScreen(silent = false) {
+      eulerLiveActive = false;
+      if (eulerSocket) {
+        try { eulerSocket.close(); } catch (e) {}
+        eulerSocket = null;
+      }
+      destroyLiveStreamPlayers();
+      els.disconnectEulerLiveBtn?.classList.add('hidden');
+      if (els.connectEulerLiveBtn) {
+        els.connectEulerLiveBtn.disabled = false;
+        els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
+      }
+
+      els.hostVideo.loop = true;
+      try {
+        const [localHostVid, localHostPhoto] = await Promise.all([
+          getMediaBlob('host_video'),
+          getMediaBlob('host_photo')
+        ]);
+        updateHostVideoPreview(localHostVid);
+        updateHostPhotoPreview(localHostPhoto);
+      } catch (e) {
+        updateHostVideoPreview(null);
+        updateHostPhotoPreview(null);
+      }
+
+      if (!silent) {
+        setEulerStatus('Tautan layar LIVE diputuskan.', 'muted');
+        showToast('Layar LIVE diputuskan');
+      }
+    }
+
+    async function connectEulerLiveScreen() {
+      const rawTarget = (els.inputEulerTarget?.value || '').trim();
+      const apiKey = (els.inputEulerApiKey?.value || '').trim();
+      const authToken = (els.inputEulerAuthToken?.value || '').trim();
+      const proxyUrl = (els.inputStreamProxyUrl?.value || '').trim();
+
+      if (!rawTarget) {
+        setEulerStatus('Isi Username TikTok atau Room ID yang sedang LIVE dulu.', 'err');
+        return;
+      }
+
+      saveEulerConfig();
+      await disconnectEulerLiveScreen(true);
+
+      const isNumericRoom = /^\d{10,}$/.test(rawTarget);
+      const cleanUser = rawTarget.replace(/^@+/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@/i, '').split(/[/?#\s]/)[0];
+
+      if (!apiKey && !proxyUrl) {
+        setEulerStatus('Isi Euler API Key (atau Stream Proxy URL) terlebih dahulu.', 'err');
+        return;
+      }
+
+      eulerLiveActive = true;
+      if (els.connectEulerLiveBtn) {
+        els.connectEulerLiveBtn.disabled = true;
+        els.connectEulerLiveBtn.textContent = 'Menghubungkan...';
+      }
+      els.disconnectEulerLiveBtn?.classList.remove('hidden');
+      setEulerStatus(`Menyambungkan secara anonim ke ${isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser}...`, 'warn');
+
+      let streamLoaded = false;
+      let triedFallbackFetch = false;
+
+      async function tryPlayUrls(urls, roomLabel) {
+        if (streamLoaded || (!urls.hlsUrl && !urls.flvUrl)) return false;
+        const ok = await playLiveStreamInHostVideo(urls, proxyUrl);
+        if (ok) {
+          streamLoaded = true;
+          setEulerStatus(`Layar LIVE tampil (${roomLabel}) — Anonim aktif`, 'ok');
+          showToast('Layar LIVE berhasil ditampilkan!');
+          return true;
+        }
+        setEulerStatus(`Stream ditemukan tapi terblokir CORS browser. Isi Stream Proxy URL untuk memutarnya.`, 'warn');
+        return false;
+      }
+
+      if (!apiKey && proxyUrl && !isNumericRoom) {
+        const urls = await fetchRoomStreamFallback('', cleanUser, '', authToken, proxyUrl);
+        if (!(await tryPlayUrls(urls, '@' + cleanUser))) {
+          setEulerStatus('Stream tidak ditemukan atau akun sedang tidak LIVE.', 'err');
+        }
+        if (els.connectEulerLiveBtn) {
+          els.connectEulerLiveBtn.disabled = false;
+          els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
+        }
+        return;
+      }
+
+      const params = new URLSearchParams();
+      if (isNumericRoom) params.set('roomId', rawTarget);
+      else params.set('uniqueId', cleanUser);
+
+      if (apiKey.startsWith('eyJ')) params.set('jwtKey', apiKey);
+      else params.set('apiKey', apiKey);
+
+      const wsUrl = `wss://ws.eulerstream.com?${params.toString()}`;
+      const ws = new WebSocket(wsUrl);
+      eulerSocket = ws;
+
+      ws.onopen = () => {
+        if (!eulerLiveActive) return;
+        setEulerStatus('Tersambung anonim ke EulerStream, mengambil layar LIVE...', 'warn');
+      };
+
+      ws.onmessage = async (event) => {
+        if (!eulerLiveActive || streamLoaded) return;
+        try {
+          const payload = JSON.parse(event.data);
+          const roomInfo = payload.roomInfo || payload.data?.roomInfo || null;
+          const detectedRoomId = roomInfo?.id || roomInfo?.roomId || roomInfo?.room_id || (isNumericRoom ? rawTarget : '');
+          const urlsFromWs = extractStreamUrlsFromObj(payload);
+
+          if (await tryPlayUrls(urlsFromWs, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
+
+          if (roomInfo && !triedFallbackFetch) {
+            triedFallbackFetch = true;
+            const urlsFallback = await fetchRoomStreamFallback(detectedRoomId, cleanUser, apiKey, authToken, proxyUrl);
+            if (await tryPlayUrls(urlsFallback, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
+
+            if (!streamLoaded) {
+              setEulerStatus(
+                `Room LIVE terhubung (${detectedRoomId || cleanUser}), namun stream video tidak tersedia langsung di browser (perlu Stream Proxy URL / Room Info stream).`,
+                'warn'
+              );
+            }
+          }
+        } catch (err) {}
+      };
+
+      ws.onerror = () => {
+        if (!eulerLiveActive) return;
+        setEulerStatus('Gagal tersambung ke EulerStream. Periksa API Key / koneksi.', 'err');
+      };
+
+      ws.onclose = () => {
+        if (els.connectEulerLiveBtn) {
+          els.connectEulerLiveBtn.disabled = false;
+          els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
+        }
+      };
+    }
+
+    els.connectEulerLiveBtn?.addEventListener('click', connectEulerLiveScreen);
+    els.disconnectEulerLiveBtn?.addEventListener('click', () => disconnectEulerLiveScreen(false));
+
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
+      loadEulerConfig();
       startJoinFeed();
       startActiveComments();
     });
