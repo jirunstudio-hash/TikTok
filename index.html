@@ -489,7 +489,7 @@
           </svg>
         </div>
         <p class="text-[11px] text-white/80 tracking-wide text-center px-6">
-          Tap layar untuk ❤️ &bull; Tekan ikon <b>⌄</b> di kanan atas untuk Pengaturan
+          Tap layar untuk ❤️ &bull; Tekan ikon <b>Share</b> di kanan bawah untuk Pengaturan
         </p>
       </div>
     </div>
@@ -506,86 +506,11 @@
           <img id="giftFallbackIcon" src="" alt="" class="w-24 h-24 object-contain drop-shadow-[0_10px_24px_rgba(254,44,85,0.55)]" />
           <div id="giftFallbackTitle" class="mt-2 text-sm font-extrabold text-white tracking-wide">Singa</div>
           <div class="mt-1 text-[10px] font-medium text-white/75">
-            Upload video di Pengaturan (⌄) untuk animasi video penuh
+            Upload video di Pengaturan (ikon Share) untuk animasi video penuh
           </div>
         </div>
       </div>
     </div>
-
-    <!-- LAYER 2.6: Foto Bar Atas via Galeri (Auto Green Screen + Pill & +Ikuti & Penonton Dinamis) -->
-    <div id="topBarPhotoWrap" class="absolute left-0 right-0 top-2 z-30 hidden cursor-pointer">
-      <img
-        id="topBarPhoto"
-        src=""
-        alt="Foto Bar Atas"
-        class="block w-full h-auto"
-      />
-      <img
-        id="hostAvatarImg"
-        src=""
-        alt="Foto profil host"
-        referrerpolicy="no-referrer"
-        class="absolute z-[6] rounded-full object-cover pointer-events-none"
-        style="left:1.35%;top:17%;width:7%;aspect-ratio:1/1;border:1px solid rgba(255,255,255,.7);"
-      />
-      <div
-        id="topBarDynamicPill"
-        class="absolute hidden items-stretch pointer-events-none"
-        style="overflow: hidden;"
-      >
-        <div
-          id="topBarTextCol"
-          class="relative flex flex-col justify-center min-w-0 overflow-hidden"
-          style="background-repeat: repeat-x; background-size: auto 100%;"
-        >
-          <div
-            id="topBarNameOverlay"
-            class="whitespace-nowrap font-bold text-white tracking-tight truncate"
-            style="line-height: 1.08; text-shadow: 0 1px 2px rgba(0,0,0,0.45);"
-          ></div>
-          <div
-            id="topBarLikesOverlay"
-            class="flex items-center text-white whitespace-nowrap"
-            style="line-height: 1; gap: 0.36em; margin-top: 0.12em;"
-          >
-            <svg style="width: 1.08em; height: 1.08em; fill: #ffffff; flex-shrink: 0;" viewBox="0 0 24 24">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-            </svg>
-            <span id="topBarLikeCount" class="tabular-nums" style="font-size: 1em; font-weight: 600;">671</span>
-          </div>
-        </div>
-        <img id="topBarFollowCapImg" src="" alt="+ Ikuti" class="block h-full w-auto shrink-0" />
-      </div>
-
-      <!-- Overlay angka jumlah penonton dinamis di dalam pill gelap (misal 58 -> 1) -->
-      <div
-        id="topBarViewerCountOverlay"
-        class="absolute hidden items-center justify-center pointer-events-none font-bold text-white tabular-nums leading-none"
-      >58</div>
-    </div>
-
-    <!-- LAYER 3: Hanya tombol Pengaturan (⌄) & Stop (✕) di kanan atas -->
-    <header id="topHeaderRow" class="relative z-30 pt-2.5 px-2.5 flex items-center justify-end gap-1 pointer-events-none">
-      <button
-        id="topChevronSettingsBtn"
-        title="Buka Pengaturan Live"
-        class="pointer-events-auto w-7 h-7 rounded-full border border-white/35 bg-black/30 flex items-center justify-center text-white/90 hover:bg-white/15 active:scale-90 transition"
-      >
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      <button
-        id="closeLiveBtn"
-        title="Hentikan Animasi Aktif"
-        class="pointer-events-auto w-7 h-7 rounded-full bg-black/30 flex items-center justify-center text-white/90 hover:bg-white/15 active:scale-90 transition"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </header>
 
     <!-- LAYER 3.4: Feed Penonton Bergabung (50% Tengah ke Bawah, Muncul Bawah ke Atas) -->
     <div id="joinFeedContainer" class="join-feed-container" aria-live="polite"></div>
@@ -671,13 +596,13 @@
     <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
     <div id="bottomBarPhotoWrap" class="absolute bottom-0 inset-x-0 z-30 hidden pointer-events-auto flex justify-center items-end bg-transparent">
       <img id="bottomBarPhoto" alt="Foto bar bawah dari galeri" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none" />
-      <div id="bottomBarHotspots" class="absolute inset-0 grid grid-cols-12 items-center" aria-label="Tombol interaktif pada foto bar bawah">
-        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" class="col-start-9 col-span-1 h-[82%] bg-transparent"></button>
-        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" class="col-start-10 col-span-2 h-[82%] bg-transparent"></button>
-        <button id="bottomShareHotspot" type="button" aria-label="Bagikan" class="col-start-12 col-span-1 h-[82%] bg-transparent"></button>
+      <div id="bottomBarHotspots" class="absolute inset-0" aria-label="Tombol interaktif pada foto bar bawah">
+        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" style="position:absolute;left:56%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
+        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" style="position:absolute;left:70%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
+        <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" style="position:absolute;left:84%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
       </div>
     </div>
-    <footer id="defaultBottomBar" class="hidden absolute bottom-0 inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
+    <footer id="defaultBottomBar" class="absolute bottom-0 inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
       <div class="px-2.5 pt-2 pb-2.5 flex items-center gap-2">
         <div class="flex-1 flex items-center bg-[#232329]/90 rounded-full px-3.5 py-2 border border-white/5">
           <input
@@ -718,7 +643,7 @@
         <button
           id="shareBtn"
           type="button"
-          title="Bagikan Live"
+          title="Buka Pengaturan"
           class="w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0 text-white"
         >
           <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -850,198 +775,16 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-white/80 font-semibold mb-1.5">
-              Foto Latar Layar Utama (Tampil di Kotak 9:16 — Bisa Diubah-ubah)
-            </label>
-            <div class="flex items-center gap-2">
-              <label class="flex-1 cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
-                <span>🖼️ Pilih Foto Latar dari Galeri</span>
-                <input id="inputHostPhoto" type="file" accept="image/*" class="hidden" />
-              </label>
-              <button
-                id="removeHostPhotoBtn"
-                type="button"
-                class="bg-white/10 hover:bg-red-500/30 text-white/85 px-3 py-2 rounded-xl font-semibold transition"
-                title="Hapus Foto Kustom & Kembali ke Foto Bawaan"
-              >
-                Hapus
-              </button>
-            </div>
-            <p id="hostPhotoStatus" class="text-[11px] text-emerald-400 mt-1.5">Status: Foto Latar Bawaan Aktif</p>
-          </div>
 
-          <div class="space-y-2">
-            <label for="tikwmHostUsername" class="block text-white/80 font-semibold mb-1">Username TikTok Host (Deteksi via TikWM)</label>
-            <div class="flex gap-2">
-              <input
-                id="tikwmHostUsername"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="Masukkan username, contoh: escobar777..."
-                class="min-w-0 flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
-              />
-              <button
-                id="fetchTikwmHostBtn"
-                type="button"
-                class="shrink-0 bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold px-3 py-2 rounded-xl"
-              >Deteksi</button>
-            </div>
-            <p id="tikwmHostStatus" class="text-[11px] text-white/60">Masukkan username lalu tekan Deteksi untuk mengambil nama dan foto profil.</p>
-          </div>
-
-          <div>
-            <label for="inputHostName" class="block text-white/80 font-semibold mb-1">Nama Host (otomatis dari TikWM, bisa diedit)</label>
-            <input
-              id="inputHostName"
-              type="text"
-              value="E$COBAR777777777777"
-              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
-            />
-          </div>
-
-          <div>
-            <label class="block text-white/80 font-semibold mb-1">Foto Profil Host (Via Galeri)</label>
-            <div class="flex items-center gap-2">
-              <label class="flex-1 cursor-pointer bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-2 px-3 rounded-xl text-center transition">
-                <span>🖼️ Upload Foto Profil Host</span>
-                <input id="inputHostAvatar" type="file" accept="image/*" class="hidden" />
-              </label>
-              <button id="resetHostAvatarBtn" type="button" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-xl text-white/80">
-                Reset ES
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="inputViewerCount" class="block text-white/80 font-semibold mb-1">Penonton Awal</label>
-              <input
-                id="inputViewerCount"
-                type="number"
-                min="0"
-                value="0"
-                class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-[#FE2C55]"
-              />
-            </div>
-            <div>
-              <label for="inputLikeCount" class="block text-white/80 font-semibold mb-1">Tap Layar ❤️ Awal</label>
-              <input
-                id="inputLikeCount"
-                type="number"
-                min="0"
-                value="671"
-                class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-[#FE2C55]"
-              />
-            </div>
-          </div>
         </section>
 
-        <!-- BAGIAN 1A: TAUTKAN LAYAR LIVE ANONIM (EULER API) -->
-        <section class="space-y-2.5 bg-white/[0.03] p-3.5 rounded-xl border border-cyan-500/25">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">
-              1A. Tautkan Layar LIVE Anonim (Euler API)
-            </h3>
-            <span class="text-[10px] bg-cyan-500/15 text-cyan-300 px-2 py-0.5 rounded-full font-bold">Layar Saja</span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label for="inputEulerTarget" class="block text-white/80 font-semibold mb-1">Username / Room ID</label>
-              <input
-                id="inputEulerTarget"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="@username atau Room ID"
-                class="w-full bg-black/50 border border-white/15 rounded-xl px-2.5 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-            <div>
-              <label for="inputEulerApiKey" class="block text-white/80 font-semibold mb-1">Euler API Key</label>
-              <input
-                id="inputEulerApiKey"
-                type="password"
-                autocomplete="off"
-                placeholder="API Key EulerStream"
-                class="w-full bg-black/50 border border-white/15 rounded-xl px-2.5 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label for="inputEulerAuthToken" class="block text-white/80 font-semibold mb-1">
-              Cookies TikTok / OAuth Token <span class="text-white/45 font-normal">(Opsional)</span>
-            </label>
-            <input
-              id="inputEulerAuthToken"
-              type="password"
-              autocomplete="off"
-              placeholder="sessionid=...; tt-target-idc=alisg atau OAuth Token"
-              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-
-          <div>
-            <label for="inputStreamProxyUrl" class="block text-white/80 font-semibold mb-1">
-              Stream Proxy URL <span class="text-white/45 font-normal">(Opsional, jika video terblokir CORS)</span>
-            </label>
-            <input
-              id="inputStreamProxyUrl"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Contoh: https://proxy-anda.workers.dev/?url="
-              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-
-          <div class="flex items-center gap-2 pt-0.5">
-            <button
-              id="connectEulerLiveBtn"
-              type="button"
-              class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-3 rounded-xl transition"
-            >
-              ▶ Tautkan Layar LIVE
-            </button>
-            <button
-              id="disconnectEulerLiveBtn"
-              type="button"
-              class="bg-white/10 hover:bg-red-500/30 text-white/85 font-semibold py-2 px-3 rounded-xl transition hidden"
-            >
-              Putuskan
-            </button>
-          </div>
-          <p id="eulerLiveStatus" class="text-[11px] text-white/60">
-            Menampilkan layar video LIVE secara anonim di tempat video host (tanpa mengubah komen/gift simulator).
-          </p>
-        </section>
-
-        <!-- BAGIAN 1B: FOTO BARIS ATAS & IKON BAWAH (VIA GALERI, PERMANEN) -->
+        <!-- BAGIAN 1B: FOTO BAR BAWAH, POPUP & IKON BAWAH (VIA GALERI, PERMANEN) -->
         <section class="space-y-3 bg-white/[0.03] p-3.5 rounded-xl border border-white/10">
           <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-pink-400">
-            1B. Foto Baris Atas &amp; Ikon Bawah (Via Galeri)
+            1B. Foto Bar Bawah (Via Galeri)
           </h3>
 
           <div>
-            <label class="block text-white/80 font-semibold mb-1">
-              Foto Bar Atas (Upload dari Galeri — Auto Green Screen, +Ikuti &amp; Penonton Bisa Diubah)
-            </label>
-            <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
-              <span>🖼️ Pilih Foto Bar Atas dari Galeri</span>
-              <input id="inputTopBarPhoto" type="file" accept="image/*" class="hidden" />
-            </label>
-            <div class="flex items-center gap-2 mt-1.5">
-              <button id="resetTopBarPhotoBtn" type="button" class="w-full bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">
-                ↩ Hapus Foto Bar Atas
-              </button>
-            </div>
-            <p id="topBarPhotoStatus" class="text-[11px] text-emerald-400 mt-1.5">Status: Belum ada foto bar atas (hanya tombol ⌄ &amp; ✕)</p>
-          </div>
-
-          <div class="border-t border-white/10 pt-3">
             <label class="block text-white/80 font-semibold mb-1">Foto Bar Bawah (Upload Manual dari Galeri)</label>
             <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
               <span>🖼️ Pilih Foto Bar Bawah dari Galeri</span>
@@ -1050,68 +793,6 @@
             <button id="resetBottomBarPhotoBtn" type="button" class="w-full mt-1.5 bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">↩ Hapus Foto Bar Bawah</button>
             <p id="bottomBarPhotoStatus" class="text-[11px] text-white/60 mt-1.5">Belum ada foto. Area bawah hitam sampai boss upload foto.</p>
             <p class="text-[10px] text-white/50 mt-1">Foto tersimpan permanen di browser sampai tombol Hapus ditekan. Warna hijau pada gambar akan dibuat transparan.</p>
-          </div>
-          <div class="border-t border-white/10 pt-3">
-            <label class="block text-white/80 font-semibold mb-1">Foto Popup Hadiah (opsional, dari Galeri)</label>
-            <label class="block cursor-pointer bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold py-2 px-3 rounded-xl text-center transition">
-              <span>🖼️ Pilih Foto Popup Hadiah</span>
-              <input id="inputGiftPopupPhoto" type="file" accept="image/*" class="hidden" />
-            </label>
-            <button id="resetGiftPopupPhotoBtn" type="button" class="w-full mt-1.5 bg-white/10 hover:bg-white/20 text-white/85 px-3 py-1.5 rounded-xl font-semibold text-xs transition">↩ Hapus Foto Popup</button>
-            <p id="giftPopupPhotoStatus" class="text-[11px] text-white/60 mt-1.5">Popup bawaan digunakan sampai boss upload foto popup sendiri.</p>
-            <p class="text-[10px] text-white/50 mt-1">Setelah foto popup dipasang, area hadiah dibagi 4 kolom × 3 baris untuk tombol sentuh.</p>
-          </div>
-
-          <div>
-            <label class="block text-white/80 font-semibold mb-1">Avatar Penonton Kanan Atas (di samping angka penonton)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
-                  <span>🖼️ Penonton 1 (Badge 4)</span>
-                  <input id="inputViewerAv1" type="file" accept="image/*" class="hidden" />
-                </label>
-                <button id="resetViewerAv1Btn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
-                  Reset ke Huruf A
-                </button>
-                <p id="viewerAv1Status" class="text-[10px] text-white/60 mt-1">Default: huruf A</p>
-              </div>
-              <div>
-                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
-                  <span>🖼️ Penonton 2 (Badge 3)</span>
-                  <input id="inputViewerAv2" type="file" accept="image/*" class="hidden" />
-                </label>
-                <button id="resetViewerAv2Btn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
-                  Reset ke Huruf R
-                </button>
-                <p id="viewerAv2Status" class="text-[10px] text-white/60 mt-1">Default: huruf R</p>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-white/80 font-semibold mb-1">Ikon Bawah: Mawar &amp; Kotak Hadiah (di samping Ketik...)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
-                  <span>🖼️ Ikon Mawar</span>
-                  <input id="inputRoseIcon" type="file" accept="image/*" class="hidden" />
-                </label>
-                <button id="resetRoseIconBtn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
-                  Reset ke Mawar Bawaan
-                </button>
-                <p id="roseIconStatus" class="text-[10px] text-white/60 mt-1">Default: ikon Mawar bawaan</p>
-              </div>
-              <div>
-                <label class="cursor-pointer block bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-1.5 px-2 rounded-lg text-center text-xs transition">
-                  <span>🖼️ Ikon Kotak Hadiah</span>
-                  <input id="inputGiftIcon" type="file" accept="image/*" class="hidden" />
-                </label>
-                <button id="resetGiftIconBtn" type="button" class="w-full mt-1 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] py-1 rounded-lg transition">
-                  Reset ke Kotak Bawaan
-                </button>
-                <p id="giftIconStatus" class="text-[10px] text-white/60 mt-1">Default: ikon Kotak bawaan</p>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -1462,14 +1143,6 @@
       giftFallbackIcon: document.getElementById('giftFallbackIcon'),
       giftFallbackTitle: document.getElementById('giftFallbackTitle'),
 
-      hostAvatarImg: document.getElementById('hostAvatarImg'),
-      hostAvatarFallback: document.getElementById('hostAvatarFallback'),
-      displayHostName: document.getElementById('displayHostName'),
-      displayLikeCount: document.getElementById('displayLikeCount'),
-      displayViewerCount: document.getElementById('displayViewerCount'),
-      followBtn: document.getElementById('followBtn'),
-      topChevronSettingsBtn: document.getElementById('topChevronSettingsBtn'),
-      closeLiveBtn: document.getElementById('closeLiveBtn'),
 
       giftBannerContainer: document.getElementById('giftBannerContainer'),
       giftBannerCard: document.getElementById('giftBannerCard'),
@@ -1485,6 +1158,7 @@
       comboProgressRing: document.getElementById('comboProgressRing'),
       comboTapBtn: document.getElementById('comboTapBtn'),
 
+      defaultBottomBar: document.getElementById('defaultBottomBar'),
       chatInput: document.getElementById('chatInput'),
       quickEmojiBtn: document.getElementById('quickEmojiBtn'),
       quickRoseBtn: document.getElementById('quickRoseBtn'),
@@ -1506,79 +1180,24 @@
       saveSettingsBtn: document.getElementById('saveSettingsBtn'),
       inputHostVideo: document.getElementById('inputHostVideo'),
       removeHostVideoBtn: document.getElementById('removeHostVideoBtn'),
-      hostPhoto: document.getElementById('hostPhoto'),
-      inputHostPhoto: document.getElementById('inputHostPhoto'),
-      removeHostPhotoBtn: document.getElementById('removeHostPhotoBtn'),
-      hostPhotoStatus: document.getElementById('hostPhotoStatus'),
       toggleHostSoundBtn: document.getElementById('toggleHostSoundBtn'),
       hostVideoStatus: document.getElementById('hostVideoStatus'),
-      inputHostName: document.getElementById('inputHostName'),
-      tikwmHostUsername: document.getElementById('tikwmHostUsername'),
-      fetchTikwmHostBtn: document.getElementById('fetchTikwmHostBtn'),
-      tikwmHostStatus: document.getElementById('tikwmHostStatus'),
-      inputHostAvatar: document.getElementById('inputHostAvatar'),
-      resetHostAvatarBtn: document.getElementById('resetHostAvatarBtn'),
       inputSenderName: document.getElementById('inputSenderName'),
       inputSenderAvatar: document.getElementById('inputSenderAvatar'),
       resetSenderAvatarBtn: document.getElementById('resetSenderAvatarBtn'),
-      inputViewerCount: document.getElementById('inputViewerCount'),
-      inputLikeCount: document.getElementById('inputLikeCount'),
       inputSingaVideo: document.getElementById('inputSingaVideo'),
       singaVideoStatus: document.getElementById('singaVideoStatus'),
       deleteSingaVideoBtn: document.getElementById('deleteSingaVideoBtn'),
       inputKotaVideo: document.getElementById('inputKotaVideo'),
       kotaVideoStatus: document.getElementById('kotaVideoStatus'),
       deleteKotaVideoBtn: document.getElementById('deleteKotaVideoBtn'),
-      inputViewerAv1: document.getElementById('inputViewerAv1'),
-      resetViewerAv1Btn: document.getElementById('resetViewerAv1Btn'),
-      viewerAv1Status: document.getElementById('viewerAv1Status'),
-      viewerAv1Img: document.getElementById('viewerAv1Img'),
-      viewerAv1Fallback: document.getElementById('viewerAv1Fallback'),
-      inputViewerAv2: document.getElementById('inputViewerAv2'),
-      resetViewerAv2Btn: document.getElementById('resetViewerAv2Btn'),
-      viewerAv2Status: document.getElementById('viewerAv2Status'),
-      viewerAv2Img: document.getElementById('viewerAv2Img'),
-      viewerAv2Fallback: document.getElementById('viewerAv2Fallback'),
-      inputRoseIcon: document.getElementById('inputRoseIcon'),
-      resetRoseIconBtn: document.getElementById('resetRoseIconBtn'),
-      roseIconStatus: document.getElementById('roseIconStatus'),
-      roseIconImg: document.getElementById('roseIconImg'),
-      roseIconFallback: document.getElementById('roseIconFallback'),
-      inputGiftIcon: document.getElementById('inputGiftIcon'),
-      resetGiftIconBtn: document.getElementById('resetGiftIconBtn'),
-      giftIconStatus: document.getElementById('giftIconStatus'),
-      giftIconImg: document.getElementById('giftIconImg'),
-      giftIconFallback: document.getElementById('giftIconFallback'),
-      topBarPhoto: document.getElementById('topBarPhoto'),
       bottomBarPhotoWrap: document.getElementById('bottomBarPhotoWrap'),
       bottomBarPhoto: document.getElementById('bottomBarPhoto'),
       inputBottomBarPhoto: document.getElementById('inputBottomBarPhoto'),
       resetBottomBarPhotoBtn: document.getElementById('resetBottomBarPhotoBtn'),
       bottomBarPhotoStatus: document.getElementById('bottomBarPhotoStatus'),
-      inputGiftPopupPhoto: document.getElementById('inputGiftPopupPhoto'),
-      resetGiftPopupPhotoBtn: document.getElementById('resetGiftPopupPhotoBtn'),
-      giftPopupPhotoStatus: document.getElementById('giftPopupPhotoStatus'),
-      topHeaderRow: document.getElementById('topHeaderRow'),
-      inputTopBarPhoto: document.getElementById('inputTopBarPhoto'),
-      resetTopBarPhotoBtn: document.getElementById('resetTopBarPhotoBtn'),
-      topBarPhotoStatus: document.getElementById('topBarPhotoStatus'),
-      topBarPhotoWrap: document.getElementById('topBarPhotoWrap'),
-      topBarDynamicPill: document.getElementById('topBarDynamicPill'),
-      topBarTextCol: document.getElementById('topBarTextCol'),
-      topBarFollowCapImg: document.getElementById('topBarFollowCapImg'),
-      topBarNameOverlay: document.getElementById('topBarNameOverlay'),
-      topBarLikesOverlay: document.getElementById('topBarLikesOverlay'),
-      topBarLikeCount: document.getElementById('topBarLikeCount'),
-      topBarViewerCountOverlay: document.getElementById('topBarViewerCountOverlay'),
       selectBlendMode: document.getElementById('selectBlendMode'),
       joinFeedContainer: document.getElementById('joinFeedContainer'),
-      inputEulerTarget: document.getElementById('inputEulerTarget'),
-      inputEulerApiKey: document.getElementById('inputEulerApiKey'),
-      inputEulerAuthToken: document.getElementById('inputEulerAuthToken'),
-      inputStreamProxyUrl: document.getElementById('inputStreamProxyUrl'),
-      connectEulerLiveBtn: document.getElementById('connectEulerLiveBtn'),
-      disconnectEulerLiveBtn: document.getElementById('disconnectEulerLiveBtn'),
-      eulerLiveStatus: document.getElementById('eulerLiveStatus'),
       toastNotification: document.getElementById('toastNotification')
     };
 
@@ -1701,7 +1320,6 @@
             triggerGiftSend(gift);
             return;
           }
-          // Menekan ikon/kartu hanya memilih hadiah dan menampilkan tombol Kirim.
           if (selectedGiftId !== gift.id) {
             selectedGiftId = gift.id;
             renderGiftGrid();
@@ -1723,6 +1341,7 @@
     }
 
     async function applyGiftPopupPhoto(blob) {
+      if (!els.giftPopupPhotoStatus) return;
       if (objectUrls.gift_popup_photo) {
         URL.revokeObjectURL(objectUrls.gift_popup_photo);
         objectUrls.gift_popup_photo = null;
@@ -1849,6 +1468,10 @@
 
       els.giftFallbackIcon.src = gift.icon;
       els.giftFallbackTitle.textContent = gift.name;
+      const hintEl = els.giftFallbackCard.querySelector('div:last-child');
+      if (hintEl && hintEl !== els.giftFallbackTitle) {
+        hintEl.style.display = gift.videoKey ? '' : 'none';
+      }
 
       els.giftFallbackCard.classList.remove('fallback-gift-anim');
       void els.giftFallbackCard.offsetWidth;
@@ -2155,7 +1778,10 @@ void main() {
     }
 
     function playGiftAnimationVideo(gift) {
-      if (!gift.videoKey) return;
+      if (!gift.videoKey) {
+        triggerFallbackGiftVisual(gift);
+        return;
+      }
 
       const videoUrl = objectUrls[gift.videoKey];
       if (!videoUrl) {
@@ -2368,7 +1994,7 @@ void main() {
     }
 
     // Tombol X Kanan Atas: Hentikan Animasi & Combo
-    els.closeLiveBtn.addEventListener('click', (e) => {
+    if (els.closeLiveBtn) els.closeLiveBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       clearTimeout(fallbackHideTimeout);
       stopGiftVideoImmediate();
@@ -2419,7 +2045,7 @@ void main() {
     });
     els.bottomShareHotspot.addEventListener('click', (e) => {
       e.stopPropagation();
-      showToast('Siaran LIVE dibagikan!');
+      openSettingsModal();
     });
 
     els.quickRoseBtn.addEventListener('click', (e) => {
@@ -2430,7 +2056,7 @@ void main() {
 
     els.shareBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      showToast('Siaran LIVE dibagikan!');
+      openSettingsModal();
     });
 
     els.chatInput.addEventListener('keydown', (e) => {
@@ -2761,11 +2387,11 @@ void main() {
       if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
       if (els.displaySenderName) els.displaySenderName.textContent = appSettings.senderName || DEFAULT_SETTINGS.senderName;
 
-      els.inputHostName.value = appSettings.hostName || DEFAULT_SETTINGS.hostName;
+      if (els.inputHostName) els.inputHostName.value = appSettings.hostName || DEFAULT_SETTINGS.hostName;
       if (els.tikwmHostUsername) els.tikwmHostUsername.value = appSettings.hostUsername || '';
-      els.inputSenderName.value = appSettings.senderName || DEFAULT_SETTINGS.senderName;
-      els.inputViewerCount.value = appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount;
-      els.inputLikeCount.value = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
+      if (els.inputSenderName) els.inputSenderName.value = appSettings.senderName || DEFAULT_SETTINGS.senderName;
+      if (els.inputViewerCount) els.inputViewerCount.value = appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount;
+      if (els.inputLikeCount) els.inputLikeCount.value = appSettings.likeCount ?? DEFAULT_SETTINGS.likeCount;
       els.selectBlendMode.value = appSettings.blendMode || 'screen';
 
       if (appSettings.blendMode === 'screen') {
@@ -2837,6 +2463,7 @@ void main() {
     }
 
     function updateHostPhotoPreview(blob) {
+      if (!els.hostPhoto) return;
       if (objectUrls.host_photo) {
         URL.revokeObjectURL(objectUrls.host_photo);
         objectUrls.host_photo = null;
@@ -3408,7 +3035,7 @@ void main() {
       }
     }
 
-    els.topBarPhoto.addEventListener('load', () => {
+    if (els.topBarPhoto) els.topBarPhoto.addEventListener('load', () => {
       if (els.topBarPhoto.src) applyTopBarPhotoLayout();
     });
 
@@ -3474,6 +3101,7 @@ void main() {
         els.phoneFrame.classList.remove('bottom-photo-active');
         els.bottomBarPhoto.removeAttribute('src');
         els.bottomBarPhotoWrap.classList.add('hidden');
+        if (els.defaultBottomBar) els.defaultBottomBar.classList.remove('hidden');
         els.bottomBarPhotoStatus.textContent = 'Belum ada foto. Area bawah hitam sampai boss upload foto.';
         els.bottomBarPhotoStatus.classList.remove('text-emerald-400');
         els.bottomBarPhotoStatus.classList.add('text-white/60');
@@ -3485,6 +3113,7 @@ void main() {
         els.bottomBarPhoto.src = objectUrls.bottom_bar_photo;
         els.phoneFrame.classList.add('bottom-photo-active');
         els.bottomBarPhotoWrap.classList.remove('hidden');
+        if (els.defaultBottomBar) els.defaultBottomBar.classList.add('hidden');
         els.bottomBarPhotoStatus.textContent = `Foto tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB) — green screen diproses`;
         els.bottomBarPhotoStatus.classList.remove('text-white/60');
         els.bottomBarPhotoStatus.classList.add('text-emerald-400');
@@ -3499,6 +3128,7 @@ void main() {
     }
 
     function updateTopBarPhotoPreview(blob) {
+      if (!els.topBarPhoto || !els.topBarPhotoWrap) return;
       if (objectUrls.top_bar_photo) {
         URL.revokeObjectURL(objectUrls.top_bar_photo);
         objectUrls.top_bar_photo = null;
@@ -3571,7 +3201,7 @@ void main() {
       }
     }
 
-    els.topBarPhotoWrap.addEventListener('click', () => {
+    if (els.topBarPhotoWrap) els.topBarPhotoWrap.addEventListener('click', () => {
       openSettingsModal();
     });
 
@@ -3603,27 +3233,22 @@ void main() {
           img.classList.remove('hidden');
         }
         if (fallback) fallback.classList.add('hidden');
-        statusEl.textContent = `Tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB)`;
-        statusEl.classList.remove('text-white/60');
-        statusEl.classList.add('text-emerald-400');
+        if (statusEl) statusEl.textContent = `Tersimpan permanen (${(blob.size / 1024).toFixed(0)} KB)`;
+        if (statusEl) { statusEl.classList.remove('text-white/60'); statusEl.classList.add('text-emerald-400'); }
       } else if (defaultSrc) {
         if (img) {
           img.src = defaultSrc;
           img.classList.remove('hidden');
         }
         if (fallback) fallback.classList.add('hidden');
-        statusEl.textContent = defaultText;
-        statusEl.classList.remove('text-emerald-400');
-        statusEl.classList.add('text-white/60');
+        if (statusEl) { statusEl.textContent = defaultText; statusEl.classList.remove('text-emerald-400'); statusEl.classList.add('text-white/60'); }
       } else {
         if (img) {
           img.removeAttribute('src');
           img.classList.add('hidden');
         }
         if (fallback) fallback.classList.remove('hidden');
-        statusEl.textContent = defaultText;
-        statusEl.classList.remove('text-emerald-400');
-        statusEl.classList.add('text-white/60');
+        if (statusEl) { statusEl.textContent = defaultText; statusEl.classList.remove('text-emerald-400'); statusEl.classList.add('text-white/60'); }
       }
     }
 
@@ -3683,7 +3308,7 @@ void main() {
         ]);
 
         updateHostVideoPreview(hostVid);
-        updateHostPhotoPreview(hostPhotoBlob);
+        updateHostPhotoPreview(null);
         updateAvatarPreview('host_avatar', hostAv);
         if (!hostAv && appSettings.hostAvatarUrl && els.hostAvatarImg) {
           els.hostAvatarImg.src = appSettings.hostAvatarUrl;
@@ -3694,11 +3319,11 @@ void main() {
         updateGiftVideoStatusUI('gift_video_kota', kotaVid);
         updateLiveUiPhotoPreview('viewer_avatar_1', viewerAv1);
         updateLiveUiPhotoPreview('viewer_avatar_2', viewerAv2);
-        updateLiveUiPhotoPreview('icon_rose', roseIc);
-        updateLiveUiPhotoPreview('icon_gift', giftIc);
-        updateTopBarPhotoPreview(topBarBlob);
+        updateLiveUiPhotoPreview('icon_rose', null);
+        updateLiveUiPhotoPreview('icon_gift', null);
+        updateTopBarPhotoPreview(null);
         await updateBottomBarPhotoPreview(bottomBarBlob);
-        applyGiftPopupPhoto(giftPopupBlob);
+        applyGiftPopupPhoto(null);
       } catch (err) {
         console.warn('Gagal memuat media tersimpan dari IndexedDB:', err);
       }
@@ -3715,7 +3340,7 @@ void main() {
       els.settingsModal.classList.remove('flex');
     }
 
-    els.topChevronSettingsBtn.addEventListener('click', (e) => {
+    if (els.topChevronSettingsBtn) els.topChevronSettingsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       openSettingsModal();
     });
@@ -3759,30 +3384,6 @@ void main() {
       }
     });
 
-    els.inputHostPhoto.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        await saveMediaBlob('host_photo', file);
-        updateHostPhotoPreview(file);
-        showToast('Foto latar layar utama tersimpan!');
-      } catch (err) {
-        console.error('Gagal menyimpan foto latar:', err);
-        showToast('Gagal menyimpan foto latar');
-      } finally {
-        e.target.value = '';
-      }
-    });
-
-    els.removeHostPhotoBtn.addEventListener('click', async () => {
-      try {
-        await deleteMediaBlob('host_photo');
-        updateHostPhotoPreview(null);
-        showToast('Foto latar dikembalikan ke bawaan');
-      } catch (err) {
-        console.error('Gagal menghapus foto latar:', err);
-      }
-    });
 
     els.toggleHostSoundBtn.addEventListener('click', () => {
       els.hostVideo.muted = !els.hostVideo.muted;
@@ -3791,9 +3392,9 @@ void main() {
         : '🔊 Suara Host: Aktif';
     });
 
-    els.fetchTikwmHostBtn.addEventListener('click', detectTikwmHost);
+    if (els.fetchTikwmHostBtn) els.fetchTikwmHostBtn.addEventListener('click', detectTikwmHost);
 
-    els.inputHostAvatar.addEventListener('change', async (e) => {
+    if (els.inputHostAvatar) els.inputHostAvatar.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
@@ -3807,7 +3408,7 @@ void main() {
       }
     });
 
-    els.resetHostAvatarBtn.addEventListener('click', async () => {
+    if (els.resetHostAvatarBtn) els.resetHostAvatarBtn.addEventListener('click', async () => {
       try {
         await deleteMediaBlob('host_avatar');
         updateAvatarPreview('host_avatar', null);
@@ -3866,31 +3467,8 @@ void main() {
       }
     });
 
-    els.inputGiftPopupPhoto.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        await saveMediaBlob('gift_popup_photo', file);
-        applyGiftPopupPhoto(file);
-        showToast('Foto popup hadiah tersimpan permanen!');
-      } catch (err) {
-        console.error('Gagal menyimpan foto popup hadiah:', err);
-        showToast('Gagal menyimpan foto popup');
-      } finally {
-        e.target.value = '';
-      }
-    });
-    els.resetGiftPopupPhotoBtn.addEventListener('click', async () => {
-      try {
-        await deleteMediaBlob('gift_popup_photo');
-        applyGiftPopupPhoto(null);
-        showToast('Foto popup dihapus; popup bawaan dipakai kembali');
-      } catch (err) {
-        console.error('Gagal menghapus foto popup:', err);
-      }
-    });
 
-    els.inputTopBarPhoto.addEventListener('change', async (e) => {
+    if (els.inputTopBarPhoto) els.inputTopBarPhoto.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
@@ -3905,7 +3483,7 @@ void main() {
       }
     });
 
-    els.resetTopBarPhotoBtn.addEventListener('click', async () => {
+    if (els.resetTopBarPhotoBtn) els.resetTopBarPhotoBtn.addEventListener('click', async () => {
       try {
         await deleteMediaBlob('top_bar_photo');
         updateTopBarPhotoPreview(null);
@@ -3923,6 +3501,7 @@ void main() {
     ];
 
     liveUiPhotoHandlers.forEach(([inputId, resetBtnId, storeKey, okMsg, resetMsg]) => {
+      if (!els[inputId] || !els[resetBtnId]) return;
       els[inputId].addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -4000,10 +3579,10 @@ void main() {
     });
 
     els.saveSettingsBtn.addEventListener('click', () => {
-      appSettings.hostName = els.inputHostName.value.trim() || DEFAULT_SETTINGS.hostName;
-      appSettings.senderName = els.inputSenderName.value.trim() || DEFAULT_SETTINGS.senderName;
-      appSettings.viewerCount = Math.max(0, parseInt(els.inputViewerCount.value, 10) || 0);
-      appSettings.likeCount = Math.max(0, parseInt(els.inputLikeCount.value, 10) || 0);
+      if (els.inputHostName) appSettings.hostName = els.inputHostName.value.trim() || DEFAULT_SETTINGS.hostName;
+      if (els.inputSenderName) appSettings.senderName = els.inputSenderName.value.trim() || DEFAULT_SETTINGS.senderName;
+      if (els.inputViewerCount) appSettings.viewerCount = Math.max(0, parseInt(els.inputViewerCount.value, 10) || 0);
+      if (els.inputLikeCount) appSettings.likeCount = Math.max(0, parseInt(els.inputLikeCount.value, 10) || 0);
       appSettings.blendMode = els.selectBlendMode.value === 'normal' ? 'normal' : 'screen';
 
       try {
@@ -4242,7 +3821,7 @@ void main() {
 
     function analyzeHostMediaContext() {
       const videoActive = !els.hostVideo.classList.contains('hidden') && els.hostVideo.readyState >= 2;
-      const photoActive = !els.hostPhoto.classList.contains('hidden') && els.hostPhoto.complete && els.hostPhoto.naturalWidth > 0;
+      const photoActive = false;
 
       if (!videoActive && !photoActive) {
         return { mode: 'black', motion: 0, tone: 'dark' };
@@ -4447,469 +4026,9 @@ void main() {
       }, 3000);
     }
 
-    const EULER_STORAGE_KEY = 'tiktok_live_sim_euler_cfg';
-    let eulerSocket = null;
-    let eulerHlsPlayer = null;
-    let eulerMpegtsPlayer = null;
-    let eulerLiveActive = false;
-
-    function loadEulerConfig() {
-      try {
-        const raw = localStorage.getItem(EULER_STORAGE_KEY);
-        if (!raw) return;
-        const cfg = JSON.parse(raw);
-        if (els.inputEulerTarget) els.inputEulerTarget.value = cfg.target || '';
-        if (els.inputEulerApiKey) els.inputEulerApiKey.value = cfg.apiKey || '';
-        if (els.inputEulerAuthToken) els.inputEulerAuthToken.value = cfg.authToken || '';
-        if (els.inputStreamProxyUrl) els.inputStreamProxyUrl.value = cfg.proxyUrl || '';
-      } catch (e) {}
-    }
-
-    function saveEulerConfig() {
-      try {
-        localStorage.setItem(EULER_STORAGE_KEY, JSON.stringify({
-          target: els.inputEulerTarget?.value.trim() || '',
-          apiKey: els.inputEulerApiKey?.value.trim() || '',
-          authToken: els.inputEulerAuthToken?.value.trim() || '',
-          proxyUrl: els.inputStreamProxyUrl?.value.trim() || ''
-        }));
-      } catch (e) {}
-    }
-
-    function setEulerStatus(msg, tone = 'muted') {
-      if (!els.eulerLiveStatus) return;
-      els.eulerLiveStatus.textContent = msg;
-      const cls = tone === 'ok' ? 'text-emerald-400'
-        : tone === 'warn' ? 'text-amber-300'
-        : tone === 'err' ? 'text-red-400'
-        : 'text-white/60';
-      els.eulerLiveStatus.className = `text-[11px] ${cls}`;
-    }
-
-    function buildProxiedUrl(proxyBase, targetUrl) {
-      const p = (proxyBase || '').trim();
-      if (!p) return targetUrl;
-      if (p.includes('{url}')) return p.replace('{url}', encodeURIComponent(targetUrl));
-      if (p.endsWith('=') || p.endsWith('?') || p.endsWith('&')) return `${p}${encodeURIComponent(targetUrl)}`;
-      return `${p.replace(/\/$/, '')}/?url=${encodeURIComponent(targetUrl)}`;
-    }
-
-    function loadExternalScript(src) {
-      return new Promise((resolve, reject) => {
-        if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = () => resolve();
-        s.onerror = () => reject(new Error(`Gagal memuat ${src}`));
-        document.head.appendChild(s);
-      });
-    }
-
-    function destroyLiveStreamPlayers() {
-      if (eulerHlsPlayer) {
-        try { eulerHlsPlayer.destroy(); } catch (e) {}
-        eulerHlsPlayer = null;
-      }
-      if (eulerMpegtsPlayer) {
-        try { eulerMpegtsPlayer.destroy(); } catch (e) {}
-        eulerMpegtsPlayer = null;
-      }
-    }
-
-    function extractStreamUrlsFromObj(obj) {
-      let hlsUrl = '';
-      let flvUrl = '';
-      const visited = new Set();
-
-      function walk(node) {
-        if (!node || typeof node !== 'object' || visited.has(node)) return;
-        visited.add(node);
-
-        if (typeof node.hls_pull_url === 'string' && node.hls_pull_url && !hlsUrl) {
-          hlsUrl = node.hls_pull_url;
-        }
-        if (typeof node.flv_pull_url === 'string' && node.flv_pull_url && !flvUrl) {
-          flvUrl = node.flv_pull_url;
-        }
-        if (node.flv_pull_url && typeof node.flv_pull_url === 'object' && !flvUrl) {
-          flvUrl = node.flv_pull_url.FULL_HD1 || node.flv_pull_url.HD1 || node.flv_pull_url.SD2 || node.flv_pull_url.SD1 || Object.values(node.flv_pull_url).find((v) => typeof v === 'string' && v.includes('.flv')) || '';
-        }
-        if (typeof node.stream_data === 'string' && node.stream_data.trim().startsWith('{')) {
-          try { walk(JSON.parse(node.stream_data)); } catch (e) {}
-        }
-        if (node.main && typeof node.main === 'object') {
-          if (typeof node.main.hls === 'string' && node.main.hls && !hlsUrl) hlsUrl = node.main.hls;
-          if (typeof node.main.flv === 'string' && node.main.flv && !flvUrl) flvUrl = node.main.flv;
-        }
-
-        const values = Array.isArray(node) ? node : Object.values(node);
-        for (const v of values) {
-          if (typeof v === 'string') {
-            if (!hlsUrl && /^https?:\/\/.*\.m3u8(\?|$)/i.test(v)) hlsUrl = v;
-            else if (!flvUrl && /^https?:\/\/.*\.flv(\?|$)/i.test(v)) flvUrl = v;
-          } else if (v && typeof v === 'object') {
-            walk(v);
-          }
-        }
-      }
-
-      walk(obj);
-      return { hlsUrl, flvUrl };
-    }
-
-    async function playLiveStreamInHostVideo(urls, proxyBase) {
-      const video = els.hostVideo;
-      if (!video) return false;
-      destroyLiveStreamPlayers();
-
-      const { hlsUrl, flvUrl } = urls;
-      if (!hlsUrl && !flvUrl) return false;
-
-      video.loop = false;
-      video.playsInline = true;
-      els.hostPhoto?.classList.add('hidden');
-      video.classList.remove('hidden');
-      els.emptyScreenHint.classList.add('hint-off');
-
-      if (hlsUrl) {
-        const isNativeHls = video.canPlayType('application/vnd.apple.mpegurl') !== '';
-        try {
-          await loadExternalScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
-        } catch (e) {}
-
-        if (window.Hls && window.Hls.isSupported()) {
-          return await new Promise((resolve) => {
-            let settled = false;
-            const hls = new window.Hls({
-              lowLatencyMode: true,
-              xhrSetup: (xhr, url) => {
-                if (proxyBase && !url.startsWith(proxyBase)) {
-                  xhr.open('GET', buildProxiedUrl(proxyBase, url), true);
-                }
-              }
-            });
-            eulerHlsPlayer = hls;
-            hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-              video.play().catch(() => {});
-              if (!settled) { settled = true; resolve(true); }
-            });
-            hls.on(window.Hls.Events.ERROR, (ev, data) => {
-              if (data?.fatal && !settled) {
-                settled = true;
-                resolve(false);
-              }
-            });
-            hls.loadSource(hlsUrl);
-            hls.attachMedia(video);
-            setTimeout(() => { if (!settled) { settled = true; resolve(false); } }, 9000);
-          });
-        }
-
-        if (isNativeHls) {
-          video.src = proxyBase ? buildProxiedUrl(proxyBase, hlsUrl) : hlsUrl;
-          try {
-            await video.play();
-            return true;
-          } catch (e) {
-            return false;
-          }
-        }
-      }
-
-      if (flvUrl) {
-        try {
-          await loadExternalScript('https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js');
-          if (window.mpegts && window.mpegts.isSupported()) {
-            const player = window.mpegts.createPlayer({
-              type: 'flv',
-              isLive: true,
-              url: proxyBase ? buildProxiedUrl(proxyBase, flvUrl) : flvUrl
-            });
-            eulerMpegtsPlayer = player;
-            player.attachMediaElement(video);
-            player.load();
-            await player.play();
-            return true;
-          }
-        } catch (e) {
-          return false;
-        }
-      }
-
-      return false;
-    }
-
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        return await fetch(url, { ...options, cache: 'no-store', signal: controller.signal });
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    async function fetchRoomStreamFallback(roomId, username, apiKey, authToken, proxyBase) {
-      const headers = { 'Accept': 'application/json' };
-      if (apiKey) headers['x-api-key'] = apiKey;
-      if (authToken) {
-        if (authToken.includes('=') || authToken.includes(';')) {
-          headers['x-cookie-header'] = authToken;
-        } else {
-          headers['x-oauth-token'] = authToken.replace(/^Bearer\s+/i, '');
-        }
-      }
-
-      let lastReason = '';
-
-      // 1. Jika Stream Proxy URL diisi, langsung tarik stream .m3u8/.flv dari TikTok via proxy (Gratis)
-      if (proxyBase && username) {
-        const proxyHeaders = {};
-        if (authToken && (authToken.includes('=') || authToken.includes(';'))) {
-          proxyHeaders['x-cookie-header'] = authToken;
-        }
-        const tiktokTargets = [
-          `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(username)}&sourceType=54`,
-          `https://www.tiktok.com/@${encodeURIComponent(username)}/live`
-        ];
-        for (const t of tiktokTargets) {
-          try {
-            const res = await fetchWithTimeout(buildProxiedUrl(proxyBase, t), { headers: proxyHeaders }, 9500);
-            if (!res.ok) continue;
-            const body = await res.text();
-            try {
-              const found = extractStreamUrlsFromObj(JSON.parse(body));
-              if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
-            } catch (e) {}
-            const m3u8Match = body.match(/https?:\\?\/\\?\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
-            const flvMatch = body.match(/https?:\\?\/\\?\/[^"'\s\\]+\.flv[^"'\s\\]*/i);
-            const cleanUrl = (u) => u ? u.replace(/\\u002F/g, '/').replace(/\\\//g, '/') : '';
-            if (m3u8Match || flvMatch) {
-              return { hlsUrl: cleanUrl(m3u8Match?.[0]), flvUrl: cleanUrl(flvMatch?.[0]), reason: '' };
-            }
-          } catch (e) {}
-        }
-      }
-
-      // 2. Coba endpoint Euler v2 (jika akun Euler mendukung route room_info)
-      if (apiKey) {
-        const eulerEndpoints = [];
-        if (roomId) eulerEndpoints.push(`https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`);
-        if (username) {
-          eulerEndpoints.push(`https://api.eulerstream.com/webcast/anchors/${encodeURIComponent(username)}/room_info/crawled`);
-          eulerEndpoints.push(`https://api.eulerstream.com/webcast/anchors/${encodeURIComponent(username)}/room_info`);
-        }
-        for (const ep of eulerEndpoints) {
-          try {
-            const target = proxyBase ? buildProxiedUrl(proxyBase, ep) : ep;
-            const res = await fetchWithTimeout(target, { headers }, 7500);
-            if (res.ok) {
-              const json = await res.json();
-              const found = extractStreamUrlsFromObj(json);
-              if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
-            } else if (res.status === 401 || res.status === 402 || res.status === 403) {
-              lastReason = 'Paket gratis Euler tidak membuka link video — isi Stream Proxy URL (Cloudflare Worker) agar gratis & tembus CORS.';
-            } else {
-              lastReason = `Euler room_info HTTP ${res.status}`;
-            }
-          } catch (e) {}
-        }
-      }
-
-      return { hlsUrl: '', flvUrl: '', reason: lastReason };
-    }
-
-    async function disconnectEulerLiveScreen(silent = false) {
-      eulerLiveActive = false;
-      if (eulerSocket) {
-        try { eulerSocket.close(); } catch (e) {}
-        eulerSocket = null;
-      }
-      destroyLiveStreamPlayers();
-      els.disconnectEulerLiveBtn?.classList.add('hidden');
-      if (els.connectEulerLiveBtn) {
-        els.connectEulerLiveBtn.disabled = false;
-        els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
-      }
-
-      els.hostVideo.loop = true;
-      try {
-        const [localHostVid, localHostPhoto] = await Promise.all([
-          getMediaBlob('host_video'),
-          getMediaBlob('host_photo')
-        ]);
-        updateHostVideoPreview(localHostVid);
-        updateHostPhotoPreview(localHostPhoto);
-      } catch (e) {
-        updateHostVideoPreview(null);
-        updateHostPhotoPreview(null);
-      }
-
-      if (!silent) {
-        setEulerStatus('Tautan layar LIVE diputuskan.', 'muted');
-        showToast('Layar LIVE diputuskan');
-      }
-    }
-
-    async function connectEulerLiveScreen() {
-      const rawTarget = (els.inputEulerTarget?.value || '').trim();
-      const apiKey = (els.inputEulerApiKey?.value || '').trim();
-      const authToken = (els.inputEulerAuthToken?.value || '').trim();
-      const proxyUrl = (els.inputStreamProxyUrl?.value || '').trim();
-
-      if (!rawTarget) {
-        setEulerStatus('Isi Username TikTok atau Room ID yang sedang LIVE dulu.', 'err');
-        return;
-      }
-
-      saveEulerConfig();
-      await disconnectEulerLiveScreen(true);
-
-      const isNumericRoom = /^\d{10,}$/.test(rawTarget);
-      const cleanUser = rawTarget.replace(/^@+/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@/i, '').split(/[/?#\s]/)[0];
-
-      if (!apiKey && !proxyUrl) {
-        setEulerStatus('Isi Euler API Key (atau Stream Proxy URL) terlebih dahulu.', 'err');
-        return;
-      }
-
-      eulerLiveActive = true;
-      if (els.connectEulerLiveBtn) {
-        els.connectEulerLiveBtn.disabled = true;
-        els.connectEulerLiveBtn.textContent = 'Menghubungkan...';
-      }
-      els.disconnectEulerLiveBtn?.classList.remove('hidden');
-      setEulerStatus(`Menyambungkan secara anonim ke ${isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser}...`, 'warn');
-
-      let streamLoaded = false;
-      let triedFallbackFetch = false;
-      let connectGuardTimer = null;
-
-      async function tryPlayUrls(urls, roomLabel) {
-        if (streamLoaded || (!urls.hlsUrl && !urls.flvUrl)) return false;
-        setEulerStatus(`Link video ditemukan, memutar layar LIVE (${roomLabel})...`, 'warn');
-        const ok = await playLiveStreamInHostVideo(urls, proxyUrl);
-        if (ok) {
-          streamLoaded = true;
-          clearTimeout(connectGuardTimer);
-          setEulerStatus(`Layar LIVE tampil (${roomLabel}) — Anonim aktif`, 'ok');
-          showToast('Layar LIVE berhasil ditampilkan!');
-          return true;
-        }
-        setEulerStatus('Stream ditemukan tapi terblokir CORS browser. Isi Stream Proxy URL untuk memutarnya.', 'warn');
-        return false;
-      }
-
-      if (!apiKey && proxyUrl && !isNumericRoom) {
-        const urls = await fetchRoomStreamFallback('', cleanUser, '', authToken, proxyUrl);
-        if (!(await tryPlayUrls(urls, '@' + cleanUser))) {
-          setEulerStatus('Stream tidak ditemukan atau akun sedang tidak LIVE.', 'err');
-        }
-        if (els.connectEulerLiveBtn) {
-          els.connectEulerLiveBtn.disabled = false;
-          els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
-        }
-        return;
-      }
-
-      const params = new URLSearchParams();
-      if (isNumericRoom) params.set('roomId', rawTarget);
-      else params.set('uniqueId', cleanUser);
-
-      if (apiKey.startsWith('eyJ')) params.set('jwtKey', apiKey);
-      else params.set('apiKey', apiKey);
-
-      const wsUrl = `wss://ws.eulerstream.com?${params.toString()}`;
-      const ws = new WebSocket(wsUrl);
-      eulerSocket = ws;
-
-      connectGuardTimer = setTimeout(async () => {
-        if (!eulerLiveActive || streamLoaded || triedFallbackFetch) return;
-        triedFallbackFetch = true;
-        setEulerStatus('Mencoba ambil link video LIVE dari endpoint cadangan...', 'warn');
-        const urlsFallback = await fetchRoomStreamFallback(isNumericRoom ? rawTarget : '', cleanUser, apiKey, authToken, proxyUrl);
-        if (await tryPlayUrls(urlsFallback, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
-        setEulerStatus(
-          urlsFallback.reason || 'WebSocket tersambung, tetapi link video tidak dikirim oleh paket gratis. Isi Stream Proxy URL untuk memutar layar LIVE.',
-          'warn'
-        );
-      }, 6000);
-
-      ws.onopen = () => {
-        if (!eulerLiveActive) return;
-        setEulerStatus('Tersambung anonim ke EulerStream, menunggu info room...', 'warn');
-      };
-
-      ws.onmessage = async (event) => {
-        if (!eulerLiveActive || streamLoaded) return;
-        if (typeof event.data !== 'string') return;
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload.error) {
-            setEulerStatus(`EulerStream: ${payload.error}`, 'err');
-            return;
-          }
-
-          const roomInfo = payload.roomInfo || payload.data?.roomInfo || payload.workerInfo?.roomInfo || null;
-          const detectedRoomId = roomInfo?.id || roomInfo?.roomId || roomInfo?.room_id
-            || payload.workerInfo?.roomId || (isNumericRoom ? rawTarget : '');
-
-          if (roomInfo) {
-            setEulerStatus(`Room LIVE terhubung (${detectedRoomId || cleanUser}), mencari stream video...`, 'warn');
-          }
-
-          const urlsFromWs = extractStreamUrlsFromObj(payload);
-          if (await tryPlayUrls(urlsFromWs, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
-
-          if ((roomInfo || detectedRoomId) && !triedFallbackFetch) {
-            triedFallbackFetch = true;
-            const urlsFallback = await fetchRoomStreamFallback(detectedRoomId, cleanUser, apiKey, authToken, proxyUrl);
-            if (await tryPlayUrls(urlsFallback, isNumericRoom ? 'Room ' + rawTarget : '@' + cleanUser)) return;
-
-            if (!streamLoaded) {
-              setEulerStatus(
-                `Room LIVE terhubung (${detectedRoomId || cleanUser}), namun stream video tidak tersedia langsung di browser (${urlsFallback.reason || 'isi Stream Proxy URL untuk menarik stream .m3u8'}).`,
-                'warn'
-              );
-            }
-          }
-        } catch (err) {}
-      };
-
-      ws.onerror = () => {
-        if (!eulerLiveActive) return;
-        clearTimeout(connectGuardTimer);
-        setEulerStatus('Gagal tersambung ke EulerStream. Periksa API Key / koneksi.', 'err');
-      };
-
-      ws.onclose = (ev) => {
-        clearTimeout(connectGuardTimer);
-        if (els.connectEulerLiveBtn) {
-          els.connectEulerLiveBtn.disabled = false;
-          els.connectEulerLiveBtn.textContent = '▶ Tautkan Layar LIVE';
-        }
-        if (!eulerLiveActive || streamLoaded) return;
-
-        const closeMessages = {
-          4404: 'Akun target sedang TIDAK LIVE (offline).',
-          4005: 'Siaran LIVE telah berakhir.',
-          4401: 'Euler API Key tidak valid atau ditolak.',
-          4403: 'API Key / Token tidak punya izin untuk akun ini.',
-          4429: 'Terlalu banyak koneksi ke EulerStream, tunggu sebentar lalu coba lagi.',
-          4556: 'EulerStream gagal mengambil data webcast dari TikTok (coba lagi).',
-          4557: 'EulerStream gagal mengambil room_info dari TikTok (coba lagi).'
-        };
-        const msg = closeMessages[ev.code] || `Koneksi EulerStream terputus (kode ${ev.code || '-'}).`;
-        setEulerStatus(msg, 'err');
-      };
-    }
-    els.connectEulerLiveBtn?.addEventListener('click', connectEulerLiveScreen);
-    els.disconnectEulerLiveBtn?.addEventListener('click', () => disconnectEulerLiveScreen(false));
-
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
-      loadEulerConfig();
       startJoinFeed();
       startActiveComments();
     });
