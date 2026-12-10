@@ -3934,6 +3934,299 @@ void main() {
       }
     }
 
+    let activeGiftHistoryRow = null;
+    let activeGiftHistoryCountEl = null;
+    let activeGiftHistoryGiftId = null;
+
+    function recordOrUpdateGiftHistory(gift, count, isContinuingCombo) {
+      const container = els.joinFeedContainer;
+      if (!container) return;
+
+      if (isContinuingCombo && activeGiftHistoryRow && activeGiftHistoryGiftId === gift.id && activeGiftHistoryRow.isConnected) {
+        activeGiftHistoryCountEl.textContent = `× ${count}`;
+        const items = Array.from(container.children);
+        const idx = items.indexOf(activeGiftHistoryRow);
+        if (idx !== -1 && items.length - 1 - idx > 4) {
+          container.appendChild(activeGiftHistoryRow);
+        }
+        return;
+      }
+
+      const row = document.createElement('div');
+      row.className = 'feed-gift-item';
+
+      const badge = document.createElement('div');
+      badge.className = 'feed-gift-badge';
+      badge.innerHTML = `
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="#ffffff">
+          <path d="M20 7h-2.18c.11-.31.18-.65.18-1a2.996 2.996 0 0 0-5.5-1.65l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V9c0-1.11-.89-2-2-2zm-5-3c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V9h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 9H20v5z"/>
+        </svg>
+      `;
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'feed-gift-text';
+
+      const senderSpan = document.createElement('span');
+      senderSpan.className = 'feed-gift-sender';
+      senderSpan.textContent = appSettings.senderName || 'JEK 0909';
+
+      const actionSpan = document.createElement('span');
+      actionSpan.className = 'text-white font-medium';
+      actionSpan.textContent = `mengirim ${gift.bannerText || gift.name}`;
+
+      const countSpan = document.createElement('span');
+      countSpan.className = 'feed-gift-count';
+      countSpan.textContent = `× ${count}`;
+
+      textWrap.appendChild(senderSpan);
+      textWrap.appendChild(actionSpan);
+
+      if (gift.iconType === 'img') {
+        const iconImg = document.createElement('img');
+        iconImg.src = gift.icon;
+        iconImg.alt = gift.name;
+        iconImg.className = 'feed-gift-icon';
+        textWrap.appendChild(iconImg);
+      } else {
+        const iconEmoji = document.createElement('span');
+        iconEmoji.textContent = gift.icon;
+        textWrap.appendChild(iconEmoji);
+      }
+
+      textWrap.appendChild(countSpan);
+      row.appendChild(badge);
+      row.appendChild(textWrap);
+      container.appendChild(row);
+
+      activeGiftHistoryRow = row;
+      activeGiftHistoryCountEl = countSpan;
+      activeGiftHistoryGiftId = gift.id;
+
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
+    const COMMENT_AVATARS = [
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#d4d4d8"/><circle cx="12" cy="9" r="3.8" fill="#ffffff"/><path d="M5 21c0-3.6 3.1-6 7-6s7 2.4 7 6" fill="#ffffff"/></svg>`,
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#38bdf8"/><circle cx="17" cy="7" r="2.5" fill="#fde047"/><path d="M0 24l8-11 5 6 4-4 7 9z" fill="#15803d"/></svg>`,
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#f97316"/><circle cx="12" cy="14" r="5" fill="#fef08a"/><rect y="16" width="24" height="8" fill="#431407"/></svg>`,
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#e5e7eb"/><ellipse cx="12" cy="8" rx="12" ry="6" fill="#166534"/><circle cx="8" cy="16" r="3" fill="#111827"/><circle cx="17" cy="16" r="3" fill="#111827"/><path d="M7 15l4-4h5l2 4z" fill="#1f2937"/></svg>`,
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#1e1b4b"/><circle cx="16" cy="7" r="3" fill="#e2e8f0"/><circle cx="6" cy="6" r="1" fill="#fff"/><circle cx="10" cy="12" r="1" fill="#fff"/><path d="M0 24c4-5 16-6 24 0z" fill="#0f172a"/></svg>`,
+      () => `<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#db2777"/><circle cx="12" cy="10" r="3.5" fill="#fbcfe8"/><path d="M6 21c0-3 2.7-5 6-5s6 2 6 5" fill="#fbcfe8"/></svg>`
+    ];
+
+    const COMMENT_FIRST = [
+      'pengguna', 'Bang', 'Mba', 'Mas', 'Kakak', 'Adit', 'Rizal', 'Nadia', 'Fauzan', 'Riska',
+      'Damar', 'Aurel', 'Hendri', 'Sinta', 'Bayu', 'Lutfi', 'Farah', 'Yoga', 'Tiara', 'Gilang',
+      'Novi', 'Alvin', 'Kiki', 'Rama', 'Intan', 'Wawan', 'Putri', 'Candra', 'Melly', 'Agus'
+    ];
+    const COMMENT_SECOND = [
+      'sekitar', 'Jaya99', 'Santuy', 'Bandung', 'Jakarta', 'Surabaya', 'Medan', 'Jogja', 'Bali',
+      'Pratama', 'Wijaya', 'Official', 'Real', '24jam', 'ID', 'Lovers', 'Gaming', 'Store',
+      'Nusantara', 'Muda', 'Keren', 'Vibes', '88', '777', 'Syah', 'Putra', 'Utama', 'Hadir'
+    ];
+
+    const usedCommentNames = new Set();
+    const usedCommentTexts = new Set();
+    let commentFeedInterval = null;
+    let commentNameCounter = 1;
+
+    const hostAnalyzeCanvas = document.createElement('canvas');
+    hostAnalyzeCanvas.width = 32;
+    hostAnalyzeCanvas.height = 32;
+    const hostAnalyzeCtx = hostAnalyzeCanvas.getContext('2d', { willReadFrequently: true });
+    let prevHostPixels = null;
+
+    function analyzeHostMediaContext() {
+      const videoActive = !els.hostVideo.classList.contains('hidden') && els.hostVideo.readyState >= 2;
+      const photoActive = !els.hostPhoto.classList.contains('hidden') && els.hostPhoto.complete && els.hostPhoto.naturalWidth > 0;
+
+      if (!videoActive && !photoActive) {
+        return { mode: 'black', motion: 0, tone: 'dark' };
+      }
+
+      try {
+        hostAnalyzeCtx.drawImage(videoActive ? els.hostVideo : els.hostPhoto, 0, 0, 32, 32);
+        const data = hostAnalyzeCtx.getImageData(0, 0, 32, 32).data;
+        let sumR = 0, sumG = 0, sumB = 0, diffSum = 0;
+        const total = 32 * 32;
+
+        for (let i = 0; i < data.length; i += 4) {
+          sumR += data[i];
+          sumG += data[i + 1];
+          sumB += data[i + 2];
+          if (prevHostPixels) {
+            diffSum += Math.abs(data[i] - prevHostPixels[i])
+              + Math.abs(data[i + 1] - prevHostPixels[i + 1])
+              + Math.abs(data[i + 2] - prevHostPixels[i + 2]);
+          }
+        }
+
+        const motion = prevHostPixels ? diffSum / (total * 3) : 0;
+        prevHostPixels = videoActive ? new Uint8ClampedArray(data) : null;
+
+        const r = sumR / total;
+        const g = sumG / total;
+        const b = sumB / total;
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        let tone = 'neutral';
+        if (luma < 42) tone = 'dark';
+        else if (luma > 178) tone = 'bright';
+        else if (g > r + 14 && g > b + 14) tone = 'green';
+        else if (b > r + 14 && b > g + 8) tone = 'blue';
+        else if (r > b + 20) tone = 'warm';
+
+        return {
+          mode: videoActive ? 'video' : 'photo',
+          motion,
+          tone
+        };
+      } catch (e) {
+        return { mode: videoActive ? 'video' : 'photo', motion: 0, tone: 'neutral' };
+      }
+    }
+
+    const HOST_CONTEXT_COMMENTS = {
+      black: [
+        'layarnya masih gelap kk',
+        'belum keliatan videonya nih kak',
+        'cek sinyal kk masih item',
+        'halo kak udah mulai live kah?'
+      ],
+      dark: [
+        'agak gelap ya kk lampunya',
+        'suasananya mode malam nih seru',
+        'nyalain flash dong kak biar makin jelas',
+        'mantap kak lanjut terus live nya'
+      ],
+      bright: [
+        'bening banget kameranya kk 🔥',
+        'cerah banget gambarnya kak',
+        'enak banget diliat kualitas videonya',
+        'spill kamera nya pake apa kk'
+      ],
+      green: [
+        'seger banget pemandangannya kak',
+        'lagi di luar nih ya kk?',
+        'adem banget liat tempatnya kak',
+        'keren banget suasananya'
+      ],
+      blue: [
+        'keren banget vibes nya kk',
+        'cakep banget backgroundnya',
+        'enak diliat live nya kak',
+        'mantap terus kk 👍'
+      ],
+      warm: [
+        'keren kk lanjut terus',
+        'baca komen dong kk',
+        'semangat banget live nya kk',
+        'mantap kak udah aku tap tap ❤️'
+      ],
+      highMotion: [
+        'gerakannya cepet banget kk 😂',
+        'seru banget lagi ngapain tuh kk',
+        'rame banget gerakannya gas terus 🔥',
+        'wkwkwk ngakak banget kk 🤣'
+      ],
+      general: [
+        'benar KK urang tu penipuan kk',
+        '🤣🤣🤣🤣🤣',
+        'baru masuk live langsung seru',
+        'salam dari Bandung hadir kk',
+        'hadir nyimak terus kk',
+        'seriusan tuh kk?? 😳',
+        'asli rame banget live malem ini',
+        '❤️❤️❤️❤️',
+        'spill dong kk ceritanya',
+        'wkwkwk bener banget itu kk',
+        'lanjut kk jangan berhenti',
+        'halo semua yang baru gabung',
+        'aku udah follow kk 👍',
+        'mantap jiwa kk 🔥🔥🔥',
+        'salam kenal dari Surabaya kk',
+        'gas terus kk sampai pagi'
+      ]
+    };
+
+    function getNextUniqueCommentUser() {
+      for (let i = 0; i < 150; i++) {
+        const a = COMMENT_FIRST[Math.floor(Math.random() * COMMENT_FIRST.length)];
+        const b = COMMENT_SECOND[Math.floor(Math.random() * COMMENT_SECOND.length)];
+        const name = `${a} ${b}`;
+        if (!isNameAlreadyUsed(name)) {
+          usedCommentNames.add(name.trim().toLowerCase());
+          return name;
+        }
+      }
+      let fallback;
+      do {
+        const a = COMMENT_FIRST[Math.floor(Math.random() * COMMENT_FIRST.length)];
+        fallback = `${a}_${commentNameCounter++}`;
+      } while (isNameAlreadyUsed(fallback));
+      usedCommentNames.add(fallback.trim().toLowerCase());
+      return fallback;
+    }
+
+    function getHostAwareCommentText() {
+      const ctx = analyzeHostMediaContext();
+      let pool = [...HOST_CONTEXT_COMMENTS.general];
+
+      if (ctx.mode === 'black') {
+        pool = [...HOST_CONTEXT_COMMENTS.black, ...HOST_CONTEXT_COMMENTS.general];
+      } else {
+        if (ctx.motion > 12) pool.push(...HOST_CONTEXT_COMMENTS.highMotion, ...HOST_CONTEXT_COMMENTS.highMotion);
+        if (HOST_CONTEXT_COMMENTS[ctx.tone]) pool.push(...HOST_CONTEXT_COMMENTS[ctx.tone], ...HOST_CONTEXT_COMMENTS[ctx.tone]);
+      }
+
+      const fresh = pool.filter((txt) => !usedCommentTexts.has(txt));
+      const pickFrom = fresh.length > 0 ? fresh : pool;
+      if (fresh.length === 0) usedCommentTexts.clear();
+
+      const chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      usedCommentTexts.add(chosen);
+      return chosen;
+    }
+
+    function appendActiveComment() {
+      const container = els.joinFeedContainer;
+      if (!container) return;
+
+      const userName = getNextUniqueCommentUser();
+      const commentText = getHostAwareCommentText();
+      const avatarFn = COMMENT_AVATARS[Math.floor(Math.random() * COMMENT_AVATARS.length)];
+
+      const row = document.createElement('div');
+      row.className = 'feed-comment-item';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'feed-comment-avatar';
+      avatar.innerHTML = avatarFn();
+
+      const body = document.createElement('div');
+      body.className = 'feed-comment-body';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'feed-comment-name';
+      nameEl.textContent = userName;
+
+      const textEl = document.createElement('div');
+      textEl.className = 'feed-comment-text';
+      textEl.textContent = commentText;
+
+      body.appendChild(nameEl);
+      body.appendChild(textEl);
+      row.appendChild(avatar);
+      row.appendChild(body);
+      container.appendChild(row);
+
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
     function startJoinFeed() {
       const [firstExample, ...rest] = INITIAL_JOIN_NAMES;
       shuffledJoinQueue = [firstExample, ...shuffleJoinList(rest)];
@@ -3941,13 +4234,22 @@ void main() {
       appendJoinNotification(getNextUniqueJoinName());
       joinFeedInterval = setInterval(() => {
         appendJoinNotification(getNextUniqueJoinName());
-      }, 1000);
+      }, 5000);
+    }
+
+    function startActiveComments() {
+      clearInterval(commentFeedInterval);
+      setTimeout(() => appendActiveComment(), 1500);
+      commentFeedInterval = setInterval(() => {
+        appendActiveComment();
+      }, 3000);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
       startJoinFeed();
+      startActiveComments();
     });
   </script>
 </body>
