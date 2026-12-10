@@ -3734,11 +3734,20 @@ void main() {
       return copy;
     }
 
+    function isNameAlreadyUsed(name) {
+      const key = name.trim().toLowerCase();
+      return usedJoinNames.has(key) || (typeof usedCommentNames !== 'undefined' && usedCommentNames.has(key));
+    }
+
+    function markJoinNameUsed(name) {
+      usedJoinNames.add(name.trim().toLowerCase());
+    }
+
     function getNextUniqueJoinName() {
       while (shuffledJoinQueue.length > 0) {
         const name = shuffledJoinQueue.shift();
-        if (!usedJoinNames.has(name)) {
-          usedJoinNames.add(name);
+        if (!isNameAlreadyUsed(name)) {
+          markJoinNameUsed(name);
           return name;
         }
       }
@@ -3747,8 +3756,8 @@ void main() {
         const f = GEN_FIRST_NAMES[Math.floor(Math.random() * GEN_FIRST_NAMES.length)];
         const l = GEN_LAST_NAMES[Math.floor(Math.random() * GEN_LAST_NAMES.length)];
         const name = `${f} ${l}`;
-        if (!usedJoinNames.has(name)) {
-          usedJoinNames.add(name);
+        if (!isNameAlreadyUsed(name)) {
+          markJoinNameUsed(name);
           return name;
         }
       }
@@ -3758,9 +3767,9 @@ void main() {
         const f = GEN_FIRST_NAMES[Math.floor(Math.random() * GEN_FIRST_NAMES.length)];
         const l = GEN_LAST_NAMES[Math.floor(Math.random() * GEN_LAST_NAMES.length)];
         fallback = `${f} ${l} ${joinGenCounter++}`;
-      } while (usedJoinNames.has(fallback));
+      } while (isNameAlreadyUsed(fallback));
 
-      usedJoinNames.add(fallback);
+      markJoinNameUsed(fallback);
       return fallback;
     }
 
