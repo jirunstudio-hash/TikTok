@@ -4662,66 +4662,19 @@ void main() {
 
       let lastReason = '';
 
-      // 1. Coba endpoint Euler /webcast/room_video jika username tersedia
-      if (username && apiKey) {
-        const roomVideoUrls = [
-          `https://tiktok.eulerstream.com/webcast/room_video?uniqueId=${encodeURIComponent(username)}&apiKey=${encodeURIComponent(apiKey)}`,
-          `https://api.eulerstream.com/webcast/room_video?uniqueId=${encodeURIComponent(username)}&apiKey=${encodeURIComponent(apiKey)}`
-        ];
-        for (const ep of roomVideoUrls) {
-          try {
-            const target = proxyBase ? buildProxiedUrl(proxyBase, ep) : ep;
-            const res = await fetchWithTimeout(target, { headers }, 7500);
-            if (res.ok) {
-              const ct = (res.headers.get('content-type') || '').toLowerCase();
-              if (ct.includes('mpegurl') || ct.includes('m3u8')) {
-                return { hlsUrl: ep, flvUrl: '', reason: '' };
-              }
-              if (ct.includes('video/') || ct.includes('octet-stream')) {
-                return { hlsUrl: '', flvUrl: ep, reason: '' };
-              }
-              const txt = await res.text();
-              if (txt.trim().startsWith('#EXTM3U')) {
-                return { hlsUrl: ep, flvUrl: '', reason: '' };
-              }
-              try {
-                const found = extractStreamUrlsFromObj(JSON.parse(txt));
-                if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
-              } catch (e) {}
-            } else {
-              lastReason = `Euler room_video HTTP ${res.status}`;
-            }
-          } catch (e) {}
-        }
-      }
-
-      // 2. Coba endpoint Euler /webcast/rooms/{room_id}/room_info
-      if (roomId && apiKey) {
-        try {
-          const endpoint = `https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`;
-          const target = proxyBase ? buildProxiedUrl(proxyBase, endpoint) : endpoint;
-          const res = await fetchWithTimeout(target, { headers }, 7500);
-          if (res.ok) {
-            const json = await res.json();
-            const found = extractStreamUrlsFromObj(json);
-            if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
-          } else if (res.status === 402 || res.status === 403) {
-            lastReason = 'Endpoint room_info Euler butuh paket berbayar atau gunakan Stream Proxy URL.';
-          } else {
-            lastReason = `Euler room_info HTTP ${res.status}`;
-          }
-        } catch (e) {}
-      }
-
-      // 3. Jika Stream Proxy URL diisi, ambil stream langsung dari halaman LIVE TikTok via proxy
+      // 1. Jika Stream Proxy URL diisi, langsung tarik stream .m3u8/.flv dari TikTok via proxy (Gratis)
       if (proxyBase && username) {
+        const proxyHeaders = {};
+        if (authToken && (authToken.includes('=') || authToken.includes(';'))) {
+          proxyHeaders['x-cookie-header'] = authToken;
+        }
         const tiktokTargets = [
           `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(username)}&sourceType=54`,
           `https://www.tiktok.com/@${encodeURIComponent(username)}/live`
         ];
         for (const t of tiktokTargets) {
           try {
-            const res = await fetchWithTimeout(buildProxiedUrl(proxyBase, t), {}, 9000);
+            const res = await fetchWithTimeout(buildProxiedUrl(proxyBase, t), { headers: proxyHeaders }, 9500);
             if (!res.ok) continue;
             const body = await res.text();
             try {
@@ -4733,6 +4686,31 @@ void main() {
             const cleanUrl = (u) => u ? u.replace(/\\u002F/g, '/').replace(/\\\//g, '/') : '';
             if (m3u8Match || flvMatch) {
               return { hlsUrl: cleanUrl(m3u8Match?.[0]), flvUrl: cleanUrl(flvMatch?.[0]), reason: '' };
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 2. Coba endpoint Euler v2 (jika akun Euler mendukung route room_info)
+      if (apiKey) {
+        const eulerEndpoints = [];
+        if (roomId) eulerEndpoints.push(`https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`);
+        if (username) {
+          eulerEndpoints.push(`https://api.eulerstream.com/webcast/anchors/${encodeURIComponent(username)}/room_info/crawled`);
+          eulerEndpoints.push(`https://api.eulerstream.com/webcast/anchors/${encodeURIComponent(username)}/room_info`);
+        }
+        for (const ep of eulerEndpoints) {
+          try {
+            const target = proxyBase ? buildProxiedUrl(proxyBase, ep) : ep;
+            const res = await fetchWithTimeout(target, { headers }, 7500);
+            if (res.ok) {
+              const json = await res.json();
+              const found = extractStreamUrlsFromObj(json);
+              if (found.hlsUrl || found.flvUrl) return { ...found, reason: '' };
+            } else if (res.status === 401 || res.status === 402 || res.status === 403) {
+              lastReason = 'Paket gratis Euler tidak membuka link video — isi Stream Proxy URL (Cloudflare Worker) agar gratis & tembus CORS.';
+            } else {
+              lastReason = `Euler room_info HTTP ${res.status}`;
             }
           } catch (e) {}
         }
