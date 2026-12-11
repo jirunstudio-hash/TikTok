@@ -4327,64 +4327,148 @@ void main() {
       );
     }
 
-    async function connectRealLiveEvents(backendUrl, username) {
-      if (activeLiveWs) {
-        try { activeLiveWs.close(); } catch (e) {}
-        activeLiveWs = null;
-      }
+    let activeLiveEventSource = null;
+    let liveWsRetryCount = 0;
+    let liveWsRetryTimer = null;
+
+    function handleLiveEventPayload(rawData) {
       try {
-        const tokenRes = await fetch(`${backendUrl}/api/ws-token?username=${encodeURIComponent(username)}`);
-        const tokenData = await tokenRes.json();
-        const jwtOrToken = tokenData?.jwtKey || tokenData?.token || '';
-        const wsUrl = tokenData?.wsUrl || (jwtOrToken
-          ? `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}`
-          : '');
-        if (!tokenRes.ok || !wsUrl) return;
+        const payload = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+        if (!payload) return;
 
-        const ws = new WebSocket(wsUrl);
-        activeLiveWs = ws;
+        const items = Array.isArray(payload?.messages)
+          ? payload.messages
+          : Array.isArray(payload?.data?.messages)
+          ? payload.data.messages
+          : Array.isArray(payload)
+          ? payload
+          : [payload];
 
-        ws.onmessage = (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            const items = Array.isArray(payload?.messages)
-              ? payload.messages
-              : Array.isArray(payload)
-              ? payload
-              : [payload];
+        for (const item of items) {
+          const type = String(item?.type || item?.event || item?.method || item?.messageType || item?.name || '').toLowerCase();
+          const d = item?.data || item?.payload || item;
+          if (!d) continue;
 
-            for (const item of items) {
-              const type = String(item?.type || item?.event || item?.method || '').toLowerCase();
-              const d = item?.data || item;
-              if (!d) continue;
-
-              if (type.includes('chat') || (d.comment && !type.includes('gift'))) {
-                const u = extractLiveUserName(d);
-                const av = extractLiveUserAvatar(d);
-                appendRealComment(u, d.comment || d.content || '', av);
-              } else if (type.includes('member') || type.includes('join')) {
-                const u = extractLiveUserName(d);
-                appendJoinNotification(u);
-              } else if (type.includes('roomuser') || type.includes('viewer') || d.viewerCount !== undefined || d.totalUser !== undefined) {
-                const vc = d.viewerCount ?? d.totalUser ?? 0;
-                const viewEl = document.getElementById('liveViewerPill');
-                if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
-              } else if (type.includes('like')) {
-                const total = d.totalLikeCount || (liveLikeTotal + (Number(d.likeCount) || 1));
-                liveLikeTotal = total;
-                const likeEl = document.getElementById('liveLikeCount');
-                if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
-              } else if (type.includes('gift') && !d.repeatEnd) {
-                const u = extractLiveUserName(d);
-                const gName = d.giftName || d.extendedGiftInfo?.name || 'Hadiah';
-                appendRealGift(u, gName, d.repeatCount || 1);
-              }
-            }
-          } catch {}
-        };
-      } catch (e) {
-        console.warn('WebSocket live events tidak aktif:', e);
+          const commentText = d.comment || d.content || d.text || d.message || '';
+          if (type.includes('chat') || type.includes('comment') || (commentText && !type.includes('gift') && !type.includes('member'))) {
+            const u = extractLiveUserName(d);
+            const av = extractLiveUserAvatar(d);
+            if (commentText) appendRealComment(u, commentText, av);
+          } else if (type.includes('member') || type.includes('join') || type.includes('enter')) {
+            const u = extractLiveUserName(d);
+            appendJoinNotification(u);
+          } else if (type.includes('roomuser') || type.includes('viewer') || d.viewerCount !== undefined || d.totalUser !== undefined) {
+            const vc = d.viewerCount ?? d.totalUser ?? 0;
+            const viewEl = document.getElementById('liveViewerPill');
+            if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
+          } else if (type.includes('like')) {
+            const total = d.totalLikeCount || (liveLikeTotal + (Number(d.likeCount) || 1));
+            liveLikeTotal = total;
+            const likeEl = document.getElementById('liveLikeCount');
+            if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
+          } else if (type.includes('gift') && !d.repeatEnd) {
+            const u = extractLiveUserName(d);
+            const gName = d.giftName || d.extendedGiftInfo?.name || 'Hadiah';
+            appendRealGift(u, gName, d.repeatCount || 1);
+          }
+        }
+      } catch (err) {
+        console.warn('Gagal parse event live:', err);
       }
+    }
+
+    function closeRealLiveEventConnections() {
+      if (liveWsRetryTimer) {
+        clearTimeout(liveWsRetryTimer);
+        liveWsRetryTimer = null;
+      }
+      closeRealLiveEventConnections();
+      if (activeLiveEventSource) {
+        try { activeLiveEventSource.close(); } catch (e) {}
+        activeLiveEventSource = null;
+      }
+    }
+
+    async function connectRealLiveEvents(backendUrl, username, liveData = null) {
+      closeRealLiveEventConnections();
+      liveWsRetryCount = 0;
+
+      async function startWsOrSse() {
+        if (!els.phoneFrame.classList.contains('real-live-active')) return;
+        let wsUrl = liveData?.wsUrl || '';
+        let jwtOrToken = liveData?.jwtKey || liveData?.wsToken || liveData?.token || '';
+
+        if (!wsUrl && !jwtOrToken) {
+          try {
+            const tokenRes = await fetch(`${backendUrl}/api/ws-token?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
+            if (tokenRes.ok) {
+              const tokenData = await tokenRes.json();
+              wsUrl = tokenData?.wsUrl || '';
+              jwtOrToken = tokenData?.jwtKey || tokenData?.wsToken || tokenData?.token || '';
+            }
+          } catch (e) {
+            console.warn('Gagal fetch /api/ws-token:', e);
+          }
+        }
+
+        if (!wsUrl && jwtOrToken) {
+          wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}`;
+        }
+
+        if (wsUrl) {
+          const ws = new WebSocket(wsUrl);
+          activeLiveWs = ws;
+
+          ws.onopen = () => {
+            liveWsRetryCount = 0;
+            if (liveEls.liveStreamStatus) {
+              liveEls.liveStreamStatus.textContent = `🔴 Live + Komen Aktif: @${username}`;
+              liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
+            }
+          };
+
+          ws.onmessage = async (event) => {
+            if (event.data instanceof Blob) {
+              try {
+                const txt = await event.data.text();
+                handleLiveEventPayload(txt);
+              } catch {}
+            } else {
+              handleLiveEventPayload(event.data);
+            }
+          };
+
+          ws.onclose = () => {
+            if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active') && liveWsRetryCount < 3) {
+              liveWsRetryCount += 1;
+              liveWsRetryTimer = setTimeout(startWsOrSse, 2500);
+            }
+          };
+
+          ws.onerror = (e) => {
+            console.warn('WebSocket live events error:', e);
+          };
+          return;
+        }
+
+        // Fallback ke SSE backend (/api/events) atau WS backend (/api/ws) jika /api/ws-token tidak tersedia
+        try {
+          const sse = new EventSource(`${backendUrl}/api/events?username=${encodeURIComponent(username)}`);
+          activeLiveEventSource = sse;
+          sse.onmessage = (ev) => handleLiveEventPayload(ev.data);
+          sse.addEventListener('chat', (ev) => handleLiveEventPayload({ type: 'chat', data: JSON.parse(ev.data) }));
+          sse.addEventListener('member', (ev) => handleLiveEventPayload({ type: 'member', data: JSON.parse(ev.data) }));
+          sse.addEventListener('join', (ev) => handleLiveEventPayload({ type: 'join', data: JSON.parse(ev.data) }));
+          sse.onerror = () => {
+            try { sse.close(); } catch {}
+            activeLiveEventSource = null;
+          };
+        } catch (e) {
+          console.warn('EventSource live events tidak aktif:', e);
+        }
+      }
+
+      startWsOrSse();
     }
 
     const liveEls = {
@@ -4556,7 +4640,7 @@ void main() {
         els.hostVideo.autoplay = true;
         els.hostVideo.playsInline = true;
         showLiveTopHeader(data);
-        connectRealLiveEvents(backendUrl, rawUser);
+        connectRealLiveEvents(backendUrl, rawUser, data);
 
         let attemptAbortController = null;
 
