@@ -476,8 +476,16 @@
 
     #hostVideo.live-stream-pos {
       object-fit: cover;
-      object-position: center 15%;
-      transform: translateY(-7%);
+      object-position: center center;
+      transform: none;
+    }
+
+    #phoneFrame.real-live-active #bottomBarBlackBase {
+      display: none !important;
+    }
+
+    #phoneFrame.real-live-active #defaultBottomBar {
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
     }
 
     #cleanModeSettingsBtn {
@@ -549,6 +557,7 @@
       <video
         id="hostVideo"
         class="w-full h-full object-cover hidden"
+        autoplay
         loop
         playsinline
         muted
@@ -3854,7 +3863,7 @@ void main() {
       row.appendChild(textRow);
       container.appendChild(row);
 
-      while (container.children.length > 9) {
+      while (container.children.length > 11) {
         container.removeChild(container.firstElementChild);
       }
     }
@@ -4290,6 +4299,29 @@ void main() {
       hdr.classList.remove('flex');
     }
 
+    function extractLiveUserName(d) {
+      return (
+        d?.user?.nickname ||
+        d?.user?.uniqueId ||
+        d?.user?.displayId ||
+        d?.userDetails?.nickname ||
+        d?.nickname ||
+        d?.uniqueId ||
+        'Penonton'
+      );
+    }
+
+    function extractLiveUserAvatar(d) {
+      return (
+        d?.user?.profilePictureUrl ||
+        d?.user?.avatarThumb?.urlList?.[0] ||
+        d?.user?.avatarThumb?.url_list?.[0] ||
+        d?.user?.profilePicture?.urls?.[0] ||
+        d?.profilePictureUrl ||
+        ''
+      );
+    }
+
     async function connectRealLiveEvents(backendUrl, username) {
       if (activeLiveWs) {
         try { activeLiveWs.close(); } catch (e) {}
@@ -4298,11 +4330,13 @@ void main() {
       try {
         const tokenRes = await fetch(`${backendUrl}/api/ws-token?username=${encodeURIComponent(username)}`);
         const tokenData = await tokenRes.json();
-        if (!tokenRes.ok || !tokenData.jwtKey) return;
+        const jwtOrToken = tokenData?.jwtKey || tokenData?.token || '';
+        const wsUrl = tokenData?.wsUrl || (jwtOrToken
+          ? `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}`
+          : '');
+        if (!tokenRes.ok || !wsUrl) return;
 
-        const ws = new WebSocket(
-          `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(tokenData.jwtKey)}`
-        );
+        const ws = new WebSocket(wsUrl);
         activeLiveWs = ws;
 
         ws.onmessage = (event) => {
@@ -4315,28 +4349,28 @@ void main() {
               : [payload];
 
             for (const item of items) {
-              const type = item?.type || item?.event || '';
+              const type = String(item?.type || item?.event || item?.method || '').toLowerCase();
               const d = item?.data || item;
               if (!d) continue;
 
-              if (type.includes('Chat') || d.comment) {
-                const u = d.user?.nickname || d.user?.uniqueId || d.nickname || 'Penonton';
-                const av = d.user?.profilePictureUrl || d.profilePictureUrl || '';
-                appendRealComment(u, d.comment, av);
-              } else if (type.includes('Member')) {
-                const u = d.user?.nickname || d.user?.uniqueId || d.nickname || 'Penonton';
+              if (type.includes('chat') || (d.comment && !type.includes('gift'))) {
+                const u = extractLiveUserName(d);
+                const av = extractLiveUserAvatar(d);
+                appendRealComment(u, d.comment || d.content || '', av);
+              } else if (type.includes('member') || type.includes('join')) {
+                const u = extractLiveUserName(d);
                 appendJoinNotification(u);
-              } else if (type.includes('RoomUserSeq') || d.viewerCount !== undefined) {
+              } else if (type.includes('roomuser') || type.includes('viewer') || d.viewerCount !== undefined || d.totalUser !== undefined) {
                 const vc = d.viewerCount ?? d.totalUser ?? 0;
                 const viewEl = document.getElementById('liveViewerPill');
                 if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
-              } else if (type.includes('Like')) {
+              } else if (type.includes('like')) {
                 const total = d.totalLikeCount || (liveLikeTotal + (Number(d.likeCount) || 1));
                 liveLikeTotal = total;
                 const likeEl = document.getElementById('liveLikeCount');
                 if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
-              } else if (type.includes('Gift') && !d.repeatEnd) {
-                const u = d.user?.nickname || d.user?.uniqueId || 'Penonton';
+              } else if (type.includes('gift') && !d.repeatEnd) {
+                const u = extractLiveUserName(d);
                 const gName = d.giftName || d.extendedGiftInfo?.name || 'Hadiah';
                 appendRealGift(u, gName, d.repeatCount || 1);
               }
@@ -4434,6 +4468,13 @@ void main() {
       
       localStorage.setItem('tiktok_live_last_username', rawUser);
 
+      // Pastikan atribut muted & playsInline aktif sejak klik tombol (user gesture)
+      els.hostVideo.muted = true;
+      els.hostVideo.defaultMuted = true;
+      els.hostVideo.playsInline = true;
+      els.hostVideo.setAttribute('muted', '');
+      els.hostVideo.setAttribute('playsinline', '');
+
       if (liveEls.connectLiveBtn) {
         liveEls.connectLiveBtn.disabled = true;
         liveEls.connectLiveBtn.textContent = '...';
@@ -4500,13 +4541,50 @@ void main() {
 
         const loadOv = document.getElementById('liveVideoLoadingOverlay');
         const loadTxt = document.getElementById('liveVideoLoadingText');
+        let allAttemptsFailed = false;
+
+        function hideLoadingOverlay() {
+          if (liveWatchdogTimer) {
+            clearTimeout(liveWatchdogTimer);
+            liveWatchdogTimer = null;
+          }
+          if (loadOv) loadOv.classList.add('hidden');
+        }
+
+        function safeAutoPlay(onBlocked) {
+          els.hostVideo.muted = true;
+          els.hostVideo.defaultMuted = true;
+          els.hostVideo.playsInline = true;
+          return els.hostVideo.play().then(() => {
+            if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
+          }).catch(() => {
+            setTimeout(() => {
+              els.hostVideo.muted = true;
+              els.hostVideo.play().then(() => {
+                if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
+              }).catch(() => {
+                if (onBlocked) onBlocked();
+              });
+            }, 150);
+          });
+        }
+
         if (loadOv) {
           loadOv.classList.remove('hidden');
           loadOv.onclick = () => {
+            if (allAttemptsFailed) {
+              allAttemptsFailed = false;
+              tryAttempt(0);
+              return;
+            }
             els.hostVideo.muted = false;
-            els.hostVideo.play().catch(() => {
+            els.hostVideo.play().then(() => {
+              hideLoadingOverlay();
+            }).catch(() => {
               els.hostVideo.muted = true;
-              els.hostVideo.play().catch(() => {});
+              els.hostVideo.play().then(() => {
+                hideLoadingOverlay();
+              }).catch(() => {});
             });
           };
         }
@@ -4514,6 +4592,7 @@ void main() {
         function tryAttempt(idx, lastErr = '') {
           destroyActivePlayers();
           if (idx >= attempts.length) {
+            allAttemptsFailed = true;
             const msg = lastErr
               ? `Gagal putar (${lastErr}) — ketuk untuk coba lagi`
               : 'Stream tidak dapat diputar di browser';
@@ -4525,6 +4604,7 @@ void main() {
             showToast(msg);
             return;
           }
+          allAttemptsFailed = false;
           const step = attempts[idx];
           if (loadTxt) {
             loadTxt.textContent = `Memuat layar live (${idx + 1}/${attempts.length}: ${step.type.toUpperCase()})...`;
@@ -4537,27 +4617,29 @@ void main() {
           };
 
           const onPlaying = () => {
-            if (liveWatchdogTimer) {
-              clearTimeout(liveWatchdogTimer);
-              liveWatchdogTimer = null;
+            if (els.hostVideo.readyState >= 2 || els.hostVideo.videoWidth > 0) {
+              hideLoadingOverlay();
             }
-            if (loadOv) loadOv.classList.add('hidden');
           };
           els.hostVideo.addEventListener('playing', onPlaying, { once: true });
           els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true });
+          els.hostVideo.addEventListener('canplay', () => {
+            if (els.hostVideo.paused) safeAutoPlay();
+            onPlaying();
+          }, { once: true });
 
           liveWatchdogTimer = setTimeout(() => {
             if (els.hostVideo.readyState < 2) {
               nextStep(`${step.type} timeout`);
             }
-          }, 4500);
+          }, 6500);
 
           if (step.type === 'hls') {
             activeHls = new Hls({ lowLatencyMode: false, enableWorker: false });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
             activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
-              els.hostVideo.play().catch(() => {
+              safeAutoPlay(() => {
                 if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
               });
             });
@@ -4578,12 +4660,16 @@ void main() {
               nextStep(errDetail || errType || 'flv error');
             });
             activeMpegts.load();
-            activeMpegts.play().catch(() => {
-              if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
+            Promise.resolve(activeMpegts.play()).then(() => {
+              if (els.hostVideo.paused) safeAutoPlay();
+            }).catch(() => {
+              safeAutoPlay(() => {
+                if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
+              });
             });
           } else {
             els.hostVideo.src = step.url;
-            els.hostVideo.play().catch(() => {
+            safeAutoPlay(() => {
               if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
             });
           }
