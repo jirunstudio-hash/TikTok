@@ -89,7 +89,7 @@ app.get('/api/live', async (req, res) => {
   }
 });
 
-// Proxy stream HLS/FLV agar bebas CORS di GitHub Pages
+// Proxy stream HLS/FLV agar bebas CORS di Vercel & APK
 app.get('/api/stream', async (req, res) => {
   const targetUrl = String(req.query.url || '');
   if (!isAllowedStreamHost(targetUrl)) {
@@ -141,6 +141,10 @@ app.get('/api/stream', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`TikTok Live Proxy berjalan di port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`TikTok Live Proxy berjalan di port ${PORT}`);
+  });
+}
+
+module.exports = app;
