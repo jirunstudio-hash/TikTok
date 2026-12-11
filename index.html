@@ -89,9 +89,9 @@
     .join-feed-container {
       position: absolute;
       left: 12px;
-      right: 108px;
-      top: 50%;
-      bottom: 80px;
+      right: 72px;
+      top: 52%;
+      bottom: 72px;
       z-index: 19;
       pointer-events: none;
       display: flex;
@@ -4211,6 +4211,7 @@ void main() {
     let activeLiveWs = null;
     let liveWatchdogTimer = null;
     let liveLikeTotal = 0;
+    let currentLiveUsername = "";
 
     function formatCompactNumber(num) {
       const n = Number(num) || 0;
@@ -4227,7 +4228,29 @@ void main() {
       if (els.joinFeedContainer) els.joinFeedContainer.innerHTML = '';
     }
 
-    function appendRealComment(userName, commentText, avatarUrl) {
+    function appendLiveSystemNotice(text) {
+      const container = els.joinFeedContainer;
+      if (!container || !text) return;
+      const row = document.createElement('div');
+      row.className = 'feed-comment-item';
+      const msg = document.createElement('div');
+      msg.className = 'text-[12px] leading-[1.3] text-white/90 font-medium drop-shadow';
+      msg.textContent = text;
+      row.appendChild(msg);
+      container.appendChild(row);
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
+    function spawnRightSideLikeHeart() {
+      const rect = els.phoneFrame.getBoundingClientRect();
+      const x = rect.right - 22 - Math.random() * 14;
+      const y = rect.bottom - 88 - Math.random() * 14;
+      spawnFloatingHeart(x, y);
+    }
+
+    function appendRealComment(userName, commentText, avatarUrl, isHost = false) {
       const container = els.joinFeedContainer;
       if (!container) return;
       const row = document.createElement('div');
@@ -4247,14 +4270,25 @@ void main() {
 
       const body = document.createElement('div');
       body.className = 'feed-comment-body';
-      const nameEl = document.createElement('div');
+      const nameRow = document.createElement('div');
+      nameRow.className = 'flex items-center gap-1.5 min-w-0';
+      const nameEl = document.createElement('span');
       nameEl.className = 'feed-comment-name';
       nameEl.textContent = userName || 'Penonton';
+      nameRow.appendChild(nameEl);
+
+      if (isHost) {
+        const hostBadge = document.createElement('span');
+        hostBadge.className = 'px-1.5 py-[1px] rounded bg-white/20 text-[9.5px] font-bold text-white/95 shrink-0';
+        hostBadge.textContent = 'Host';
+        nameRow.appendChild(hostBadge);
+      }
+
       const textEl = document.createElement('div');
       textEl.className = 'feed-comment-text';
       textEl.textContent = commentText || '';
 
-      body.appendChild(nameEl);
+      body.appendChild(nameRow);
       body.appendChild(textEl);
       row.appendChild(avatar);
       row.appendChild(body);
@@ -4339,6 +4373,7 @@ void main() {
     function animateLiveLikeTo(targetTotal) {
       const target = Math.max(Number(liveLikeTotal) || 0, Number(targetTotal) || 0);
       if (target <= liveLikeTotal) return;
+      spawnRightSideLikeHeart();
       clearInterval(liveLikeAnimTimer);
       const start = Number(liveLikeTotal) || 0;
       const diff = target - start;
@@ -4481,7 +4516,12 @@ void main() {
           if (type.includes('chat') || type.includes('comment') || (commentText && !type.includes('gift') && !type.includes('member'))) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
-            if (commentText) appendRealComment(u, commentText, av);
+            const isHost = Boolean(
+              d?.user?.isHost ||
+              String(d?.user?.userRole || '').toLowerCase() === 'host' ||
+              (currentLiveUsername && String(d?.user?.uniqueId || '').toLowerCase() === currentLiveUsername.toLowerCase())
+            );
+            if (commentText) appendRealComment(u, commentText, av, isHost);
           } else if (type.includes('member') || type.includes('join') || type.includes('enter')) {
             const u = extractLiveUserName(d);
             appendJoinNotification(u);
@@ -4778,7 +4818,9 @@ void main() {
         els.hostVideo.muted = true;
         els.hostVideo.autoplay = true;
         els.hostVideo.playsInline = true;
+        currentLiveUsername = rawUser;
         showLiveTopHeader(data);
+        appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
         connectRealLiveEvents(backendUrl, rawUser, data);
         startLiveStatsPolling(backendUrl, rawUser);
 
