@@ -476,11 +476,11 @@
 
     #hostVideo.live-stream-pos {
       position: absolute;
-      top: 68px;
+      top: 0;
       left: 0;
       width: 100%;
-      height: calc(100% - 68px);
-      object-fit: contain;
+      height: 100%;
+      object-fit: cover;
       object-position: center top;
       transform: none;
     }
@@ -4422,13 +4422,22 @@ void main() {
       els.hostVideo.style.width = '100%';
       els.hostVideo.style.transform = 'none';
 
-      // Gunakan object-fit: contain agar 100% isi layar TikTok (kiri-kanan-atas-bawah) tidak terpotong
-      // dan menempel pas di bawah nama host (#liveTopHeader)
-      els.hostVideo.style.top = '68px';
-      els.hostVideo.style.height = aspect > 1.05 ? 'auto' : 'calc(100% - 68px)';
-      els.hostVideo.style.maxHeight = 'calc(100% - 68px)';
-      els.hostVideo.style.objectFit = 'contain';
-      els.hostVideo.style.objectPosition = 'center top';
+      els.hostVideo.style.top = '0';
+      els.hostVideo.style.left = '0';
+      els.hostVideo.style.width = '100%';
+      els.hostVideo.style.height = '100%';
+      els.hostVideo.style.maxHeight = 'none';
+      els.hostVideo.style.transform = 'none';
+
+      if (aspect < 0.70) {
+        // Live 9:16: penuh dari atas (di belakang header transparan) sampai bawah & pinggir kiri-kanan tanpa zoom berlebih
+        els.hostVideo.style.objectFit = 'cover';
+        els.hostVideo.style.objectPosition = 'center top';
+      } else {
+        // Live Komal kotak / PK landscape: lebar penuh sampai pinggir tanpa memotong sisi kiri-kanan
+        els.hostVideo.style.objectFit = 'contain';
+        els.hostVideo.style.objectPosition = 'center center';
+      }
     }
 
     els.hostVideo.addEventListener('loadedmetadata', applyAutoLiveVideoFit);
