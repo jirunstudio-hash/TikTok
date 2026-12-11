@@ -479,10 +479,10 @@
       top: 0;
       left: 0;
       width: 100%;
-      height: 112%;
+      height: 100%;
       object-fit: cover;
-      object-position: center top;
-      transform: translateY(-10%);
+      object-position: center center;
+      transform: none;
     }
 
     #phoneFrame.real-live-active #bottomBarBlackBase {
@@ -4397,6 +4397,58 @@ void main() {
       liveStreamStatus: document.getElementById('liveStreamStatus')
     };
 
+    function resetLiveVideoFit() {
+      els.hostVideo.style.top = '';
+      els.hostVideo.style.left = '';
+      els.hostVideo.style.width = '';
+      els.hostVideo.style.height = '';
+      els.hostVideo.style.maxHeight = '';
+      els.hostVideo.style.objectFit = '';
+      els.hostVideo.style.objectPosition = '';
+      els.hostVideo.style.transform = '';
+    }
+
+    function applyAutoLiveVideoFit() {
+      if (!els.phoneFrame.classList.contains('real-live-active')) {
+        resetLiveVideoFit();
+        return;
+      }
+      const vw = els.hostVideo.videoWidth;
+      const vh = els.hostVideo.videoHeight;
+      if (!vw || !vh) return;
+
+      const aspect = vw / vh;
+      els.hostVideo.style.left = '0';
+      els.hostVideo.style.width = '100%';
+      els.hostVideo.style.transform = 'none';
+
+      if (aspect < 0.70) {
+        // Live Solo 9:16: penuh layar dari atas sampai bawah seperti TikTok
+        els.hostVideo.style.top = '0';
+        els.hostVideo.style.height = '100%';
+        els.hostVideo.style.maxHeight = 'none';
+        els.hostVideo.style.objectFit = 'cover';
+        els.hostVideo.style.objectPosition = 'center center';
+      } else if (aspect <= 1.05) {
+        // Live Komal / Multi-tamu (kotak / 3:4 / 4:5): lebar penuh tanpa terpotong, pas di bawah nama host
+        els.hostVideo.style.top = '74px';
+        els.hostVideo.style.height = 'calc(100% - 74px)';
+        els.hostVideo.style.maxHeight = 'none';
+        els.hostVideo.style.objectFit = 'contain';
+        els.hostVideo.style.objectPosition = 'center top';
+      } else {
+        // Live PK / Landscape (16:9 / 4:3): lebar penuh sisi kiri-kanan utuh, pas di bawah nama host
+        els.hostVideo.style.top = '88px';
+        els.hostVideo.style.height = 'auto';
+        els.hostVideo.style.maxHeight = 'calc(100% - 88px)';
+        els.hostVideo.style.objectFit = 'contain';
+        els.hostVideo.style.objectPosition = 'center top';
+      }
+    }
+
+    els.hostVideo.addEventListener('loadedmetadata', applyAutoLiveVideoFit);
+    els.hostVideo.addEventListener('resize', applyAutoLiveVideoFit);
+
     function applyCleanLiveMode(enabled) {
       if (enabled) {
         els.phoneFrame.classList.add('anonymous-clean-mode');
@@ -4431,6 +4483,7 @@ void main() {
       }
       els.phoneFrame.classList.remove('real-live-active');
       els.hostVideo.classList.remove('live-stream-pos');
+      resetLiveVideoFit();
       hideLiveTopHeader();
       const loadOv = document.getElementById('liveVideoLoadingOverlay');
       if (loadOv) loadOv.classList.add('hidden');
