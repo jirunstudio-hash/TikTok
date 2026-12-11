@@ -1,7 +1,7 @@
 {
   "name": "tiktok-live-anon-proxy",
   "version": "1.0.0",
-  "description": "Backend proxy untuk menonton TikTok Live secara pasif di index.html (GitHub Pages)",
+  "description": "Backend proxy untuk menonton TikTok Live secara pasif di index.html (Vercel & APK)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
