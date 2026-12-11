@@ -4213,6 +4213,7 @@ void main() {
     let liveLikeTotal = 0;
     let currentLiveUsername = "";
 
+    const PINTEREST_BOARD_URL = 'https://id.pinterest.com/alfinna2/foto-profil/';
     const INITIAL_PINTEREST_AVATARS = [
       'https://i.pinimg.com/736x/6f/23/b1/6f23b1feb3d494a58d1d8372e14cd598--korean-ulzzang-ulzzang-style.jpg',
       'https://i.pinimg.com/736x/4d/7d/01/4d7d01e232284ed0b08369d682fccd11--ulzzang-korea-ulzzang-girl-selca.jpg',
@@ -4221,7 +4222,18 @@ void main() {
       'https://i.pinimg.com/564x/59/f4/3e/59f43e7d0c395795e885ea5ed1fa618f.jpg',
       'https://i.pinimg.com/564x/9f/2c/af/9f2cafe66779616fa4ac4126b539f891.jpg',
       'https://i.pinimg.com/564x/de/91/2b/de912b66956308342bc86ff29aa5e1dd.jpg',
-      'https://i.pinimg.com/736x/65/17/a2/6517a2b1ce6be004623ea35e2d14cc07.jpg'
+      'https://i.pinimg.com/736x/65/17/a2/6517a2b1ce6be004623ea35e2d14cc07.jpg',
+      'https://i.pinimg.com/736x/8b/ff/15/8bff15dd13bf32adef70f2bb1cab6b1d.jpg',
+      'https://i.pinimg.com/736x/0f/da/9f/0fda9f27627f65764fb316e1958a934c.jpg',
+      'https://i.pinimg.com/736x/5e/62/65/5e6265bd0bc781eacc7ed000b48a8715.jpg',
+      'https://i.pinimg.com/736x/3a/a1/a5/3aa1a5b8f22e9e66c63becccc31f0b7d.jpg',
+      'https://i.pinimg.com/736x/06/2f/b4/062fb4a13d7507dbce6b48f14bdb1b11.jpg',
+      'https://i.pinimg.com/736x/94/5b/9d/945b9d7d22443c7f2f26412fcb860957.jpg',
+      'https://i.pinimg.com/736x/12/e8/a2/12e8a2baf63b0b44ec2be7d95abc2773.jpg',
+      'https://i.pinimg.com/736x/85/59/25/8559254b689163709e898a9a9070b5ca.jpg',
+      'https://i.pinimg.com/736x/51/47/58/514758ae5c22becace195c2dff94bbf7.jpg',
+      'https://i.pinimg.com/736x/d8/2e/de/d82edead01524be7f0621520098d1985.jpg',
+      'https://i.pinimg.com/736x/8d/bd/dd/8dbddd28fde711c1cbeb2c1ddb40b7f2.jpg'
     ];
     const PINTEREST_QUERIES = [
       'foto profil aesthetic',
@@ -4235,34 +4247,46 @@ void main() {
     let pinterestAvatarQueue = shuffleJoinList(INITIAL_PINTEREST_AVATARS);
     let pinterestFetching = false;
 
+    async function fetchPinterestUrlsFromTarget(targetUrl) {
+      const proxies = [
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+      ];
+      for (const proxyUrl of proxies) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const res = await fetch(proxyUrl, { cache: 'no-store', signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const text = await res.text();
+          const matches = text.match(/https:\/\/i\.pinimg\.com\/(?:236x|474x|564x|736x|originals)\/[a-zA-Z0-9/_-]+\.(?:jpg|jpeg|png|webp)/g) || [];
+          const normalized = matches.map((u) => u.replace('/236x/', '/736x/'));
+          const fresh = [...new Set(normalized)].filter(
+            (u) => !usedPinterestAvatars.has(u) && !pinterestAvatarQueue.includes(u)
+          );
+          if (fresh.length > 0) {
+            return shuffleJoinList(fresh).slice(0, 60);
+          }
+        } catch {}
+      }
+      return [];
+    }
+
     async function fetchMorePinterestAvatars() {
       if (pinterestFetching) return;
       pinterestFetching = true;
       try {
-        const q = PINTEREST_QUERIES[Math.floor(Math.random() * PINTEREST_QUERIES.length)];
-        const target = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`;
-        const proxies = [
-          `https://corsproxy.io/?url=${encodeURIComponent(target)}`,
-          `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
-          `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`
-        ];
-        for (const proxyUrl of proxies) {
-          try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 7000);
-            const res = await fetch(proxyUrl, { cache: 'no-store', signal: ctrl.signal });
-            clearTimeout(timer);
-            if (!res.ok) continue;
-            const text = await res.text();
-            const matches = text.match(/https:\/\/i\.pinimg\.com\/(?:236x|474x|564x|736x)\/[a-zA-Z0-9/_-]+\.(?:jpg|jpeg|png|webp)/g) || [];
-            const fresh = [...new Set(matches)].filter(
-              (u) => !usedPinterestAvatars.has(u) && !pinterestAvatarQueue.includes(u)
-            );
-            if (fresh.length > 0) {
-              pinterestAvatarQueue.push(...shuffleJoinList(fresh).slice(0, 40));
-              break;
-            }
-          } catch {}
+        // Prioritas utama: board Pinterest pilihan user (alfinna2/foto-profil)
+        let fresh = await fetchPinterestUrlsFromTarget(PINTEREST_BOARD_URL);
+        if (fresh.length === 0) {
+          const q = PINTEREST_QUERIES[Math.floor(Math.random() * PINTEREST_QUERIES.length)];
+          const fallbackTarget = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`;
+          fresh = await fetchPinterestUrlsFromTarget(fallbackTarget);
+        }
+        if (fresh.length > 0) {
+          pinterestAvatarQueue.push(...fresh);
         }
       } finally {
         pinterestFetching = false;
@@ -4280,7 +4304,13 @@ void main() {
           return url;
         }
       }
-      return '';
+      // Jika semua stok unik sudah terpakai, acak ulang pool agar tidak pernah kosong
+      usedPinterestAvatars.clear();
+      pinterestAvatarQueue = shuffleJoinList(INITIAL_PINTEREST_AVATARS);
+      fetchMorePinterestAvatars();
+      const url = pinterestAvatarQueue.shift() || '';
+      if (url) usedPinterestAvatars.add(url);
+      return url;
     }
 
     function appendFollowNotification(viewerName) {
@@ -4968,10 +4998,6 @@ void main() {
       if (!vw || !vh) return;
 
       const aspect = vw / vh;
-      els.hostVideo.style.left = '0';
-      els.hostVideo.style.width = '100%';
-      els.hostVideo.style.transform = 'none';
-
       els.hostVideo.style.top = '0';
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
@@ -4979,19 +5005,24 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.transform = 'none';
 
-      if (aspect < 0.70) {
-        // Live potret 9:16: penuh 100% atas-bawah dan kiri-kanan tanpa memotong tamu di samping & tanpa celah hitam di bawah
+      if (aspect < 0.90) {
+        // Deteksi Live Potret Solo (9:16) maupun Multi-Guest/Komal dengan kotak tamu di samping (rasio < 0.90):
+        // Penuhkan layar atas-bawah & kiri-kanan tanpa celah hitam dan tanpa memotong kotak tamu di samping
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
       } else {
-        // Live Komal kotak / PK landscape: tetap proporsional penuh lebar tanpa memotong sisi kiri-kanan
+        // Deteksi Live PK / Kotak / Landscape (rasio >= 0.90):
+        // Pertahankan rasio penuh lebar agar kedua host PK tidak terpotong & tidak gepeng vertikal
         els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = 'center center';
+        els.hostVideo.style.objectPosition = 'center 24%';
       }
     }
 
     els.hostVideo.addEventListener('loadedmetadata', applyAutoLiveVideoFit);
+    els.hostVideo.addEventListener('loadeddata', applyAutoLiveVideoFit);
+    els.hostVideo.addEventListener('playing', applyAutoLiveVideoFit);
     els.hostVideo.addEventListener('resize', applyAutoLiveVideoFit);
+    window.addEventListener('resize', applyAutoLiveVideoFit);
 
     function applyCleanLiveMode(enabled) {
       if (enabled) {
