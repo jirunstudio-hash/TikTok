@@ -11,7 +11,8 @@ const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const MOBILE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
-const APP_UA = 'com.zhiliaoapp.musically/2023501030 (Linux; U; Android 13; id_ID; Pixel 7; Build/TQ3A.230805.001; Cronet/TTNetVersion:b4d74d15 2024-05-10 QuicVersion:0144d358 2024-03-27)';
+const APP_UA =
+  'com.zhiliaoapp.musically/2023501030 (Linux; U; Android 13; id_ID; Pixel 7; Build/TQ3A.230805.001; Cronet/TTNetVersion:b4d74d15 2024-05-10 QuicVersion:0144d358 2024-03-27)';
 
 const ALLOWED_HOST_SUFFIXES = [
   'tiktokcdn.com',
@@ -106,6 +107,26 @@ function extractStreamsFromPullData(liveRoom) {
   return { hlsUrl, flvUrl };
 }
 
+function extractHostMeta(room, fallbackUser) {
+  const owner = room?.owner || fallbackUser || {};
+  const avatarList =
+    owner?.avatar_thumb?.url_list ||
+    owner?.avatar_medium?.url_list ||
+    owner?.avatar_large?.url_list ||
+    [];
+  return {
+    hostName: owner?.nickname || fallbackUser?.nickname || '',
+    hostAvatar:
+      owner?.avatarThumb ||
+      owner?.avatarMedium ||
+      owner?.avatarLarger ||
+      avatarList[0] ||
+      '',
+    viewerCount: Number(room?.user_count ?? room?.liveRoomStats?.userCount ?? 0) || 0,
+    likeCount: Number(room?.like_count ?? room?.stats?.likeCount ?? 0) || 0
+  };
+}
+
 function extractStreamsFromHtmlRegex(html) {
   if (!html) return { hlsUrl: '', flvUrl: '' };
   let hlsUrl = '';
@@ -127,31 +148,43 @@ function extractStreamsFromHtmlRegex(html) {
 
 async function fetchFromEulerStream(roomId) {
   const apiKey = (process.env.EULER_API_KEY || '').trim();
-  const headers = { Accept: 'application/json' };
-  if (apiKey) headers['x-api-key'] = apiKey;
+  if (!apiKey) return null;
 
   try {
     const r = await fetch(`https://api.eulerstream.com/webcast/rooms/${roomId}/room_info`, {
-      headers
+      headers: { Accept: 'application/json', 'x-api-key': apiKey }
     });
     if (!r.ok) return null;
     const json = await r.json();
     const room = json?.data?.room || json?.data || json?.room || json;
     const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
     if (hlsUrl || flvUrl) {
-      return { ok: true, title: room?.title || '', hlsUrl, flvUrl };
+      return {
+        ok: true,
+        title: room?.title || '',
+        hlsUrl,
+        flvUrl,
+        ...extractHostMeta(room)
+      };
     }
   } catch {}
   return null;
 }
 
-async function fetchRoomInfoById(roomId) {
+async function fetchRoomInfoById(roomId, baseMeta = {}) {
   if (!roomId) return { ok: false, reason: 'no roomId' };
 
-  // Coba EulerStream terlebih dahulu jika ada EULER_API_KEY (anti-blokir WAF Vercel)
   if (process.env.EULER_API_KEY) {
     const eulerRes = await fetchFromEulerStream(roomId);
-    if (eulerRes) return eulerRes;
+    if (eulerRes) {
+      return {
+        ...eulerRes,
+        hostName: eulerRes.hostName || baseMeta.hostName || '',
+        hostAvatar: eulerRes.hostAvatar || baseMeta.hostAvatar || '',
+        viewerCount: eulerRes.viewerCount || baseMeta.viewerCount || 0,
+        likeCount: eulerRes.likeCount || baseMeta.likeCount || 0
+      };
+    }
   }
 
   const attempts = [
@@ -193,7 +226,17 @@ async function fetchRoomInfoById(roomId) {
       if (room && typeof room === 'object') {
         const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
         if ((Number(room.status) === 2 || hlsUrl || flvUrl) && (hlsUrl || flvUrl)) {
-          return { ok: true, title: room.title || '', hlsUrl, flvUrl };
+          const meta = extractHostMeta(room);
+          return {
+            ok: true,
+            title: room.title || '',
+            hlsUrl,
+            flvUrl,
+            hostName: meta.hostName || baseMeta.hostName || '',
+            hostAvatar: meta.hostAvatar || baseMeta.hostAvatar || '',
+            viewerCount: meta.viewerCount || baseMeta.viewerCount || 0,
+            likeCount: meta.likeCount || baseMeta.likeCount || 0
+          };
         }
       }
       debugNotes.push(`${new URL(item.url).hostname}:code=${json?.status_code ?? '?'}`);
@@ -204,13 +247,14 @@ async function fetchRoomInfoById(roomId) {
 
   return {
     ok: false,
-    reason: `TikTok memblokir IP server Vercel (${debugNotes.slice(0, 2).join(', ')}). Tambahkan EULER_API_KEY gratis dari eulerstream.com di Environment Variables Vercel.`
+    reason: `TikTok memblokir IP server Vercel (${debugNotes.slice(0, 2).join(', ')})`
   };
 }
 
 async function fetchLiveFromTikTok(username) {
   const headers = buildTikTokHeaders(true, DESKTOP_UA);
   let foundRoomId = '';
+  let baseMeta = { hostName: '', hostAvatar: '', viewerCount: 0, likeCount: 0 };
 
   try {
     const apiUrl = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(
@@ -223,10 +267,13 @@ async function fetchLiveFromTikTok(username) {
         const json = JSON.parse(text);
         foundRoomId = json?.data?.user?.roomId || foundRoomId;
         const liveRoom = json?.data?.liveRoom;
+        if (json?.data?.user) {
+          baseMeta = extractHostMeta(liveRoom, json.data.user);
+        }
         if (liveRoom) {
           const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
           if (Number(liveRoom.status) === 2 && (hlsUrl || flvUrl)) {
-            return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+            return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
           }
         }
       }
@@ -244,22 +291,18 @@ async function fetchLiveFromTikTok(username) {
       if (!pageRes.ok) continue;
       const html = await pageRes.text();
 
-      const regexStreams = extractStreamsFromHtmlRegex(html);
-      if (regexStreams.hlsUrl || regexStreams.flvUrl) {
-        return { ok: true, title: '', ...regexStreams };
-      }
-
       const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
       if (sigiMatch) {
         try {
           const sigi = JSON.parse(sigiMatch[1]);
-          const liveRoom = sigi?.LiveRoom?.liveRoomUserInfo?.liveRoom;
-          foundRoomId =
-            liveRoom?.roomId || sigi?.LiveRoom?.liveRoomUserInfo?.user?.roomId || foundRoomId;
+          const userInfo = sigi?.LiveRoom?.liveRoomUserInfo;
+          const liveRoom = userInfo?.liveRoom;
+          foundRoomId = liveRoom?.roomId || userInfo?.user?.roomId || foundRoomId;
+          baseMeta = extractHostMeta(liveRoom, userInfo?.user);
           if (liveRoom && Number(liveRoom.status) === 2) {
             const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
             if (hlsUrl || flvUrl) {
-              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
             }
           }
         } catch {}
@@ -274,19 +317,23 @@ async function fetchLiveFromTikTok(username) {
           const scope = uni?.__DEFAULT_SCOPE__ || {};
           const liveDetail = scope['webapp.live-detail'] || {};
           const liveRoom = liveDetail?.liveRoom || liveDetail?.roomInfo;
-          foundRoomId =
-            liveRoom?.roomId ||
-            liveDetail?.roomId ||
-            scope['webapp.user-detail']?.userInfo?.user?.roomId ||
-            foundRoomId;
+          const userObj =
+            liveDetail?.userInfo?.user || scope['webapp.user-detail']?.userInfo?.user;
+          foundRoomId = liveRoom?.roomId || liveDetail?.roomId || userObj?.roomId || foundRoomId;
+          baseMeta = extractHostMeta(liveRoom, userObj);
 
           if (liveRoom) {
             const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
             if ((Number(liveRoom.status) === 2 || !liveRoom.status) && (hlsUrl || flvUrl)) {
-              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
             }
           }
         } catch {}
+      }
+
+      const regexStreams = extractStreamsFromHtmlRegex(html);
+      if (regexStreams.hlsUrl || regexStreams.flvUrl) {
+        return { ok: true, title: '', ...regexStreams, ...baseMeta };
       }
 
       if (!foundRoomId) {
@@ -312,7 +359,7 @@ async function fetchLiveFromTikTok(username) {
   }
 
   if (foundRoomId) {
-    const byId = await fetchRoomInfoById(foundRoomId);
+    const byId = await fetchRoomInfoById(foundRoomId, baseMeta);
     if (byId.ok) return byId;
     return {
       ok: false,
@@ -349,7 +396,11 @@ app.get('/api/live', async (req, res) => {
     return res.json({
       ok: true,
       username,
-      title: result.title,
+      title: result.title || '',
+      hostName: result.hostName || username,
+      hostAvatar: result.hostAvatar || '',
+      viewerCount: result.viewerCount || 0,
+      likeCount: result.likeCount || 0,
       hlsUrl: result.hlsUrl,
       flvUrl: result.flvUrl
     });
@@ -358,6 +409,67 @@ app.get('/api/live', async (req, res) => {
       ok: false,
       error: err?.message || 'Gagal mengambil info live TikTok'
     });
+  }
+});
+
+// Membuat JWT sementara untuk koneksi WebSocket komentar/join asli dari browser
+app.get('/api/ws-token', async (req, res) => {
+  const apiKey = (process.env.EULER_API_KEY || '').trim();
+  const username = String(req.query.username || '').trim().replace(/^@+/, '');
+  if (!apiKey) {
+    return res.status(400).json({ ok: false, error: 'EULER_API_KEY belum diatur' });
+  }
+  if (!username) {
+    return res.status(400).json({ ok: false, error: 'Username wajib diisi' });
+  }
+
+  try {
+    const selfRes = await fetch('https://api.eulerstream.com/accounts/self', {
+      headers: { Accept: 'application/json', 'x-api-key': apiKey }
+    });
+    const selfJson = await selfRes.json();
+    const accountId = selfJson?.account?.id || selfJson?.data?.id || selfJson?.id;
+    if (!accountId) {
+      return res.status(502).json({ ok: false, error: 'Gagal membaca ID akun EulerStream' });
+    }
+
+    const jwtPayload = {
+      expireAfter: 300,
+      websockets: {
+        allowedCreators: [username],
+        maxWebSockets: 2
+      }
+    };
+
+    const jwtEndpoints = [
+      `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt`,
+      `https://api.eulerstream.com/accounts/${accountId}/jwts`,
+      `https://api.eulerstream.com/authentication/jwt`
+    ];
+
+    for (const url of jwtEndpoints) {
+      try {
+        const jr = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'x-api-key': apiKey
+          },
+          body: JSON.stringify(jwtPayload)
+        });
+        if (!jr.ok) continue;
+        const jData = await jr.json();
+        const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token;
+        if (jwtKey) {
+          return res.json({ ok: true, jwtKey });
+        }
+      } catch {}
+    }
+
+    return res.status(502).json({ ok: false, error: 'Endpoint JWT EulerStream tidak merespons' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat token WS' });
   }
 });
 
