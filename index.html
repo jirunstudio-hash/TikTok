@@ -811,12 +811,6 @@
             <label class="block text-white/90 font-bold">
               Nonton Live TikTok Anonim (Tampil di Layar 9:16)
             </label>
-            <input
-              id="inputLiveBackendUrl"
-              type="url"
-              placeholder="Opsional (kosongkan jika sudah di-deploy di Vercel)"
-              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white text-[11px] focus:outline-none focus:border-[#FE2C55]"
-            />
             <div class="flex items-center gap-2">
               <input
                 id="inputLiveUsername"
@@ -845,7 +839,7 @@
               <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
             </label>
             <p id="liveStreamStatus" class="text-[11px] text-white/60">
-              Status Live: Siap (kosongkan URL jika sudah di Vercel)
+              Status Live: Siap
             </p>
           </div>
 
@@ -4130,7 +4124,7 @@ void main() {
 
     const liveEls = {
       cleanModeSettingsBtn: document.getElementById('cleanModeSettingsBtn'),
-      inputLiveBackendUrl: document.getElementById('inputLiveBackendUrl'),
+      
       inputLiveUsername: document.getElementById('inputLiveUsername'),
       connectLiveBtn: document.getElementById('connectLiveBtn'),
       disconnectLiveBtn: document.getElementById('disconnectLiveBtn'),
@@ -4178,9 +4172,9 @@ void main() {
     }
 
     async function connectLiveStream() {
-      const typedUrl = (liveEls.inputLiveBackendUrl?.value || '').trim().replace(/\/+$/, '');
-      const autoOrigin = (window.location.protocol.startsWith('http')) ? window.location.origin : '';
-      const backendUrl = typedUrl || autoOrigin;
+      
+      
+      const backendUrl = (window.location.protocol.startsWith('http')) ? window.location.origin : '';
       const rawUser = (liveEls.inputLiveUsername?.value || '').trim().replace(/^@+/, '');
 
       if (!backendUrl) {
@@ -4196,7 +4190,7 @@ void main() {
         return;
       }
 
-      localStorage.setItem('tiktok_live_backend_url', backendUrl);
+      
       localStorage.setItem('tiktok_live_last_username', rawUser);
 
       if (liveEls.connectLiveBtn) {
@@ -4291,10 +4285,10 @@ void main() {
     }
 
     function initLiveStreamSettings() {
-      const savedUrl = localStorage.getItem('tiktok_live_backend_url') || '';
+      
       const savedUser = localStorage.getItem('tiktok_live_last_username') || '';
       const cleanMode = localStorage.getItem('tiktok_live_clean_mode') === '1';
-      if (liveEls.inputLiveBackendUrl) liveEls.inputLiveBackendUrl.value = savedUrl;
+      
       if (liveEls.inputLiveUsername) liveEls.inputLiveUsername.value = savedUser;
       applyCleanLiveMode(cleanMode);
     }
