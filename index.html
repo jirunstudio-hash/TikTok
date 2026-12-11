@@ -4423,24 +4423,25 @@ void main() {
       els.hostVideo.style.transform = 'none';
 
       if (aspect < 0.70) {
-        // Live Solo 9:16: penuh layar dari atas sampai bawah seperti TikTok
+        // Live 9:16 (Solo / Komal 9:16): ukuran normal TikTok, digeser naik agar barisan atas pas dekat di bawah nama host & tetap full ke bawah
         els.hostVideo.style.top = '0';
-        els.hostVideo.style.height = '100%';
+        els.hostVideo.style.height = '110%';
         els.hostVideo.style.maxHeight = 'none';
         els.hostVideo.style.objectFit = 'cover';
-        els.hostVideo.style.objectPosition = 'center center';
+        els.hostVideo.style.objectPosition = 'center top';
+        els.hostVideo.style.transform = 'translateY(-9%)';
       } else if (aspect <= 1.05) {
-        // Live Komal / Multi-tamu (kotak / 3:4 / 4:5): lebar penuh tanpa terpotong, pas di bawah nama host
-        els.hostVideo.style.top = '74px';
-        els.hostVideo.style.height = 'calc(100% - 74px)';
+        // Live Komal / Multi-tamu (kotak / 3:4 / 4:5): lebar penuh, naik dekat tepat di bawah nama host
+        els.hostVideo.style.top = '64px';
+        els.hostVideo.style.height = 'calc(100% - 64px)';
         els.hostVideo.style.maxHeight = 'none';
         els.hostVideo.style.objectFit = 'contain';
         els.hostVideo.style.objectPosition = 'center top';
       } else {
-        // Live PK / Landscape (16:9 / 4:3): lebar penuh sisi kiri-kanan utuh, pas di bawah nama host
-        els.hostVideo.style.top = '88px';
+        // Live PK / Landscape (16:9 / 4:3): lebar penuh, naik dekat tepat di bawah nama host
+        els.hostVideo.style.top = '68px';
         els.hostVideo.style.height = 'auto';
-        els.hostVideo.style.maxHeight = 'calc(100% - 88px)';
+        els.hostVideo.style.maxHeight = 'calc(100% - 68px)';
         els.hostVideo.style.objectFit = 'contain';
         els.hostVideo.style.objectPosition = 'center top';
       }
