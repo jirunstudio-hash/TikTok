@@ -465,6 +465,21 @@
       display: none !important;
     }
 
+    #phoneFrame.anonymous-clean-mode.real-live-active #joinFeedContainer {
+      display: flex !important;
+      bottom: 24px;
+    }
+
+    #phoneFrame.real-live-active #cleanModeSettingsBtn {
+      display: none !important;
+    }
+
+    #hostVideo.live-stream-pos {
+      object-fit: cover;
+      object-position: center 20%;
+      transform: translateY(-4%);
+    }
+
     #cleanModeSettingsBtn {
       display: none;
     }
@@ -483,6 +498,38 @@
 
   <!-- KOTAK UTAMA 9:16 TIKTOK LIVE -->
   <main id="phoneFrame" class="phone-frame select-none">
+
+    <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like, + Ikuti, Jumlah Penonton, Pengaturan, Tutup) -->
+    <header id="liveTopHeader" class="absolute top-3 inset-x-3 z-40 hidden items-center justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center bg-black/45 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
+        <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
+        <div id="liveHostAvatarFallback" class="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-white shrink-0">TT</div>
+        <div class="min-w-0 leading-tight">
+          <div id="liveHostName" class="text-[12px] font-bold text-white truncate max-w-[96px]">Host</div>
+          <div class="flex items-center gap-1 text-[10px] text-white/85 font-semibold">
+            <span>♥</span>
+            <span id="liveLikeCount">0</span>
+          </div>
+        </div>
+        <button id="liveFollowPillBtn" type="button" class="bg-[#FE2C55] hover:bg-[#e4244a] text-white text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 transition">
+          + Ikuti
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="liveViewerPill" class="bg-black/45 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full border border-white/10 tabular-nums">
+          0
+        </div>
+        <button id="liveHeaderSettingsBtn" type="button" title="Pengaturan" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <button id="liveHeaderCloseBtn" type="button" title="Putuskan Live" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center text-xs font-bold">
+          ✕
+        </button>
+      </div>
+    </header>
 
     <!-- Tombol Pengaturan Mengambang (Muncul Saat Mode Layar Bersih / Anonim Aktif) -->
     <button
@@ -2508,8 +2555,13 @@ void main() {
       if (blob) {
         objectUrls.host_video = URL.createObjectURL(blob);
         els.hostVideo.src = objectUrls.host_video;
+        stopBotFeeds();
+        els.phoneFrame.classList.add('real-live-active');
+        els.hostVideo.classList.add('live-stream-pos');
         els.hostVideo.classList.remove('hidden');
         els.emptyScreenHint.classList.add('hint-off');
+        showLiveTopHeader(data);
+        connectRealLiveEvents(backendUrl, rawUser);
         els.hostVideoStatus.textContent = `Status: Video Host Aktif (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`;
         els.hostVideo.play().catch((err) => {
           console.warn('Autoplay video host tertahan browser:', err);
@@ -2518,7 +2570,14 @@ void main() {
         els.hostVideo.pause();
         els.hostVideo.removeAttribute('src');
         els.hostVideo.load();
-        els.hostVideo.classList.add('hidden');
+        if (activeLiveWs) {
+        try { activeLiveWs.close(); } catch (e) {}
+        activeLiveWs = null;
+      }
+      els.phoneFrame.classList.remove('real-live-active');
+      els.hostVideo.classList.remove('live-stream-pos');
+      hideLiveTopHeader();
+      els.hostVideo.classList.add('hidden');
         els.emptyScreenHint.classList.add('hint-off');
         els.hostVideoStatus.textContent = 'Status: Belum ada video host';
       }
@@ -4121,6 +4180,177 @@ void main() {
      *************************************************************************/
     let activeHls = null;
     let activeMpegts = null;
+    let activeLiveWs = null;
+    let liveLikeTotal = 0;
+
+    function formatCompactNumber(num) {
+      const n = Number(num) || 0;
+      if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+      if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+      return String(n);
+    }
+
+    function stopBotFeeds() {
+      clearInterval(joinFeedInterval);
+      clearInterval(commentFeedInterval);
+      joinFeedInterval = null;
+      commentFeedInterval = null;
+      if (els.joinFeedContainer) els.joinFeedContainer.innerHTML = '';
+    }
+
+    function appendRealComment(userName, commentText, avatarUrl) {
+      const container = els.joinFeedContainer;
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'feed-comment-item';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'feed-comment-avatar';
+      if (avatarUrl) {
+        const img = document.createElement('img');
+        img.src = avatarUrl;
+        img.referrerPolicy = 'no-referrer';
+        img.className = 'w-full h-full object-cover';
+        avatar.appendChild(img);
+      } else {
+        avatar.innerHTML = COMMENT_AVATARS[Math.floor(Math.random() * COMMENT_AVATARS.length)]();
+      }
+
+      const body = document.createElement('div');
+      body.className = 'feed-comment-body';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'feed-comment-name';
+      nameEl.textContent = userName || 'Penonton';
+      const textEl = document.createElement('div');
+      textEl.className = 'feed-comment-text';
+      textEl.textContent = commentText || '';
+
+      body.appendChild(nameEl);
+      body.appendChild(textEl);
+      row.appendChild(avatar);
+      row.appendChild(body);
+      container.appendChild(row);
+
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
+    function appendRealGift(senderName, giftName, repeatCount) {
+      const container = els.joinFeedContainer;
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'feed-gift-item';
+      row.innerHTML = `
+        <div class="feed-gift-badge">🎁</div>
+        <div class="feed-gift-text">
+          <span class="feed-gift-sender"></span>
+          <span class="text-white font-medium">mengirim ${giftName || 'Hadiah'}</span>
+          <span class="feed-gift-count">× ${repeatCount || 1}</span>
+        </div>
+      `;
+      row.querySelector('.feed-gift-sender').textContent = senderName || 'Penonton';
+      container.appendChild(row);
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
+    function showLiveTopHeader(meta) {
+      const hdr = document.getElementById('liveTopHeader');
+      const avImg = document.getElementById('liveHostAvatar');
+      const avFb = document.getElementById('liveHostAvatarFallback');
+      const nameEl = document.getElementById('liveHostName');
+      const likeEl = document.getElementById('liveLikeCount');
+      const viewEl = document.getElementById('liveViewerPill');
+      if (!hdr) return;
+
+      const name = meta.hostName || meta.username || 'Host';
+      if (nameEl) nameEl.textContent = name;
+      liveLikeTotal = Number(meta.likeCount) || 0;
+      if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
+      if (viewEl) viewEl.textContent = formatCompactNumber(meta.viewerCount || 0);
+
+      if (meta.hostAvatar && avImg) {
+        avImg.src = meta.hostAvatar;
+        avImg.referrerPolicy = 'no-referrer';
+        avImg.classList.remove('hidden');
+        if (avFb) avFb.classList.add('hidden');
+      } else {
+        if (avImg) avImg.classList.add('hidden');
+        if (avFb) {
+          avFb.textContent = name.slice(0, 2).toUpperCase();
+          avFb.classList.remove('hidden');
+        }
+      }
+      hdr.classList.remove('hidden');
+      hdr.classList.add('flex');
+    }
+
+    function hideLiveTopHeader() {
+      const hdr = document.getElementById('liveTopHeader');
+      if (!hdr) return;
+      hdr.classList.add('hidden');
+      hdr.classList.remove('flex');
+    }
+
+    async function connectRealLiveEvents(backendUrl, username) {
+      if (activeLiveWs) {
+        try { activeLiveWs.close(); } catch (e) {}
+        activeLiveWs = null;
+      }
+      try {
+        const tokenRes = await fetch(`${backendUrl}/api/ws-token?username=${encodeURIComponent(username)}`);
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.jwtKey) return;
+
+        const ws = new WebSocket(
+          `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(tokenData.jwtKey)}`
+        );
+        activeLiveWs = ws;
+
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            const items = Array.isArray(payload?.messages)
+              ? payload.messages
+              : Array.isArray(payload)
+              ? payload
+              : [payload];
+
+            for (const item of items) {
+              const type = item?.type || item?.event || '';
+              const d = item?.data || item;
+              if (!d) continue;
+
+              if (type.includes('Chat') || d.comment) {
+                const u = d.user?.nickname || d.user?.uniqueId || d.nickname || 'Penonton';
+                const av = d.user?.profilePictureUrl || d.profilePictureUrl || '';
+                appendRealComment(u, d.comment, av);
+              } else if (type.includes('Member')) {
+                const u = d.user?.nickname || d.user?.uniqueId || d.nickname || 'Penonton';
+                appendJoinNotification(u);
+              } else if (type.includes('RoomUserSeq') || d.viewerCount !== undefined) {
+                const vc = d.viewerCount ?? d.totalUser ?? 0;
+                const viewEl = document.getElementById('liveViewerPill');
+                if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
+              } else if (type.includes('Like')) {
+                const total = d.totalLikeCount || (liveLikeTotal + (Number(d.likeCount) || 1));
+                liveLikeTotal = total;
+                const likeEl = document.getElementById('liveLikeCount');
+                if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
+              } else if (type.includes('Gift') && !d.repeatEnd) {
+                const u = d.user?.nickname || d.user?.uniqueId || 'Penonton';
+                const gName = d.giftName || d.extendedGiftInfo?.name || 'Hadiah';
+                appendRealGift(u, gName, d.repeatCount || 1);
+              }
+            }
+          } catch {}
+        };
+      } catch (e) {
+        console.warn('WebSocket live events tidak aktif:', e);
+      }
+    }
 
     const liveEls = {
       cleanModeSettingsBtn: document.getElementById('cleanModeSettingsBtn'),
@@ -4316,6 +4546,32 @@ void main() {
     if (liveEls.toggleCleanLiveMode) {
       liveEls.toggleCleanLiveMode.addEventListener('change', (e) => {
         applyCleanLiveMode(e.target.checked);
+      });
+    }
+
+    const liveHeaderSettingsBtn = document.getElementById('liveHeaderSettingsBtn');
+    const liveHeaderCloseBtn = document.getElementById('liveHeaderCloseBtn');
+    const liveFollowPillBtn = document.getElementById('liveFollowPillBtn');
+    if (liveHeaderSettingsBtn) {
+      liveHeaderSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettingsModal();
+      });
+    }
+    if (liveHeaderCloseBtn) {
+      liveHeaderCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopLiveStream(false);
+        showToast('Live ditutup');
+      });
+    }
+    if (liveFollowPillBtn) {
+      liveFollowPillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const followed = liveFollowPillBtn.textContent.trim() === 'Diikuti';
+        liveFollowPillBtn.textContent = followed ? '+ Ikuti' : 'Diikuti';
+        liveFollowPillBtn.classList.toggle('bg-[#FE2C55]', followed);
+        liveFollowPillBtn.classList.toggle('bg-white/25', !followed);
       });
     }
 
