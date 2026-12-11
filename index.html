@@ -1401,6 +1401,11 @@
     els.tapCanvasArea.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
 
+      if (els.phoneFrame.classList.contains('real-live-active')) {
+        liveLikeTotal = (Number(liveLikeTotal) || 0) + 1;
+        const likeEl = document.getElementById('liveLikeCount');
+        if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
+      }
       appSettings.likeCount = (parseInt(appSettings.likeCount, 10) || 0) + 1;
       if (els.displayLikeCount) els.displayLikeCount.textContent = appSettings.likeCount;
       if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount;
@@ -4328,6 +4333,67 @@ void main() {
       }
     }
 
+    let liveLikeAnimTimer = null;
+    let liveStatsPollTimer = null;
+
+    function animateLiveLikeTo(targetTotal) {
+      const target = Math.max(Number(liveLikeTotal) || 0, Number(targetTotal) || 0);
+      if (target <= liveLikeTotal) return;
+      clearInterval(liveLikeAnimTimer);
+      const start = Number(liveLikeTotal) || 0;
+      const diff = target - start;
+      const steps = Math.min(20, Math.max(1, diff));
+      let stepIdx = 0;
+      liveLikeAnimTimer = setInterval(() => {
+        stepIdx += 1;
+        const current = stepIdx >= steps
+          ? target
+          : Math.round(start + (diff * stepIdx) / steps);
+        liveLikeTotal = current;
+        const likeEl = document.getElementById('liveLikeCount');
+        if (likeEl) likeEl.textContent = formatCompactNumber(current);
+        if (stepIdx >= steps) {
+          clearInterval(liveLikeAnimTimer);
+          liveLikeAnimTimer = null;
+        }
+      }, 90);
+    }
+
+    function stopLiveStatsPolling() {
+      if (liveStatsPollTimer) {
+        clearInterval(liveStatsPollTimer);
+        liveStatsPollTimer = null;
+      }
+      if (liveLikeAnimTimer) {
+        clearInterval(liveLikeAnimTimer);
+        liveLikeAnimTimer = null;
+      }
+    }
+
+    function startLiveStatsPolling(backendUrl, username) {
+      stopLiveStatsPolling();
+      liveStatsPollTimer = setInterval(async () => {
+        if (!els.phoneFrame.classList.contains('real-live-active')) {
+          stopLiveStatsPolling();
+          return;
+        }
+        try {
+          const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const d = await res.json();
+          const newLikes = Number(d?.likeCount ?? d?.totalLikeCount ?? d?.likes ?? d?.stats?.likeCount ?? 0);
+          const newViewers = Number(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? 0);
+          if (newLikes > liveLikeTotal) {
+            animateLiveLikeTo(newLikes);
+          }
+          if (newViewers > 0) {
+            const viewEl = document.getElementById('liveViewerPill');
+            if (viewEl) viewEl.textContent = formatCompactNumber(newViewers);
+          }
+        } catch {}
+      }, 5000);
+    }
+
     function showLiveTopHeader(meta) {
       const hdr = document.getElementById('liveTopHeader');
       const avImg = document.getElementById('liveHostAvatar');
@@ -4424,10 +4490,8 @@ void main() {
             const viewEl = document.getElementById('liveViewerPill');
             if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
           } else if (type.includes('like')) {
-            const total = d.totalLikeCount || (liveLikeTotal + (Number(d.likeCount) || 1));
-            liveLikeTotal = total;
-            const likeEl = document.getElementById('liveLikeCount');
-            if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
+            const total = Number(d.totalLikeCount || d.total_like_count || 0) || (liveLikeTotal + (Number(d.likeCount) || 1));
+            animateLiveLikeTo(total);
           } else if (type.includes('gift')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
@@ -4457,6 +4521,7 @@ void main() {
         liveWsRetryTimer = null;
       }
       closeRealLiveEventConnections();
+      stopLiveStatsPolling();
       if (activeLiveEventSource) {
         try { activeLiveEventSource.close(); } catch (e) {}
         activeLiveEventSource = null;
@@ -4715,6 +4780,7 @@ void main() {
         els.hostVideo.playsInline = true;
         showLiveTopHeader(data);
         connectRealLiveEvents(backendUrl, rawUser, data);
+        startLiveStatsPolling(backendUrl, rawUser);
 
         let attemptAbortController = null;
 
