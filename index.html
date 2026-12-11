@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TikTok Live Simulator 9:16</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -454,6 +456,23 @@
       overscroll-behavior: contain;
     }
 
+    #phoneFrame.anonymous-clean-mode #joinFeedContainer,
+    #phoneFrame.anonymous-clean-mode #giftBannerContainer,
+    #phoneFrame.anonymous-clean-mode #comboButtonContainer,
+    #phoneFrame.anonymous-clean-mode #defaultBottomBar,
+    #phoneFrame.anonymous-clean-mode #bottomBarPhotoWrap,
+    #phoneFrame.anonymous-clean-mode #bottomBarBlackBase {
+      display: none !important;
+    }
+
+    #cleanModeSettingsBtn {
+      display: none;
+    }
+
+    #phoneFrame.anonymous-clean-mode #cleanModeSettingsBtn {
+      display: flex;
+    }
+
     input, textarea, select {
       user-select: text;
       -webkit-user-select: text;
@@ -464,6 +483,19 @@
 
   <!-- KOTAK UTAMA 9:16 TIKTOK LIVE -->
   <main id="phoneFrame" class="phone-frame select-none">
+
+    <!-- Tombol Pengaturan Mengambang (Muncul Saat Mode Layar Bersih / Anonim Aktif) -->
+    <button
+      id="cleanModeSettingsBtn"
+      type="button"
+      title="Buka Pengaturan"
+      class="absolute top-3 right-3 z-40 w-8 h-8 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 text-white/80 items-center justify-center backdrop-blur-sm transition"
+    >
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    </button>
 
     <!-- LAYER 1: Layar Hitam / Video Host Background (Upload dari Galeri) -->
     <div id="tapCanvasArea" class="absolute inset-0 bg-black cursor-pointer overflow-hidden">
@@ -773,6 +805,48 @@
                 🔇 Suara Host: Mati
               </button>
             </div>
+          </div>
+
+          <div class="border-t border-white/10 pt-3 space-y-2">
+            <label class="block text-white/90 font-bold">
+              Nonton Live TikTok Anonim (Tampil di Layar 9:16)
+            </label>
+            <input
+              id="inputLiveBackendUrl"
+              type="url"
+              placeholder="URL Backend Proxy (cth: https://server-kamu.onrender.com)"
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white text-[11px] focus:outline-none focus:border-[#FE2C55]"
+            />
+            <div class="flex items-center gap-2">
+              <input
+                id="inputLiveUsername"
+                type="text"
+                placeholder="Username TikTok (cth: @username)"
+                class="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
+              />
+              <button
+                id="connectLiveBtn"
+                type="button"
+                class="bg-[#FE2C55] hover:bg-[#e4244a] text-white font-bold px-3 py-2 rounded-xl transition shrink-0"
+              >
+                ▶ Tonton
+              </button>
+              <button
+                id="disconnectLiveBtn"
+                type="button"
+                class="bg-white/10 hover:bg-red-500/30 text-white/85 font-semibold px-2.5 py-2 rounded-xl transition shrink-0"
+                title="Putuskan Live"
+              >
+                ⏹
+              </button>
+            </div>
+            <label class="flex items-center gap-2 text-[11px] text-white/85 cursor-pointer select-none pt-0.5">
+              <input id="toggleCleanLiveMode" type="checkbox" class="accent-[#FE2C55] w-3.5 h-3.5" />
+              <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
+            </label>
+            <p id="liveStreamStatus" class="text-[11px] text-white/60">
+              Status Live: Belum terhubung (butuh URL backend proxy)
+            </p>
           </div>
 
 
@@ -4048,11 +4122,187 @@ void main() {
       }, 3000);
     }
 
+    /*************************************************************************
+     * 9. STREAM LIVE TIKTOK ANONIM (HLS / FLV VIA BACKEND PROXY)
+     *************************************************************************/
+    let activeHls = null;
+    let activeMpegts = null;
+
+    const liveEls = {
+      cleanModeSettingsBtn: document.getElementById('cleanModeSettingsBtn'),
+      inputLiveBackendUrl: document.getElementById('inputLiveBackendUrl'),
+      inputLiveUsername: document.getElementById('inputLiveUsername'),
+      connectLiveBtn: document.getElementById('connectLiveBtn'),
+      disconnectLiveBtn: document.getElementById('disconnectLiveBtn'),
+      toggleCleanLiveMode: document.getElementById('toggleCleanLiveMode'),
+      liveStreamStatus: document.getElementById('liveStreamStatus')
+    };
+
+    function applyCleanLiveMode(enabled) {
+      if (enabled) {
+        els.phoneFrame.classList.add('anonymous-clean-mode');
+      } else {
+        els.phoneFrame.classList.remove('anonymous-clean-mode');
+      }
+      if (liveEls.toggleCleanLiveMode) liveEls.toggleCleanLiveMode.checked = Boolean(enabled);
+      localStorage.setItem('tiktok_live_clean_mode', enabled ? '1' : '0');
+    }
+
+    function stopLiveStream(restoreLocalVideo = true) {
+      if (activeHls) {
+        try { activeHls.destroy(); } catch (e) {}
+        activeHls = null;
+      }
+      if (activeMpegts) {
+        try {
+          activeMpegts.pause();
+          activeMpegts.unload();
+          activeMpegts.detachMediaElement();
+          activeMpegts.destroy();
+        } catch (e) {}
+        activeMpegts = null;
+      }
+      els.hostVideo.pause();
+      els.hostVideo.removeAttribute('src');
+      els.hostVideo.load();
+      els.hostVideo.classList.add('hidden');
+      if (liveEls.liveStreamStatus) {
+        liveEls.liveStreamStatus.textContent = 'Status Live: Terputus';
+        liveEls.liveStreamStatus.className = 'text-[11px] text-white/60';
+      }
+      if (restoreLocalVideo) {
+        getMediaBlob('host_video').then((blob) => {
+          if (blob) updateHostVideoPreview(blob);
+        }).catch(() => {});
+      }
+    }
+
+    async function connectLiveStream() {
+      const backendUrl = (liveEls.inputLiveBackendUrl?.value || '').trim().replace(/\/+$/, '');
+      const rawUser = (liveEls.inputLiveUsername?.value || '').trim().replace(/^@+/, '');
+
+      if (!backendUrl) {
+        showToast('Isi URL Backend Proxy terlebih dahulu');
+        if (liveEls.liveStreamStatus) {
+          liveEls.liveStreamStatus.textContent = 'Error: URL Backend Proxy belum diisi';
+          liveEls.liveStreamStatus.className = 'text-[11px] text-red-400';
+        }
+        return;
+      }
+      if (!rawUser) {
+        showToast('Masukkan username TikTok yang sedang live');
+        return;
+      }
+
+      localStorage.setItem('tiktok_live_backend_url', backendUrl);
+      localStorage.setItem('tiktok_live_last_username', rawUser);
+
+      if (liveEls.connectLiveBtn) {
+        liveEls.connectLiveBtn.disabled = true;
+        liveEls.connectLiveBtn.textContent = '...';
+      }
+      if (liveEls.liveStreamStatus) {
+        liveEls.liveStreamStatus.textContent = `Menghubungkan ke @${rawUser} secara anonim...`;
+        liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+      }
+
+      try {
+        const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
+          cache: 'no-store'
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        stopLiveStream(false);
+
+        const streamProxyUrl = data.hlsUrl
+          ? `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`
+          : `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`;
+
+        els.hostVideo.classList.remove('hidden');
+        els.emptyScreenHint.classList.add('hint-off');
+
+        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          activeHls = new Hls({ lowLatencyMode: true });
+          activeHls.loadSource(streamProxyUrl);
+          activeHls.attachMedia(els.hostVideo);
+          activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
+            els.hostVideo.play().catch(() => {});
+          });
+        } else if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          activeMpegts = mpegts.createPlayer({
+            type: 'flv',
+            isLive: true,
+            url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`
+          });
+          activeMpegts.attachMediaElement(els.hostVideo);
+          activeMpegts.load();
+          activeMpegts.play().catch(() => {});
+        } else {
+          els.hostVideo.src = streamProxyUrl;
+          els.hostVideo.play().catch(() => {});
+        }
+
+        if (liveEls.liveStreamStatus) {
+          liveEls.liveStreamStatus.textContent = `🔴 Live Anonim Aktif: @${data.username || rawUser}`;
+          liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
+        }
+        els.hostVideoStatus.textContent = `Status: Live TikTok @${data.username || rawUser}`;
+        closeSettingsModal();
+        showToast(`Live @${data.username || rawUser} terhubung!`);
+      } catch (err) {
+        console.error('Gagal memuat live TikTok:', err);
+        if (liveEls.liveStreamStatus) {
+          liveEls.liveStreamStatus.textContent = `Gagal: ${err.message}`;
+          liveEls.liveStreamStatus.className = 'text-[11px] text-red-400';
+        }
+        showToast(`Gagal: ${err.message}`);
+      } finally {
+        if (liveEls.connectLiveBtn) {
+          liveEls.connectLiveBtn.disabled = false;
+          liveEls.connectLiveBtn.textContent = '▶ Tonton';
+        }
+      }
+    }
+
+    if (liveEls.cleanModeSettingsBtn) {
+      liveEls.cleanModeSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettingsModal();
+      });
+    }
+    if (liveEls.connectLiveBtn) {
+      liveEls.connectLiveBtn.addEventListener('click', connectLiveStream);
+    }
+    if (liveEls.disconnectLiveBtn) {
+      liveEls.disconnectLiveBtn.addEventListener('click', () => {
+        stopLiveStream(true);
+        showToast('Koneksi live diputus');
+      });
+    }
+    if (liveEls.toggleCleanLiveMode) {
+      liveEls.toggleCleanLiveMode.addEventListener('change', (e) => {
+        applyCleanLiveMode(e.target.checked);
+      });
+    }
+
+    function initLiveStreamSettings() {
+      const savedUrl = localStorage.getItem('tiktok_live_backend_url') || '';
+      const savedUser = localStorage.getItem('tiktok_live_last_username') || '';
+      const cleanMode = localStorage.getItem('tiktok_live_clean_mode') === '1';
+      if (liveEls.inputLiveBackendUrl) liveEls.inputLiveBackendUrl.value = savedUrl;
+      if (liveEls.inputLiveUsername) liveEls.inputLiveUsername.value = savedUser;
+      applyCleanLiveMode(cleanMode);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
       startJoinFeed();
       startActiveComments();
+      initLiveStreamSettings();
     });
   </script>
 </body>
