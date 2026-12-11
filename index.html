@@ -470,6 +470,17 @@
       bottom: 24px;
     }
 
+    #phoneFrame.anonymous-clean-mode.real-live-active #giftBannerContainer {
+      display: block !important;
+    }
+
+    #phoneFrame.real-live-active .feed-comment-name,
+    #phoneFrame.real-live-active .feed-comment-text,
+    #phoneFrame.real-live-active .join-text-row,
+    #phoneFrame.real-live-active .feed-gift-text {
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.65);
+    }
+
     #phoneFrame.real-live-active #cleanModeSettingsBtn {
       display: none !important;
     }
@@ -1580,6 +1591,7 @@
         }, BANNER_DURATION_MS);
       }
 
+      recordOrUpdateGiftHistory(gift, comboCount, isContinuingCombo);
       updateComboCounterBadge(comboCount);
       els.comboButtonContainer.classList.remove('hidden');
       startComboCountdown();
@@ -2189,6 +2201,8 @@ void main() {
 
     els.chatInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && els.chatInput.value.trim()) {
+        const msg = els.chatInput.value.trim();
+        appendRealComment(appSettings.senderName || 'Anda', msg, objectUrls.sender_avatar || '');
         els.chatInput.value = '';
       }
     });
@@ -4246,16 +4260,64 @@ void main() {
       }
     }
 
-    function appendRealGift(senderName, giftName, repeatCount) {
+    function showRealGiftBanner(senderName, senderAvatar, giftName, giftIconUrl, repeatCount) {
+      if (!els.giftBannerContainer || !els.giftBannerCard) return;
+
+      els.displaySenderName.textContent = senderName || 'Penonton';
+      els.displayGiftActionText.textContent = `mengirim ${giftName || 'Hadiah'} × ${repeatCount || 1}`;
+
+      if (senderAvatar) {
+        els.senderAvatarImg.src = senderAvatar;
+        els.senderAvatarImg.referrerPolicy = 'no-referrer';
+        els.senderAvatarImg.classList.remove('hidden');
+        els.senderAvatarFallback.classList.add('hidden');
+      } else {
+        els.senderAvatarImg.classList.add('hidden');
+        els.senderAvatarFallback.classList.remove('hidden');
+      }
+
+      if (giftIconUrl) {
+        els.bannerGiftImg.src = giftIconUrl;
+        els.bannerGiftImg.referrerPolicy = 'no-referrer';
+        els.bannerGiftImg.classList.remove('hidden');
+        els.bannerGiftEmoji.classList.add('hidden');
+      } else {
+        els.bannerGiftEmoji.textContent = '🎁';
+        els.bannerGiftEmoji.classList.remove('hidden');
+        els.bannerGiftImg.classList.add('hidden');
+      }
+
+      clearTimeout(bannerFadeTimeout);
+      clearTimeout(bannerHideTimeout);
+      els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
+      els.giftBannerCard.classList.remove('gift-banner-enter');
+      void els.giftBannerCard.offsetWidth;
+      els.giftBannerCard.classList.add('gift-banner-enter');
+
+      bannerFadeTimeout = setTimeout(() => {
+        els.giftBannerContainer.classList.add('opacity-0');
+      }, Math.max(0, BANNER_DURATION_MS - 200));
+
+      bannerHideTimeout = setTimeout(() => {
+        els.giftBannerContainer.classList.add('hidden');
+        els.giftBannerContainer.classList.remove('opacity-0');
+      }, BANNER_DURATION_MS);
+    }
+
+    function appendRealGift(senderName, giftName, repeatCount, giftIconUrl = '') {
       const container = els.joinFeedContainer;
       if (!container) return;
       const row = document.createElement('div');
       row.className = 'feed-gift-item';
+      const iconHtml = giftIconUrl
+        ? `<img src="${giftIconUrl}" referrerpolicy="no-referrer" alt="" class="feed-gift-icon" />`
+        : '';
       row.innerHTML = `
         <div class="feed-gift-badge">🎁</div>
         <div class="feed-gift-text">
           <span class="feed-gift-sender"></span>
           <span class="text-white font-medium">mengirim ${giftName || 'Hadiah'}</span>
+          ${iconHtml}
           <span class="feed-gift-count">× ${repeatCount || 1}</span>
         </div>
       `;
@@ -4366,10 +4428,22 @@ void main() {
             liveLikeTotal = total;
             const likeEl = document.getElementById('liveLikeCount');
             if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
-          } else if (type.includes('gift') && !d.repeatEnd) {
+          } else if (type.includes('gift')) {
             const u = extractLiveUserName(d);
-            const gName = d.giftName || d.extendedGiftInfo?.name || 'Hadiah';
-            appendRealGift(u, gName, d.repeatCount || 1);
+            const av = extractLiveUserAvatar(d);
+            const gName = d.giftName || d.giftDetails?.giftName || d.extendedGiftInfo?.name || 'Hadiah';
+            const gIcon =
+              d.giftPictureUrl ||
+              d.giftIcon ||
+              d.giftDetails?.giftImage?.urlList?.[0] ||
+              d.extendedGiftInfo?.icon?.urlList?.[0] ||
+              d.extendedGiftInfo?.icon?.url_list?.[0] ||
+              '';
+            const count = d.repeatCount || d.comboCount || 1;
+            showRealGiftBanner(u, av, gName, gIcon, count);
+            if (!d.repeatEnd) {
+              appendRealGift(u, gName, count, gIcon);
+            }
           }
         }
       } catch (err) {
