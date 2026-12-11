@@ -2554,13 +2554,9 @@ void main() {
       if (blob) {
         objectUrls.host_video = URL.createObjectURL(blob);
         els.hostVideo.src = objectUrls.host_video;
-        stopBotFeeds();
-        els.phoneFrame.classList.add('real-live-active');
-        els.hostVideo.classList.add('live-stream-pos');
+        els.hostVideo.classList.remove('live-stream-pos');
         els.hostVideo.classList.remove('hidden');
         els.emptyScreenHint.classList.add('hint-off');
-        showLiveTopHeader(data);
-        connectRealLiveEvents(backendUrl, rawUser);
         els.hostVideoStatus.textContent = `Status: Video Host Aktif (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`;
         els.hostVideo.play().catch((err) => {
           console.warn('Autoplay video host tertahan browser:', err);
@@ -2569,14 +2565,8 @@ void main() {
         els.hostVideo.pause();
         els.hostVideo.removeAttribute('src');
         els.hostVideo.load();
-        if (activeLiveWs) {
-        try { activeLiveWs.close(); } catch (e) {}
-        activeLiveWs = null;
-      }
-      els.phoneFrame.classList.remove('real-live-active');
-      els.hostVideo.classList.remove('live-stream-pos');
-      hideLiveTopHeader();
-      els.hostVideo.classList.add('hidden');
+        els.hostVideo.classList.remove('live-stream-pos');
+        els.hostVideo.classList.add('hidden');
         els.emptyScreenHint.classList.add('hint-off');
         els.hostVideoStatus.textContent = 'Status: Belum ada video host';
       }
@@ -4385,6 +4375,13 @@ void main() {
         } catch (e) {}
         activeMpegts = null;
       }
+      if (activeLiveWs) {
+        try { activeLiveWs.close(); } catch (e) {}
+        activeLiveWs = null;
+      }
+      els.phoneFrame.classList.remove('real-live-active');
+      els.hostVideo.classList.remove('live-stream-pos');
+      hideLiveTopHeader();
       els.hostVideo.pause();
       els.hostVideo.removeAttribute('src');
       els.hostVideo.load();
@@ -4441,11 +4438,16 @@ void main() {
         }
 
         stopLiveStream(false);
+        stopBotFeeds();
 
+        els.phoneFrame.classList.add('real-live-active');
+        els.hostVideo.classList.add('live-stream-pos');
         els.hostVideo.classList.remove('hidden');
         els.emptyScreenHint.classList.add('hint-off');
         els.hostVideo.muted = true;
         els.hostVideo.playsInline = true;
+        showLiveTopHeader(data);
+        connectRealLiveEvents(backendUrl, rawUser);
 
         function startHlsPlayer(sourceUrl, allowProxyFallback) {
           if (activeHls) {
