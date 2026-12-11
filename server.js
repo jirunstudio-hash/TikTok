@@ -33,7 +33,7 @@ function isAllowedStreamHost(rawUrl) {
   }
 }
 
-function buildTikTokHeaders() {
+function buildTikTokHeaders(withCookie = true) {
   const headers = {
     'User-Agent': DEFAULT_UA,
     Accept: 'application/json, text/html, */*',
@@ -41,17 +41,27 @@ function buildTikTokHeaders() {
     Referer: 'https://www.tiktok.com/'
   };
 
-  const cookies = [];
-  if (process.env.TIKTOK_SESSION_ID) {
-    cookies.push(`sessionid=${process.env.TIKTOK_SESSION_ID.trim()}`);
-  }
-  if (process.env.TIKTOK_TARGET_IDC) {
-    cookies.push(`tt-target-idc=${process.env.TIKTOK_TARGET_IDC.trim()}`);
-  }
-  if (cookies.length > 0) {
-    headers.Cookie = cookies.join('; ');
+  if (withCookie) {
+    const cookies = [];
+    if (process.env.TIKTOK_SESSION_ID) {
+      cookies.push(`sessionid=${process.env.TIKTOK_SESSION_ID.trim()}`);
+    }
+    if (process.env.TIKTOK_TARGET_IDC) {
+      cookies.push(`tt-target-idc=${process.env.TIKTOK_TARGET_IDC.trim()}`);
+    }
+    if (cookies.length > 0) {
+      headers.Cookie = cookies.join('; ');
+    }
   }
   return headers;
+}
+
+function unescapeJsonUrl(raw) {
+  if (!raw) return '';
+  return raw
+    .replace(/\\u002F/gi, '/')
+    .replace(/\\u0026/gi, '&')
+    .replace(/\\\//g, '/');
 }
 
 function extractStreamsFromPullData(liveRoom) {
@@ -93,36 +103,76 @@ function extractStreamsFromPullData(liveRoom) {
   return { hlsUrl, flvUrl };
 }
 
-async function fetchRoomInfoById(roomId, headers) {
-  if (!roomId) return null;
+function extractStreamsFromHtmlRegex(html) {
+  if (!html) return { hlsUrl: '', flvUrl: '' };
+  let hlsUrl = '';
+  let flvUrl = '';
+
+  const hlsMatch =
+    html.match(/"hls_pull_url"\s*:\s*"([^"]+)"/) ||
+    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/);
+  if (hlsMatch) hlsUrl = unescapeJsonUrl(hlsMatch[1]);
+
+  const flvMatch =
+    html.match(/"FULL_HD1"\s*:\s*"([^"]+)"/) ||
+    html.match(/"HD1"\s*:\s*"([^"]+)"/) ||
+    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/);
+  if (flvMatch) flvUrl = unescapeJsonUrl(flvMatch[1]);
+
+  return { hlsUrl, flvUrl };
+}
+
+async function fetchRoomInfoById(roomId) {
+  if (!roomId) return { ok: false, reason: 'no roomId' };
   const endpoints = [
     `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
-    `https://webcast-va.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`
+    `https://webcast-sg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+    `https://webcast16-normal-c-alisg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`
   ];
 
-  for (const url of endpoints) {
-    try {
-      const r = await fetch(url, { headers });
-      if (!r.ok) continue;
-      const text = await r.text();
-      if (!text.trim().startsWith('{')) continue;
-      const json = JSON.parse(text);
-      const data = json?.data;
-      if (!data) continue;
-      const { hlsUrl, flvUrl } = extractStreamsFromPullData(data);
-      if (Number(data.status) === 2 && (hlsUrl || flvUrl)) {
-        return { ok: true, title: data.title || '', hlsUrl, flvUrl };
+  const debugNotes = [];
+
+  for (const withCookie of [false, true]) {
+    const headers = buildTikTokHeaders(withCookie);
+    for (const url of endpoints) {
+      try {
+        const r = await fetch(url, { headers });
+        const text = await r.text();
+        if (!r.ok) {
+          debugNotes.push(`${new URL(url).hostname}(c=${withCookie}):HTTP${r.status}`);
+          continue;
+        }
+        if (!text.trim().startsWith('{')) {
+          debugNotes.push(`${new URL(url).hostname}(c=${withCookie}):non-json`);
+          continue;
+        }
+        const json = JSON.parse(text);
+        const data = json?.data;
+        if (!data) {
+          debugNotes.push(
+            `${new URL(url).hostname}(c=${withCookie}):code=${json?.status_code ?? '?'}`
+          );
+          continue;
+        }
+        const { hlsUrl, flvUrl } = extractStreamsFromPullData(data);
+        if (Number(data.status) === 2 && (hlsUrl || flvUrl)) {
+          return { ok: true, title: data.title || '', hlsUrl, flvUrl };
+        }
+        debugNotes.push(
+          `${new URL(url).hostname}(c=${withCookie}):st=${data.status},hls=${Boolean(hlsUrl)}`
+        );
+      } catch (e) {
+        debugNotes.push(`${new URL(url).hostname}:err=${e.message}`);
       }
-    } catch {}
+    }
   }
-  return null;
+  return { ok: false, reason: debugNotes.slice(0, 4).join(' | ') };
 }
 
 async function fetchLiveFromTikTok(username) {
-  const headers = buildTikTokHeaders();
+  const headers = buildTikTokHeaders(true);
   let foundRoomId = '';
 
-  // 1. Coba endpoint API web resmi TikTok Live
   try {
     const apiUrl = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(
       username
@@ -144,19 +194,25 @@ async function fetchLiveFromTikTok(username) {
     }
   } catch {}
 
-  // 2. Ambil HTML halaman @username/live & cek SIGI_STATE, UNIVERSAL_DATA, dan roomId
-  try {
-    const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-    const pageRes = await fetch(pageUrl, { headers });
-    if (pageRes.ok) {
+  for (const withCookie of [true, false]) {
+    try {
+      const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
+      const pageRes = await fetch(pageUrl, { headers: buildTikTokHeaders(withCookie) });
+      if (!pageRes.ok) continue;
       const html = await pageRes.text();
+
+      const regexStreams = extractStreamsFromHtmlRegex(html);
+      if (regexStreams.hlsUrl || regexStreams.flvUrl) {
+        return { ok: true, title: '', ...regexStreams };
+      }
 
       const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
       if (sigiMatch) {
         try {
           const sigi = JSON.parse(sigiMatch[1]);
           const liveRoom = sigi?.LiveRoom?.liveRoomUserInfo?.liveRoom;
-          foundRoomId = liveRoom?.roomId || sigi?.LiveRoom?.liveRoomUserInfo?.user?.roomId || foundRoomId;
+          foundRoomId =
+            liveRoom?.roomId || sigi?.LiveRoom?.liveRoomUserInfo?.user?.roomId || foundRoomId;
           if (liveRoom && Number(liveRoom.status) === 2) {
             const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
             if (hlsUrl || flvUrl) {
@@ -196,10 +252,9 @@ async function fetchLiveFromTikTok(username) {
           html.match(/room_id=(\d{10,25})/);
         if (ridMatch) foundRoomId = ridMatch[1];
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
-  // 3. Cek halaman profil @username untuk ambil roomId
   if (!foundRoomId) {
     try {
       const profRes = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}`, {
@@ -213,19 +268,18 @@ async function fetchLiveFromTikTok(username) {
     } catch {}
   }
 
-  // 4. Ambil stream langsung dari Webcast API menggunakan roomId
   if (foundRoomId) {
-    const byId = await fetchRoomInfoById(foundRoomId, headers);
-    if (byId) return byId;
+    const byId = await fetchRoomInfoById(foundRoomId);
+    if (byId.ok) return byId;
     return {
       ok: false,
-      error: `Room ditemukan (ID: ${foundRoomId}), tapi URL stream diblokir oleh TikTok dari server Vercel`
+      error: `Room ditemukan (ID: ${foundRoomId}), gagal ambil stream [${byId.reason}]`
     };
   }
 
   return {
     ok: false,
-    error: `@${username} tidak terdeteksi live oleh server Vercel (kemungkinan TikTok memblokir IP server luar / butuh verifikasi)`
+    error: `@${username} tidak terdeteksi live oleh server Vercel`
   };
 }
 
