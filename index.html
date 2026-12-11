@@ -490,7 +490,7 @@
     }
 
     #phoneFrame.real-live-active #defaultBottomBar {
-      background: linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
+      background: transparent !important;
     }
 
     #cleanModeSettingsBtn {
@@ -4429,10 +4429,15 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.transform = 'none';
 
-      // Gunakan object-fit: contain dengan top: 0 & height: 100% agar lebar kiri-kanan 100% utuh
-      // (tamu di pinggir kanan/kiri tidak terpotong) dan bagian atas tetap menyentuh header transparan
-      els.hostVideo.style.objectFit = 'contain';
-      els.hostVideo.style.objectPosition = aspect < 0.70 ? 'center top' : 'center center';
+      if (aspect < 0.70) {
+        // Live potret 9:16: penuh 100% atas-bawah dan kiri-kanan tanpa memotong tamu di samping & tanpa celah hitam di bawah
+        els.hostVideo.style.objectFit = 'fill';
+        els.hostVideo.style.objectPosition = 'center center';
+      } else {
+        // Live Komal kotak / PK landscape: tetap proporsional penuh lebar tanpa memotong sisi kiri-kanan
+        els.hostVideo.style.objectFit = 'contain';
+        els.hostVideo.style.objectPosition = 'center center';
+      }
     }
 
     els.hostVideo.addEventListener('loadedmetadata', applyAutoLiveVideoFit);
