@@ -476,8 +476,8 @@
 
     #hostVideo.live-stream-pos {
       object-fit: cover;
-      object-position: center 20%;
-      transform: translateY(-4%);
+      object-position: center 15%;
+      transform: translateY(-7%);
     }
 
     #cleanModeSettingsBtn {
@@ -1563,7 +1563,6 @@
       updateComboCounterBadge(comboCount);
       els.comboButtonContainer.classList.remove('hidden');
       startComboCountdown();
-      recordOrUpdateGiftHistory(gift, comboCount, isContinuingCombo);
 
       if (!isContinuingCombo) {
         playGiftAnimationVideo(gift);
@@ -4587,8 +4586,8 @@ void main() {
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
-      startJoinFeed();
-      startActiveComments();
+      // Bot join dimatikan
+      // Bot komentar dimatikan
       initLiveStreamSettings();
     });
   </script>
