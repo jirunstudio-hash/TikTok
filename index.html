@@ -480,7 +480,7 @@
       left: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       object-position: center top;
       transform: none;
     }
@@ -4429,15 +4429,10 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.transform = 'none';
 
-      if (aspect < 0.70) {
-        // Live 9:16: penuh dari atas (di belakang header transparan) sampai bawah & pinggir kiri-kanan tanpa zoom berlebih
-        els.hostVideo.style.objectFit = 'cover';
-        els.hostVideo.style.objectPosition = 'center top';
-      } else {
-        // Live Komal kotak / PK landscape: lebar penuh sampai pinggir tanpa memotong sisi kiri-kanan
-        els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = 'center center';
-      }
+      // Gunakan object-fit: contain dengan top: 0 & height: 100% agar lebar kiri-kanan 100% utuh
+      // (tamu di pinggir kanan/kiri tidak terpotong) dan bagian atas tetap menyentuh header transparan
+      els.hostVideo.style.objectFit = 'contain';
+      els.hostVideo.style.objectPosition = aspect < 0.70 ? 'center top' : 'center center';
     }
 
     els.hostVideo.addEventListener('loadedmetadata', applyAutoLiveVideoFit);
