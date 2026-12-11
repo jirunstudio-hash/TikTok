@@ -4170,6 +4170,7 @@ void main() {
     let activeHls = null;
     let activeMpegts = null;
     let activeLiveWs = null;
+    let liveWatchdogTimer = null;
     let liveLikeTotal = 0;
 
     function formatCompactNumber(num) {
@@ -4362,6 +4363,10 @@ void main() {
     }
 
     function stopLiveStream(restoreLocalVideo = true) {
+      if (liveWatchdogTimer) {
+        clearTimeout(liveWatchdogTimer);
+        liveWatchdogTimer = null;
+      }
       if (activeHls) {
         try { activeHls.destroy(); } catch (e) {}
         activeHls = null;
@@ -4384,8 +4389,10 @@ void main() {
       hideLiveTopHeader();
       els.hostVideo.pause();
       els.hostVideo.removeAttribute('src');
-      els.hostVideo.load();
-      els.hostVideo.classList.add('hidden');
+      if (restoreLocalVideo) {
+        els.hostVideo.load();
+        els.hostVideo.classList.add('hidden');
+      }
       if (liveEls.liveStreamStatus) {
         liveEls.liveStreamStatus.textContent = 'Status Live: Terputus';
         liveEls.liveStreamStatus.className = 'text-[11px] text-white/60';
@@ -4445,11 +4452,16 @@ void main() {
         els.hostVideo.classList.remove('hidden');
         els.emptyScreenHint.classList.add('hint-off');
         els.hostVideo.muted = true;
+        els.hostVideo.autoplay = true;
         els.hostVideo.playsInline = true;
         showLiveTopHeader(data);
         connectRealLiveEvents(backendUrl, rawUser);
 
         function destroyActivePlayers() {
+          if (liveWatchdogTimer) {
+            clearTimeout(liveWatchdogTimer);
+            liveWatchdogTimer = null;
+          }
           if (activeHls) {
             try { activeHls.destroy(); } catch (e) {}
             activeHls = null;
@@ -4465,60 +4477,78 @@ void main() {
           }
         }
 
-        function startHlsPlayer(sourceUrl, allowFlvFallback) {
-          destroyActivePlayers();
-          activeHls = new Hls({ lowLatencyMode: true, enableWorker: true });
-          activeHls.loadSource(sourceUrl);
-          activeHls.attachMedia(els.hostVideo);
-          activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
-            els.hostVideo.play().catch(() => {});
-          });
-          activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
-            if (errData && errData.fatal) {
-              if (allowFlvFallback && data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-                startFlvPlayer(data.flvUrl, true);
-              } else if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-                startFlvPlayer(`${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, false);
-              } else {
-                showToast('Stream gagal diputar di browser');
-              }
-            }
-          });
+        const attempts = [];
+        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          attempts.push({ type: 'hls', url: data.hlsUrl });
+          attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}` });
         }
-
-        function startFlvPlayer(sourceUrl, allowProxyFallback) {
-          destroyActivePlayers();
-          activeMpegts = mpegts.createPlayer({
-            type: 'flv',
-            isLive: true,
-            cors: true,
-            url: sourceUrl
-          }, {
-            enableStashBuffer: false,
-            liveBufferLatencyChasing: true
-          });
-          activeMpegts.attachMediaElement(els.hostVideo);
-          activeMpegts.on(mpegts.Events.ERROR, () => {
-            if (allowProxyFallback && data.hlsUrl && window.Hls && Hls.isSupported()) {
-              startHlsPlayer(data.hlsUrl, false);
-            } else if (allowProxyFallback && data.flvUrl) {
-              startFlvPlayer(`${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, false);
-            } else {
-              showToast('Stream FLV gagal diputar');
-            }
-          });
-          activeMpegts.load();
-          activeMpegts.play().catch(() => {});
-        }
-
         if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-          startFlvPlayer(data.flvUrl, true);
-        } else if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          startHlsPlayer(data.hlsUrl, true);
-        } else {
-          els.hostVideo.src = data.hlsUrl || `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`;
-          els.hostVideo.play().catch(() => {});
+          attempts.push({ type: 'flv', url: data.flvUrl });
+          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}` });
         }
+        if (attempts.length === 0) {
+          attempts.push({ type: 'native', url: data.hlsUrl || `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}` });
+        }
+
+        function tryAttempt(idx) {
+          destroyActivePlayers();
+          if (idx >= attempts.length) {
+            showToast('Stream gagal diputar di browser');
+            return;
+          }
+          const step = attempts[idx];
+          let advanced = false;
+          const nextStep = () => {
+            if (advanced) return;
+            advanced = true;
+            tryAttempt(idx + 1);
+          };
+
+          const onPlaying = () => {
+            if (liveWatchdogTimer) {
+              clearTimeout(liveWatchdogTimer);
+              liveWatchdogTimer = null;
+            }
+          };
+          els.hostVideo.addEventListener('playing', onPlaying, { once: true });
+
+          liveWatchdogTimer = setTimeout(() => {
+            if (els.hostVideo.readyState < 2) {
+              nextStep();
+            }
+          }, 4500);
+
+          if (step.type === 'hls') {
+            activeHls = new Hls({ lowLatencyMode: true, enableWorker: true });
+            activeHls.loadSource(step.url);
+            activeHls.attachMedia(els.hostVideo);
+            activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
+              els.hostVideo.play().catch(() => {});
+            });
+            activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
+              if (errData && errData.fatal) nextStep();
+            });
+          } else if (step.type === 'flv') {
+            activeMpegts = mpegts.createPlayer({
+              type: 'flv',
+              isLive: true,
+              cors: true,
+              url: step.url
+            }, {
+              enableStashBuffer: false,
+              liveBufferLatencyChasing: true
+            });
+            activeMpegts.attachMediaElement(els.hostVideo);
+            activeMpegts.on(mpegts.Events.ERROR, nextStep);
+            activeMpegts.load();
+            activeMpegts.play().catch(() => {});
+          } else {
+            els.hostVideo.src = step.url;
+            els.hostVideo.play().catch(() => {});
+          }
+        }
+
+        tryAttempt(0);
 
         if (liveEls.liveStreamStatus) {
           liveEls.liveStreamStatus.textContent = `🔴 Live Anonim Aktif: @${data.username || rawUser}`;
