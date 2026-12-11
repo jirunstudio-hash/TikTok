@@ -122,8 +122,22 @@ function extractHostMeta(room, fallbackUser) {
       owner?.avatarLarger ||
       avatarList[0] ||
       '',
-    viewerCount: Number(room?.user_count ?? room?.liveRoomStats?.userCount ?? 0) || 0,
-    likeCount: Number(room?.like_count ?? room?.stats?.likeCount ?? 0) || 0
+    viewerCount:
+      Number(
+        room?.user_count ??
+          room?.userCount ??
+          room?.liveRoomStats?.userCount ??
+          room?.stats?.userCount ??
+          0
+      ) || 0,
+    likeCount:
+      Number(
+        room?.like_count ??
+          room?.likeCount ??
+          room?.stats?.likeCount ??
+          room?.liveRoomStats?.likeCount ??
+          0
+      ) || 0
   };
 }
 
@@ -401,8 +415,8 @@ app.get('/api/live', async (req, res) => {
       hostAvatar: result.hostAvatar || '',
       viewerCount: result.viewerCount || 0,
       likeCount: result.likeCount || 0,
-      hlsUrl: result.hlsUrl,
-      flvUrl: result.flvUrl
+      hlsUrl: (result.hlsUrl || '').replace(/^http:\/\//i, 'https://'),
+      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://')
     });
   } catch (err) {
     return res.status(500).json({
