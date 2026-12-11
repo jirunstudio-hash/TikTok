@@ -814,7 +814,7 @@
             <input
               id="inputLiveBackendUrl"
               type="url"
-              placeholder="URL Backend Proxy (cth: https://server-kamu.onrender.com)"
+              placeholder="Opsional (kosongkan jika sudah di-deploy di Vercel)"
               class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white text-[11px] focus:outline-none focus:border-[#FE2C55]"
             />
             <div class="flex items-center gap-2">
@@ -845,7 +845,7 @@
               <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
             </label>
             <p id="liveStreamStatus" class="text-[11px] text-white/60">
-              Status Live: Belum terhubung (butuh URL backend proxy)
+              Status Live: Siap (kosongkan URL jika sudah di Vercel)
             </p>
           </div>
 
@@ -4178,7 +4178,9 @@ void main() {
     }
 
     async function connectLiveStream() {
-      const backendUrl = (liveEls.inputLiveBackendUrl?.value || '').trim().replace(/\/+$/, '');
+      const typedUrl = (liveEls.inputLiveBackendUrl?.value || '').trim().replace(/\/+$/, '');
+      const autoOrigin = (window.location.protocol.startsWith('http')) ? window.location.origin : '';
+      const backendUrl = typedUrl || autoOrigin;
       const rawUser = (liveEls.inputLiveUsername?.value || '').trim().replace(/^@+/, '');
 
       if (!backendUrl) {
