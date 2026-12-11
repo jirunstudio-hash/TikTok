@@ -4469,7 +4469,7 @@ void main() {
       }
 
       // 2. Deteksi jenis/tema live secara kontekstual & natural (gaya chat asli manusia)
-      if (/\b(pk|battle|lawan|skor|poin|menang|kalah)\b/.test(combined) || aspect > 1.05) {
+      if (/\b(pk|battle|lawan|skor|poin|menang|kalah)\b/.test(combined) || currentLiveLayoutMode === 'pk' || aspect > 1.05) {
         specificPool.push(
           'ini PK berapa ronde kak?',
           'lawannya lumayan ketat juga nih, ayo bantu tap',
@@ -4479,7 +4479,7 @@ void main() {
         );
       }
 
-      if (/\b(box|komal|tamu|naik|ngobrol|curhat|jodoh|cerita|open mic|room|gabung|kenalan)\b/.test(combined) || (aspect >= 0.68 && aspect <= 1.05)) {
+      if (/\b(box|komal|tamu|naik|ngobrol|curhat|jodoh|cerita|open mic|room|gabung|kenalan)\b/.test(combined) || currentLiveLayoutMode === 'komal' || (aspect >= 0.68 && aspect <= 1.05)) {
         specificPool.push(
           'ini yg di box lagi bahas apa nih baru masuk',
           'boleh ikut naik box ga kak?',
@@ -5101,6 +5101,83 @@ void main() {
       liveStreamStatus: document.getElementById('liveStreamStatus')
     };
 
+    let liveFitWatchTimer = null;
+    let currentLiveLayoutMode = 'solo';
+    let lastLiveFitSignature = '';
+    const liveFitProbeCanvas = document.createElement('canvas');
+    liveFitProbeCanvas.width = 48;
+    liveFitProbeCanvas.height = 80;
+    const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
+
+    function detectVideoLetterboxBars() {
+      try {
+        if (!liveFitProbeCtx || els.hostVideo.readyState < 2 || !els.hostVideo.videoWidth || !els.hostVideo.videoHeight) {
+          return { topFrac: 0, bottomFrac: 0 };
+        }
+        const W = 48;
+        const H = 80;
+        liveFitProbeCtx.drawImage(els.hostVideo, 0, 0, W, H);
+        const data = liveFitProbeCtx.getImageData(0, 0, W, H).data;
+
+        const rowIsBlack = (y) => {
+          let sum = 0;
+          const rowStart = y * W * 4;
+          for (let x = 2; x < W - 2; x++) {
+            const idx = rowStart + x * 4;
+            sum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+          }
+          return (sum / (W - 4)) < 11;
+        };
+
+        let midSum = 0;
+        for (let y = 30; y < 50; y++) {
+          const rowStart = y * W * 4;
+          for (let x = 6; x < W - 6; x++) {
+            const idx = rowStart + x * 4;
+            midSum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+          }
+        }
+        const midAvg = midSum / (20 * (W - 12));
+        // Jika layar memang sedang gelap total (misal host nutup kamera), jangan crop
+        if (midAvg < 18) return { topFrac: 0, bottomFrac: 0 };
+
+        let topRows = 0;
+        while (topRows < 18 && rowIsBlack(topRows)) topRows++;
+
+        let bottomRows = 0;
+        while (bottomRows < 18 && rowIsBlack(H - 1 - bottomRows)) bottomRows++;
+
+        // Hanya hitung jika minimal ~5% (4 baris) benar-benar bar hitam solid
+        return {
+          topFrac: topRows >= 4 ? topRows / H : 0,
+          bottomFrac: bottomRows >= 4 ? bottomRows / H : 0
+        };
+      } catch {
+        return { topFrac: 0, bottomFrac: 0 };
+      }
+    }
+
+    function stopLiveFitWatcher() {
+      if (liveFitWatchTimer) {
+        clearInterval(liveFitWatchTimer);
+        liveFitWatchTimer = null;
+      }
+      lastLiveFitSignature = '';
+      currentLiveLayoutMode = 'solo';
+    }
+
+    function startLiveFitWatcher() {
+      stopLiveFitWatcher();
+      applyAutoLiveVideoFit();
+      liveFitWatchTimer = setInterval(() => {
+        if (!els.phoneFrame.classList.contains('real-live-active')) {
+          stopLiveFitWatcher();
+          return;
+        }
+        applyAutoLiveVideoFit();
+      }, 900);
+    }
+
     function resetLiveVideoFit() {
       els.hostVideo.style.top = '';
       els.hostVideo.style.left = '';
@@ -5110,6 +5187,7 @@ void main() {
       els.hostVideo.style.objectFit = '';
       els.hostVideo.style.objectPosition = '';
       els.hostVideo.style.transform = '';
+      els.hostVideo.style.transformOrigin = '';
     }
 
     function applyAutoLiveVideoFit() {
@@ -5122,23 +5200,56 @@ void main() {
       if (!vw || !vh) return;
 
       const aspect = vw / vh;
+      const bars = aspect < 0.90 ? detectVideoLetterboxBars() : { topFrac: 0, bottomFrac: 0 };
+
+      let detectedMode = 'solo';
+      if (aspect > 1.25) {
+        detectedMode = 'landscape';
+      } else if (aspect >= 0.88) {
+        detectedMode = 'pk';
+      } else if (aspect >= 0.72) {
+        detectedMode = 'komal';
+      } else {
+        detectedMode = 'solo';
+      }
+      currentLiveLayoutMode = detectedMode;
+      if (currentLiveMeta) currentLiveMeta.detectedLayoutMode = detectedMode;
+
+      const sig = `${vw}x${vh}|${detectedMode}|${bars.topFrac.toFixed(2)}|${bars.bottomFrac.toFixed(2)}`;
+      if (sig === lastLiveFitSignature) return;
+      lastLiveFitSignature = sig;
+
       els.hostVideo.style.top = '0';
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
       els.hostVideo.style.height = '100%';
       els.hostVideo.style.maxHeight = 'none';
-      els.hostVideo.style.transform = 'none';
+      els.hostVideo.style.transformOrigin = 'center center';
 
-      if (aspect < 0.90) {
-        // Deteksi Live Potret Solo (9:16) maupun Multi-Guest/Komal dengan kotak tamu di samping (rasio < 0.90):
-        // Penuhkan layar atas-bawah & kiri-kanan tanpa celah hitam dan tanpa memotong kotak tamu di samping
+      if (detectedMode === 'solo' || detectedMode === 'komal') {
+        // Potret Solo (9:16) maupun Multi-Guest/Komal (tamu naik ke box):
+        // Penuhkan layar atas-bawah & kiri-kanan tanpa memotong kotak tamu di samping
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
+
+        const totalTrim = Math.min(0.32, bars.topFrac + bars.bottomFrac);
+        if (totalTrim >= 0.08) {
+          const scaleY = 1 / (1 - totalTrim);
+          const shiftPct = ((bars.bottomFrac - bars.topFrac) * 50 * scaleY).toFixed(2);
+          els.hostVideo.style.transform = `translateY(${shiftPct}%) scaleY(${scaleY.toFixed(4)})`;
+        } else {
+          els.hostVideo.style.transform = 'none';
+        }
+      } else if (detectedMode === 'pk') {
+        // Live PK / Kotak: penuh lebar agar kedua host PK aman tidak terpotong kiri-kanan
+        els.hostVideo.style.objectFit = 'contain';
+        els.hostVideo.style.objectPosition = 'center 20%';
+        els.hostVideo.style.transform = 'none';
       } else {
-        // Deteksi Live PK / Kotak / Landscape (rasio >= 0.90):
-        // Pertahankan rasio penuh lebar agar kedua host PK tidak terpotong & tidak gepeng vertikal
+        // Live Landscape penuh (16:9 / game)
         els.hostVideo.style.objectFit = 'contain';
         els.hostVideo.style.objectPosition = 'center 24%';
+        els.hostVideo.style.transform = 'none';
       }
     }
 
@@ -5146,7 +5257,10 @@ void main() {
     els.hostVideo.addEventListener('loadeddata', applyAutoLiveVideoFit);
     els.hostVideo.addEventListener('playing', applyAutoLiveVideoFit);
     els.hostVideo.addEventListener('resize', applyAutoLiveVideoFit);
-    window.addEventListener('resize', applyAutoLiveVideoFit);
+    window.addEventListener('resize', () => {
+      lastLiveFitSignature = '';
+      applyAutoLiveVideoFit();
+    });
 
     function applyCleanLiveMode(enabled) {
       if (enabled) {
@@ -5180,6 +5294,7 @@ void main() {
         try { activeLiveWs.close(); } catch (e) {}
         activeLiveWs = null;
       }
+      stopLiveFitWatcher();
       els.phoneFrame.classList.remove('real-live-active');
       els.hostVideo.classList.remove('live-stream-pos');
       resetLiveVideoFit();
@@ -5266,6 +5381,7 @@ void main() {
         connectRealLiveEvents(backendUrl, rawUser, data);
         startLiveStatsPolling(backendUrl, rawUser);
         startLiveBots(data);
+        startLiveFitWatcher();
 
         let attemptAbortController = null;
 
