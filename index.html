@@ -4449,10 +4449,24 @@ void main() {
         showLiveTopHeader(data);
         connectRealLiveEvents(backendUrl, rawUser);
 
-        function startHlsPlayer(sourceUrl, allowProxyFallback) {
+        function destroyActivePlayers() {
           if (activeHls) {
             try { activeHls.destroy(); } catch (e) {}
+            activeHls = null;
           }
+          if (activeMpegts) {
+            try {
+              activeMpegts.pause();
+              activeMpegts.unload();
+              activeMpegts.detachMediaElement();
+              activeMpegts.destroy();
+            } catch (e) {}
+            activeMpegts = null;
+          }
+        }
+
+        function startHlsPlayer(sourceUrl, allowFlvFallback) {
+          destroyActivePlayers();
           activeHls = new Hls({ lowLatencyMode: true, enableWorker: true });
           activeHls.loadSource(sourceUrl);
           activeHls.attachMedia(els.hostVideo);
@@ -4461,10 +4475,10 @@ void main() {
           });
           activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
             if (errData && errData.fatal) {
-              if (allowProxyFallback && data.hlsUrl) {
-                startHlsPlayer(`${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`, false);
-              } else if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+              if (allowFlvFallback && data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
                 startFlvPlayer(data.flvUrl, true);
+              } else if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+                startFlvPlayer(`${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, false);
               } else {
                 showToast('Stream gagal diputar di browser');
               }
@@ -4473,22 +4487,21 @@ void main() {
         }
 
         function startFlvPlayer(sourceUrl, allowProxyFallback) {
-          if (activeMpegts) {
-            try {
-              activeMpegts.pause();
-              activeMpegts.unload();
-              activeMpegts.detachMediaElement();
-              activeMpegts.destroy();
-            } catch (e) {}
-          }
+          destroyActivePlayers();
           activeMpegts = mpegts.createPlayer({
             type: 'flv',
             isLive: true,
+            cors: true,
             url: sourceUrl
+          }, {
+            enableStashBuffer: false,
+            liveBufferLatencyChasing: true
           });
           activeMpegts.attachMediaElement(els.hostVideo);
           activeMpegts.on(mpegts.Events.ERROR, () => {
-            if (allowProxyFallback && data.flvUrl) {
+            if (allowProxyFallback && data.hlsUrl && window.Hls && Hls.isSupported()) {
+              startHlsPlayer(data.hlsUrl, false);
+            } else if (allowProxyFallback && data.flvUrl) {
               startFlvPlayer(`${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, false);
             } else {
               showToast('Stream FLV gagal diputar');
@@ -4498,10 +4511,10 @@ void main() {
           activeMpegts.play().catch(() => {});
         }
 
-        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          startHlsPlayer(data.hlsUrl, true);
-        } else if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
           startFlvPlayer(data.flvUrl, true);
+        } else if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          startHlsPlayer(data.hlsUrl, true);
         } else {
           els.hostVideo.src = data.hlsUrl || `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`;
           els.hostVideo.play().catch(() => {});
