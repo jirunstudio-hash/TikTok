@@ -475,8 +475,13 @@
     }
 
     #hostVideo.live-stream-pos {
+      position: absolute;
+      top: 72px;
+      left: 0;
+      width: 100%;
+      height: calc(100% - 72px);
       object-fit: cover;
-      object-position: center center;
+      object-position: center top;
       transform: none;
     }
 
@@ -508,7 +513,7 @@
   <main id="phoneFrame" class="phone-frame select-none">
 
     <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like, + Ikuti, Jumlah Penonton, Pengaturan, Tutup) -->
-    <header id="liveTopHeader" class="absolute top-3 inset-x-3 z-40 hidden items-center justify-between gap-2 pointer-events-auto">
+    <header id="liveTopHeader" class="absolute top-[26px] inset-x-3 z-40 hidden items-center justify-between gap-2 pointer-events-auto">
       <div class="flex items-center bg-black/45 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
         <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
         <div id="liveHostAvatarFallback" class="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-white shrink-0">TT</div>
@@ -4506,7 +4511,13 @@ void main() {
         showLiveTopHeader(data);
         connectRealLiveEvents(backendUrl, rawUser);
 
+        let attemptAbortController = null;
+
         function destroyActivePlayers() {
+          if (attemptAbortController) {
+            try { attemptAbortController.abort(); } catch (e) {}
+            attemptAbortController = null;
+          }
           if (liveWatchdogTimer) {
             clearTimeout(liveWatchdogTimer);
             liveWatchdogTimer = null;
@@ -4524,19 +4535,29 @@ void main() {
             } catch (e) {}
             activeMpegts = null;
           }
+          try {
+            els.hostVideo.pause();
+            els.hostVideo.removeAttribute('src');
+            els.hostVideo.load();
+          } catch (e) {}
         }
 
         const attempts = [];
         if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          attempts.push({ type: 'hls', url: data.hlsUrl });
-          attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}` });
+          attempts.push({ type: 'hls', url: data.hlsUrl, timeoutMs: 5000 });
         }
         if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-          attempts.push({ type: 'flv', url: data.flvUrl });
-          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}` });
+          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 15000 });
+          attempts.push({ type: 'flv', url: data.flvUrl, timeoutMs: 5000 });
         }
-        if (attempts.length === 0) {
-          attempts.push({ type: 'native', url: data.hlsUrl || `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}` });
+        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`, timeoutMs: 12000 });
+        }
+        if (data.hlsUrl) {
+          attempts.push({ type: 'native', url: data.hlsUrl, timeoutMs: 10000 });
+        }
+        if (attempts.length === 0 && data.flvUrl) {
+          attempts.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 15000 });
         }
 
         const loadOv = document.getElementById('liveVideoLoadingOverlay');
@@ -4616,23 +4637,27 @@ void main() {
             tryAttempt(idx + 1, errInfo || lastErr);
           };
 
+          attemptAbortController = new AbortController();
+          const sig = attemptAbortController.signal;
+
           const onPlaying = () => {
             if (els.hostVideo.readyState >= 2 || els.hostVideo.videoWidth > 0) {
               hideLoadingOverlay();
             }
           };
-          els.hostVideo.addEventListener('playing', onPlaying, { once: true });
-          els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true });
+          els.hostVideo.addEventListener('playing', onPlaying, { once: true, signal: sig });
+          els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true, signal: sig });
+          els.hostVideo.addEventListener('timeupdate', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('canplay', () => {
             if (els.hostVideo.paused) safeAutoPlay();
             onPlaying();
-          }, { once: true });
+          }, { once: true, signal: sig });
 
           liveWatchdogTimer = setTimeout(() => {
             if (els.hostVideo.readyState < 2) {
               nextStep(`${step.type} timeout`);
             }
-          }, 6500);
+          }, step.timeoutMs || 12000);
 
           if (step.type === 'hls') {
             activeHls = new Hls({ lowLatencyMode: false, enableWorker: false });
@@ -4654,6 +4679,11 @@ void main() {
               isLive: true,
               cors: true,
               url: step.url
+            }, {
+              enableWorker: false,
+              enableStashBuffer: false,
+              stashInitialSize: 64,
+              liveBufferLatencyChasing: true
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
