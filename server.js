@@ -1,8 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const { Readable } = require('stream');
-const { WebcastPushConnection } = require('tiktok-live-connector');
+const ttlc = require('tiktok-live-connector');
 
+const TikTokConnector = ttlc.TikTokLiveConnection || ttlc.WebcastPushConnection;
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -35,7 +36,6 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, idc: process.env.TIKTOK_TARGET_IDC || 'alisg' });
 });
 
-// Mengambil URL stream live secara pasif (tanpa join WebSocket chat penonton)
 app.get('/api/live', async (req, res) => {
   const username = String(req.query.username || '').trim().replace(/^@+/, '');
   if (!username) {
@@ -51,8 +51,11 @@ app.get('/api/live', async (req, res) => {
   }
 
   try {
-    const conn = new WebcastPushConnection(username, options);
-    const roomInfo = await conn.getRoomInfo();
+    const conn = new TikTokConnector(username, options);
+    const roomInfo =
+      typeof conn.fetchRoomInfo === 'function'
+        ? await conn.fetchRoomInfo()
+        : await conn.getRoomInfo();
 
     if (!roomInfo || Number(roomInfo.status) !== 2) {
       return res.status(404).json({ ok: false, error: `@${username} sedang tidak live` });
@@ -89,7 +92,6 @@ app.get('/api/live', async (req, res) => {
   }
 });
 
-// Proxy stream HLS/FLV agar bebas CORS di Vercel & APK
 app.get('/api/stream', async (req, res) => {
   const targetUrl = String(req.query.url || '');
   if (!isAllowedStreamHost(targetUrl)) {
