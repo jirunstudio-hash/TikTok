@@ -125,8 +125,8 @@ function extractStreamsFromHtmlRegex(html) {
 async function fetchRoomInfoById(roomId) {
   if (!roomId) return { ok: false, reason: 'no roomId' };
   const endpoints = [
-    `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
-    `https://webcast-sg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+    `https://webcast.tiktok.com/webcast/room/info/?aid=1988&app_name=tiktok_web&device_platform=web_pc&room_id=${roomId}`,
+    `https://webcast.tiktok.com/webcast/room/enter/?aid=1988&app_name=tiktok_web&device_platform=web_pc&room_id=${roomId}`,
     `https://webcast16-normal-c-alisg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`
   ];
 
@@ -139,34 +139,35 @@ async function fetchRoomInfoById(roomId) {
         const r = await fetch(url, { headers });
         const text = await r.text();
         if (!r.ok) {
-          debugNotes.push(`${new URL(url).hostname}(c=${withCookie}):HTTP${r.status}`);
+          debugNotes.push(`${new URL(url).hostname}:HTTP${r.status}`);
           continue;
         }
         if (!text.trim().startsWith('{')) {
-          debugNotes.push(`${new URL(url).hostname}(c=${withCookie}):non-json`);
+          debugNotes.push(`${new URL(url).hostname}:non-json`);
           continue;
         }
         const json = JSON.parse(text);
-        const data = json?.data;
-        if (!data) {
-          debugNotes.push(
-            `${new URL(url).hostname}(c=${withCookie}):code=${json?.status_code ?? '?'}`
-          );
+        const rawData = json?.data;
+        const room = rawData?.room || rawData;
+        if (!room || typeof room !== 'object') {
+          debugNotes.push(`${new URL(url).hostname}:code=${json?.status_code ?? '?'}`);
           continue;
         }
-        const { hlsUrl, flvUrl } = extractStreamsFromPullData(data);
-        if (Number(data.status) === 2 && (hlsUrl || flvUrl)) {
-          return { ok: true, title: data.title || '', hlsUrl, flvUrl };
+        const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
+        if ((Number(room.status) === 2 || hlsUrl || flvUrl) && (hlsUrl || flvUrl)) {
+          return { ok: true, title: room.title || '', hlsUrl, flvUrl };
         }
+        const msg = room.prompts || room.message || json.message || '';
+        const keys = Object.keys(room).slice(0, 4).join(',');
         debugNotes.push(
-          `${new URL(url).hostname}(c=${withCookie}):st=${data.status},hls=${Boolean(hlsUrl)}`
+          `${new URL(url).hostname}(c=${withCookie}):st=${room.status},k=[${keys}],msg=${msg}`
         );
       } catch (e) {
         debugNotes.push(`${new URL(url).hostname}:err=${e.message}`);
       }
     }
   }
-  return { ok: false, reason: debugNotes.slice(0, 4).join(' | ') };
+  return { ok: false, reason: debugNotes.slice(0, 3).join(' | ') };
 }
 
 async function fetchLiveFromTikTok(username) {
