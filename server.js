@@ -93,8 +93,34 @@ function extractStreamsFromPullData(liveRoom) {
   return { hlsUrl, flvUrl };
 }
 
+async function fetchRoomInfoById(roomId, headers) {
+  if (!roomId) return null;
+  const endpoints = [
+    `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+    `https://webcast-va.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`
+  ];
+
+  for (const url of endpoints) {
+    try {
+      const r = await fetch(url, { headers });
+      if (!r.ok) continue;
+      const text = await r.text();
+      if (!text.trim().startsWith('{')) continue;
+      const json = JSON.parse(text);
+      const data = json?.data;
+      if (!data) continue;
+      const { hlsUrl, flvUrl } = extractStreamsFromPullData(data);
+      if (Number(data.status) === 2 && (hlsUrl || flvUrl)) {
+        return { ok: true, title: data.title || '', hlsUrl, flvUrl };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 async function fetchLiveFromTikTok(username) {
   const headers = buildTikTokHeaders();
+  let foundRoomId = '';
 
   // 1. Coba endpoint API web resmi TikTok Live
   try {
@@ -106,54 +132,101 @@ async function fetchLiveFromTikTok(username) {
       const text = await r.text();
       if (text.trim().startsWith('{')) {
         const json = JSON.parse(text);
+        foundRoomId = json?.data?.user?.roomId || foundRoomId;
         const liveRoom = json?.data?.liveRoom;
         if (liveRoom) {
-          const status = Number(liveRoom.status);
           const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
-          if (status === 2 && (hlsUrl || flvUrl)) {
+          if (Number(liveRoom.status) === 2 && (hlsUrl || flvUrl)) {
             return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
-          }
-          if (status && status !== 2) {
-            return { ok: false, error: `@${username} sedang tidak live (status ${status})` };
           }
         }
       }
     }
   } catch {}
 
-  // 2. Fallback: ambil dari halaman @username/live (SIGI_STATE)
-  const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-  const pageRes = await fetch(pageUrl, { headers });
-  if (!pageRes.ok) {
-    return { ok: false, error: `TikTok merespons HTTP ${pageRes.status}` };
+  // 2. Ambil HTML halaman @username/live & cek SIGI_STATE, UNIVERSAL_DATA, dan roomId
+  try {
+    const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
+    const pageRes = await fetch(pageUrl, { headers });
+    if (pageRes.ok) {
+      const html = await pageRes.text();
+
+      const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
+      if (sigiMatch) {
+        try {
+          const sigi = JSON.parse(sigiMatch[1]);
+          const liveRoom = sigi?.LiveRoom?.liveRoomUserInfo?.liveRoom;
+          foundRoomId = liveRoom?.roomId || sigi?.LiveRoom?.liveRoomUserInfo?.user?.roomId || foundRoomId;
+          if (liveRoom && Number(liveRoom.status) === 2) {
+            const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
+            if (hlsUrl || flvUrl) {
+              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+            }
+          }
+        } catch {}
+      }
+
+      const uniMatch = html.match(
+        /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i
+      );
+      if (uniMatch) {
+        try {
+          const uni = JSON.parse(uniMatch[1]);
+          const scope = uni?.__DEFAULT_SCOPE__ || {};
+          const liveDetail = scope['webapp.live-detail'] || {};
+          const liveRoom = liveDetail?.liveRoom || liveDetail?.roomInfo;
+          foundRoomId =
+            liveRoom?.roomId ||
+            liveDetail?.roomId ||
+            scope['webapp.user-detail']?.userInfo?.user?.roomId ||
+            foundRoomId;
+
+          if (liveRoom) {
+            const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
+            if ((Number(liveRoom.status) === 2 || !liveRoom.status) && (hlsUrl || flvUrl)) {
+              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+            }
+          }
+        } catch {}
+      }
+
+      if (!foundRoomId) {
+        const ridMatch =
+          html.match(/"roomId"\s*:\s*"(\d{10,25})"/) ||
+          html.match(/room_id=(\d{10,25})/);
+        if (ridMatch) foundRoomId = ridMatch[1];
+      }
+    }
+  } catch {}
+
+  // 3. Cek halaman profil @username untuk ambil roomId
+  if (!foundRoomId) {
+    try {
+      const profRes = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}`, {
+        headers
+      });
+      if (profRes.ok) {
+        const profHtml = await profRes.text();
+        const ridMatch = profHtml.match(/"roomId"\s*:\s*"(\d{10,25})"/);
+        if (ridMatch) foundRoomId = ridMatch[1];
+      }
+    } catch {}
   }
-  const html = await pageRes.text();
-  const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
-  if (!sigiMatch) {
+
+  // 4. Ambil stream langsung dari Webcast API menggunakan roomId
+  if (foundRoomId) {
+    const byId = await fetchRoomInfoById(foundRoomId, headers);
+    if (byId) return byId;
     return {
       ok: false,
-      error: 'Data live tidak terbaca dari halaman TikTok (kemungkinan diblokir region/captcha)'
+      error: `Room ditemukan (ID: ${foundRoomId}), tapi URL stream diblokir oleh TikTok dari server Vercel`
     };
   }
 
-  let sigi;
-  try {
-    sigi = JSON.parse(sigiMatch[1]);
-  } catch {
-    return { ok: false, error: 'Format SIGI_STATE tidak valid' };
-  }
-
-  const liveRoom = sigi?.LiveRoom?.liveRoomUserInfo?.liveRoom;
-  if (!liveRoom || Number(liveRoom.status) !== 2) {
-    return { ok: false, error: `@${username} sedang tidak live` };
-  }
-
-  const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
-  if (!hlsUrl && !flvUrl) {
-    return { ok: false, error: 'URL stream live tidak ditemukan' };
-  }
-
-  return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl };
+  return {
+    ok: false,
+    error: `@${username} tidak terdeteksi live oleh server Vercel (kemungkinan TikTok memblokir IP server luar / butuh verifikasi)`
+  };
 }
 
 app.get('/health', (_req, res) => {
