@@ -7,8 +7,11 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors({ origin: '*' }));
 
-const DEFAULT_UA =
+const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const MOBILE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const APP_UA = 'com.zhiliaoapp.musically/2023501030 (Linux; U; Android 13; id_ID; Pixel 7; Build/TQ3A.230805.001; Cronet/TTNetVersion:b4d74d15 2024-05-10 QuicVersion:0144d358 2024-03-27)';
 
 const ALLOWED_HOST_SUFFIXES = [
   'tiktokcdn.com',
@@ -33,9 +36,9 @@ function isAllowedStreamHost(rawUrl) {
   }
 }
 
-function buildTikTokHeaders(withCookie = true) {
+function buildTikTokHeaders(withCookie = true, ua = DESKTOP_UA) {
   const headers = {
-    'User-Agent': DEFAULT_UA,
+    'User-Agent': ua,
     Accept: 'application/json, text/html, */*',
     'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
     Referer: 'https://www.tiktok.com/'
@@ -65,10 +68,10 @@ function unescapeJsonUrl(raw) {
 }
 
 function extractStreamsFromPullData(liveRoom) {
-  let hlsUrl = liveRoom?.stream_url?.hls_pull_url || '';
+  let hlsUrl = liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '';
   let flvUrl = '';
 
-  const flvMap = liveRoom?.stream_url?.flv_pull_url;
+  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
   if (flvMap && typeof flvMap === 'object') {
     flvUrl =
       flvMap.FULL_HD1 ||
@@ -122,56 +125,91 @@ function extractStreamsFromHtmlRegex(html) {
   return { hlsUrl, flvUrl };
 }
 
+async function fetchFromEulerStream(roomId) {
+  const apiKey = (process.env.EULER_API_KEY || '').trim();
+  const headers = { Accept: 'application/json' };
+  if (apiKey) headers['x-api-key'] = apiKey;
+
+  try {
+    const r = await fetch(`https://api.eulerstream.com/webcast/rooms/${roomId}/room_info`, {
+      headers
+    });
+    if (!r.ok) return null;
+    const json = await r.json();
+    const room = json?.data?.room || json?.data || json?.room || json;
+    const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
+    if (hlsUrl || flvUrl) {
+      return { ok: true, title: room?.title || '', hlsUrl, flvUrl };
+    }
+  } catch {}
+  return null;
+}
+
 async function fetchRoomInfoById(roomId) {
   if (!roomId) return { ok: false, reason: 'no roomId' };
-  const endpoints = [
-    `https://webcast.tiktok.com/webcast/room/info/?aid=1988&app_name=tiktok_web&device_platform=web_pc&room_id=${roomId}`,
-    `https://webcast.tiktok.com/webcast/room/enter/?aid=1988&app_name=tiktok_web&device_platform=web_pc&room_id=${roomId}`,
-    `https://webcast16-normal-c-alisg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`
+
+  // Coba EulerStream terlebih dahulu jika ada EULER_API_KEY (anti-blokir WAF Vercel)
+  if (process.env.EULER_API_KEY) {
+    const eulerRes = await fetchFromEulerStream(roomId);
+    if (eulerRes) return eulerRes;
+  }
+
+  const attempts = [
+    {
+      url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+      ua: APP_UA,
+      cookie: false
+    },
+    {
+      url: `https://webcast16-normal-c-alisg.tiktokv.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+      ua: APP_UA,
+      cookie: true
+    },
+    {
+      url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&app_name=tiktok_web&device_platform=web_pc&room_id=${roomId}`,
+      ua: MOBILE_UA,
+      cookie: false
+    },
+    {
+      url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
+      ua: DESKTOP_UA,
+      cookie: true
+    }
   ];
 
   const debugNotes = [];
 
-  for (const withCookie of [false, true]) {
-    const headers = buildTikTokHeaders(withCookie);
-    for (const url of endpoints) {
-      try {
-        const r = await fetch(url, { headers });
-        const text = await r.text();
-        if (!r.ok) {
-          debugNotes.push(`${new URL(url).hostname}:HTTP${r.status}`);
-          continue;
-        }
-        if (!text.trim().startsWith('{')) {
-          debugNotes.push(`${new URL(url).hostname}:non-json`);
-          continue;
-        }
-        const json = JSON.parse(text);
-        const rawData = json?.data;
-        const room = rawData?.room || rawData;
-        if (!room || typeof room !== 'object') {
-          debugNotes.push(`${new URL(url).hostname}:code=${json?.status_code ?? '?'}`);
-          continue;
-        }
+  for (const item of attempts) {
+    try {
+      const r = await fetch(item.url, { headers: buildTikTokHeaders(item.cookie, item.ua) });
+      const text = await r.text();
+      if (!r.ok || !text.trim().startsWith('{')) {
+        debugNotes.push(`${new URL(item.url).hostname}:HTTP${r.status}`);
+        continue;
+      }
+      const json = JSON.parse(text);
+      const rawData = json?.data;
+      const room = rawData?.room || rawData;
+      if (room && typeof room === 'object') {
         const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
         if ((Number(room.status) === 2 || hlsUrl || flvUrl) && (hlsUrl || flvUrl)) {
           return { ok: true, title: room.title || '', hlsUrl, flvUrl };
         }
-        const msg = room.prompts || room.message || json.message || '';
-        const keys = Object.keys(room).slice(0, 4).join(',');
-        debugNotes.push(
-          `${new URL(url).hostname}(c=${withCookie}):st=${room.status},k=[${keys}],msg=${msg}`
-        );
-      } catch (e) {
-        debugNotes.push(`${new URL(url).hostname}:err=${e.message}`);
       }
+      debugNotes.push(`${new URL(item.url).hostname}:code=${json?.status_code ?? '?'}`);
+    } catch (e) {
+      debugNotes.push(`${new URL(item.url).hostname}:err=${e.message}`);
     }
   }
-  return { ok: false, reason: debugNotes.slice(0, 3).join(' | ') };
+
+  return {
+    ok: false,
+    reason: `TikTok memblokir IP server Vercel (${debugNotes.slice(0, 2).join(', ')}). Tambahkan EULER_API_KEY gratis dari eulerstream.com di Environment Variables Vercel.`
+  };
 }
 
 async function fetchLiveFromTikTok(username) {
-  const headers = buildTikTokHeaders(true);
+  const headers = buildTikTokHeaders(true, DESKTOP_UA);
   let foundRoomId = '';
 
   try {
@@ -195,10 +233,14 @@ async function fetchLiveFromTikTok(username) {
     }
   } catch {}
 
-  for (const withCookie of [true, false]) {
+  for (const [withCookie, ua] of [
+    [false, MOBILE_UA],
+    [true, DESKTOP_UA],
+    [false, DESKTOP_UA]
+  ]) {
     try {
       const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-      const pageRes = await fetch(pageUrl, { headers: buildTikTokHeaders(withCookie) });
+      const pageRes = await fetch(pageUrl, { headers: buildTikTokHeaders(withCookie, ua) });
       if (!pageRes.ok) continue;
       const html = await pageRes.text();
 
@@ -274,7 +316,7 @@ async function fetchLiveFromTikTok(username) {
     if (byId.ok) return byId;
     return {
       ok: false,
-      error: `Room ditemukan (ID: ${foundRoomId}), gagal ambil stream [${byId.reason}]`
+      error: `Room ditemukan (ID: ${foundRoomId}): ${byId.reason}`
     };
   }
 
@@ -288,7 +330,8 @@ app.get('/health', (_req, res) => {
   res.json({
     ok: true,
     idc: process.env.TIKTOK_TARGET_IDC || 'alisg',
-    hasSession: Boolean(process.env.TIKTOK_SESSION_ID)
+    hasSession: Boolean(process.env.TIKTOK_SESSION_ID),
+    hasEulerKey: Boolean(process.env.EULER_API_KEY)
   });
 });
 
@@ -327,7 +370,7 @@ app.get('/api/stream', async (req, res) => {
   try {
     const upstream = await fetch(targetUrl, {
       headers: {
-        'User-Agent': DEFAULT_UA,
+        'User-Agent': DESKTOP_UA,
         Referer: 'https://www.tiktok.com/'
       }
     });
