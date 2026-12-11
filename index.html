@@ -561,6 +561,12 @@
         class="w-full h-full object-cover hidden"
       />
 
+      <div id="liveVideoLoadingOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-auto bg-black/40 px-6 text-center">
+        <div id="liveVideoLoadingText" class="px-3.5 py-2 rounded-full bg-black/75 border border-white/15 text-[11px] font-medium text-white/90">
+          Memuat layar live...
+        </div>
+      </div>
+
       <div id="emptyScreenHint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-25 hint-off transition-opacity duration-300">
         <div class="w-12 h-12 rounded-full border border-white/30 flex items-center justify-center mb-2">
           <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -4387,6 +4393,8 @@ void main() {
       els.phoneFrame.classList.remove('real-live-active');
       els.hostVideo.classList.remove('live-stream-pos');
       hideLiveTopHeader();
+      const loadOv = document.getElementById('liveVideoLoadingOverlay');
+      if (loadOv) loadOv.classList.add('hidden');
       els.hostVideo.pause();
       els.hostVideo.removeAttribute('src');
       if (restoreLocalVideo) {
@@ -4490,18 +4498,42 @@ void main() {
           attempts.push({ type: 'native', url: data.hlsUrl || `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}` });
         }
 
-        function tryAttempt(idx) {
+        const loadOv = document.getElementById('liveVideoLoadingOverlay');
+        const loadTxt = document.getElementById('liveVideoLoadingText');
+        if (loadOv) {
+          loadOv.classList.remove('hidden');
+          loadOv.onclick = () => {
+            els.hostVideo.muted = false;
+            els.hostVideo.play().catch(() => {
+              els.hostVideo.muted = true;
+              els.hostVideo.play().catch(() => {});
+            });
+          };
+        }
+
+        function tryAttempt(idx, lastErr = '') {
           destroyActivePlayers();
           if (idx >= attempts.length) {
-            showToast('Stream gagal diputar di browser');
+            const msg = lastErr
+              ? `Gagal putar (${lastErr}) — ketuk untuk coba lagi`
+              : 'Stream tidak dapat diputar di browser';
+            if (loadTxt) loadTxt.textContent = msg;
+            if (liveEls.liveStreamStatus) {
+              liveEls.liveStreamStatus.textContent = msg;
+              liveEls.liveStreamStatus.className = 'text-[11px] text-red-400';
+            }
+            showToast(msg);
             return;
           }
           const step = attempts[idx];
+          if (loadTxt) {
+            loadTxt.textContent = `Memuat layar live (${idx + 1}/${attempts.length}: ${step.type.toUpperCase()})...`;
+          }
           let advanced = false;
-          const nextStep = () => {
+          const nextStep = (errInfo = '') => {
             if (advanced) return;
             advanced = true;
-            tryAttempt(idx + 1);
+            tryAttempt(idx + 1, errInfo || lastErr);
           };
 
           const onPlaying = () => {
@@ -4509,24 +4541,30 @@ void main() {
               clearTimeout(liveWatchdogTimer);
               liveWatchdogTimer = null;
             }
+            if (loadOv) loadOv.classList.add('hidden');
           };
           els.hostVideo.addEventListener('playing', onPlaying, { once: true });
+          els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true });
 
           liveWatchdogTimer = setTimeout(() => {
             if (els.hostVideo.readyState < 2) {
-              nextStep();
+              nextStep(`${step.type} timeout`);
             }
           }, 4500);
 
           if (step.type === 'hls') {
-            activeHls = new Hls({ lowLatencyMode: true, enableWorker: true });
+            activeHls = new Hls({ lowLatencyMode: false, enableWorker: false });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
             activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
-              els.hostVideo.play().catch(() => {});
+              els.hostVideo.play().catch(() => {
+                if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
+              });
             });
             activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
-              if (errData && errData.fatal) nextStep();
+              if (errData && errData.fatal) {
+                nextStep(errData.details || errData.type || 'hls error');
+              }
             });
           } else if (step.type === 'flv') {
             activeMpegts = mpegts.createPlayer({
@@ -4534,17 +4572,20 @@ void main() {
               isLive: true,
               cors: true,
               url: step.url
-            }, {
-              enableStashBuffer: false,
-              liveBufferLatencyChasing: true
             });
             activeMpegts.attachMediaElement(els.hostVideo);
-            activeMpegts.on(mpegts.Events.ERROR, nextStep);
+            activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
+              nextStep(errDetail || errType || 'flv error');
+            });
             activeMpegts.load();
-            activeMpegts.play().catch(() => {});
+            activeMpegts.play().catch(() => {
+              if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
+            });
           } else {
             els.hostVideo.src = step.url;
-            els.hostVideo.play().catch(() => {});
+            els.hostVideo.play().catch(() => {
+              if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
+            });
           }
         }
 
