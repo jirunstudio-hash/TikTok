@@ -5211,22 +5211,28 @@ void main() {
     const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
 
     let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null };
+    let lastNotifiedModeId = null;
 
     function probeVisualLayoutLightweight() {
       const now = Date.now();
-      if (now - cachedVisualHint.lastCheck < 3500) return cachedVisualHint.modeId;
-      cachedVisualHint.lastCheck = now;
+      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 3000)) {
+        return cachedVisualHint.modeId;
+      }
       try {
-        if (!liveFitProbeCtx || els.hostVideo.readyState < 2 || !els.hostVideo.videoWidth) return cachedVisualHint.modeId;
+        if (!liveFitProbeCtx || els.hostVideo.readyState < 2 || !els.hostVideo.videoWidth) {
+          return cachedVisualHint.modeId;
+        }
         const W = 24, H = 40;
         liveFitProbeCtx.drawImage(els.hostVideo, 0, 0, W, H);
         const px = liveFitProbeCtx.getImageData(0, 0, W, H).data;
+        cachedVisualHint.lastCheck = now;
+
         const lumaAt = (x, y) => {
           const i = (y * W + x) * 4;
           return (px[i] + px[i + 1] + px[i + 2]) / 3;
         };
 
-        let darkCount = 0, totalLuma = 0, motionSum = 0;
+        let pureDarkCount = 0, totalLuma = 0, motionSum = 0;
         let rightStripDark = 0, rightStripTotal = 0;
         let leftMainBright = 0, leftMainTotal = 0;
         let midBoxBright = 0, midBoxTotal = 0;
@@ -5247,29 +5253,29 @@ void main() {
             }
             if (y >= 2 && y < H - 2 && x >= 2 && x < W - 2) {
               totalLuma += l;
-              if (l < 26) darkCount++;
+              if (l < 17) pureDarkCount++;
             }
             // Strip kanan (panel tamu dinamis / panel tetap di sisi kanan)
             if (x >= 18 && y >= 6 && y <= 32) {
               rightStripTotal++;
-              if (l < 42) rightStripDark++;
+              if (l < 24) rightStripDark++;
             }
             // Area utama kiri-tengah
             if (x >= 2 && x <= 16 && y >= 6 && y <= 30) {
               leftMainTotal++;
-              if (l > 45) leftMainBright++;
+              if (l > 42) leftMainBright++;
             }
             // Area kotak tengah (y = 15%..62%)
             if (x >= 2 && x <= 21 && y >= 6 && y <= 25) {
               midBoxTotal++;
-              if (l > 42) midBoxBright++;
+              if (l > 38) midBoxBright++;
             }
             // Bar kotak kecil di bawah sorotan (y = 60%..75%)
             if (x >= 2 && x <= 21 && y >= 24 && y <= 30) {
               lowerStripTotal++;
-              if (l > 42) lowerStripBright++;
+              if (l > 38) lowerStripBright++;
             }
-            // Bar skor PK merah/biru khas TikTok di bagian atas kotak tengah (y = 14%..22%)
+            // Bar skor PK merah/biru khas TikTok di bagian atas kotak tengah (y = 12%..22%)
             if (y >= 5 && y <= 9 && x >= 4 && x <= 19) {
               if ((r > 165 && g < 85) || (b > 165 && r < 95)) pkBarAccent++;
             }
@@ -5280,7 +5286,7 @@ void main() {
         cachedVisualHint.prevLuma = curLuma;
 
         const interiorCount = (W - 4) * (H - 4);
-        const darkRatio = darkCount / interiorCount;
+        const darkRatio = pureDarkCount / interiorCount;
         const avgLuma = totalLuma / interiorCount;
         const rightDarkRatio = rightStripDark / Math.max(1, rightStripTotal);
         const leftBrightRatio = leftMainBright / Math.max(1, leftMainTotal);
@@ -5288,27 +5294,27 @@ void main() {
         const lowerBrightRatio = lowerStripBright / Math.max(1, lowerStripTotal);
 
         for (let x = 3; x < W - 3; x++) {
-          if (lumaAt(x, 3) < 22 && lumaAt(x, 5) < 22) topDark++;
-          if (lumaAt(x, H - 4) < 22 && lumaAt(x, H - 6) < 22) botDark++;
+          if (lumaAt(x, 2) < 18 && lumaAt(x, 4) < 18) topDark++;
+          if (lumaAt(x, H - 3) < 18 && lumaAt(x, H - 5) < 18) botDark++;
         }
-        const splitTopBotDark = (topDark > (W - 6) * 0.70) && (botDark > (W - 6) * 0.70);
+        const hasDarkTopAndBot = (topDark > (W - 6) * 0.72) && (botDark > (W - 6) * 0.72);
 
-        // Klasifikasi otomatis 11 mode TikTok Live berdasarkan geometri visual
-        if (splitTopBotDark && darkRatio < 0.76 && midBrightRatio > 0.45) {
+        // Klasifikasi otomatis 11 mode TikTok Live (hindari salah deteksi ruang redup sebagai multi-box)
+        if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
           cachedVisualHint.modeId = pkBarAccent >= 4 ? '11' : '6'; // 11: Live PK, 6: Bersebelahan
-        } else if (darkRatio >= 0.62 && avgMotion < 2.8 && avgLuma < 52) {
+        } else if (hasDarkTopAndBot && darkRatio >= 0.60 && avgMotion < 2.8 && avgLuma < 48) {
           cachedVisualHint.modeId = '10'; // Live Obrolan (audio/kursi statis berlatar gelap)
-        } else if (darkRatio >= 0.72) {
-          cachedVisualHint.modeId = '9'; // Meja Bundar 2 (banyak kursi kecil melingkar, latar sangat gelap)
-        } else if (darkRatio >= 0.56 && avgLuma < 65) {
+        } else if (hasDarkTopAndBot && darkRatio >= 0.72) {
+          cachedVisualHint.modeId = '9'; // Meja Bundar 2
+        } else if (hasDarkTopAndBot && darkRatio >= 0.56 && avgLuma < 60) {
           cachedVisualHint.modeId = '8'; // Meja Bundar 1
-        } else if (rightDarkRatio > 0.58 && leftBrightRatio > 0.42 && darkRatio < 0.56) {
+        } else if (rightDarkRatio > 0.65 && leftBrightRatio > 0.45 && darkRatio < 0.56) {
           cachedVisualHint.modeId = avgMotion < 3.5 ? '5' : '2'; // 5: Panel Tetap, 2: Panel Dinamis
-        } else if (darkRatio >= 0.36 && midBrightRatio > 0.45 && lowerBrightRatio > 0.25 && lowerBrightRatio < 0.55) {
-          cachedVisualHint.modeId = '7'; // Sorotan (1 besar + baris kotak kecil)
-        } else if (darkRatio >= 0.35 && midBrightRatio > 0.30) {
+        } else if (hasDarkTopAndBot && darkRatio >= 0.36 && midBrightRatio > 0.45 && lowerBrightRatio > 0.25 && lowerBrightRatio < 0.55) {
+          cachedVisualHint.modeId = '7'; // Sorotan
+        } else if (hasDarkTopAndBot && darkRatio >= 0.38 && midBrightRatio > 0.30) {
           cachedVisualHint.modeId = '4'; // Tampilan 2/3/4/5/8 Kotak
-        } else if (darkRatio >= 0.24 && (liveDetectedHints.hasGuest || liveDetectedHints.guestCount > 0)) {
+        } else if (hasDarkTopAndBot && darkRatio >= 0.26 && (liveDetectedHints.hasGuest || liveDetectedHints.guestCount > 0)) {
           cachedVisualHint.modeId = '3'; // Kisi Dinamis
         } else {
           cachedVisualHint.modeId = '1'; // Layar Penuh (Solo)
@@ -5369,6 +5375,7 @@ void main() {
       liveDetectedHints.hasGuest = false;
       liveDetectedHints.guestCount = 0;
       cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null };
+      lastNotifiedModeId = null;
     }
 
     function startLiveFitWatcher() {
@@ -5440,6 +5447,10 @@ void main() {
       if (liveEls.liveStreamStatus && currentLiveUsername) {
         liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • Mode ${modeInfo.id}: ${modeInfo.name}`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
+      }
+      if (lastNotifiedModeId !== modeInfo.id && els.hostVideo.readyState >= 2) {
+        lastNotifiedModeId = modeInfo.id;
+        showToast(`Terdeteksi Mode ${modeInfo.id}: ${modeInfo.name}`);
       }
     }
 
