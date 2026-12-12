@@ -639,21 +639,6 @@
       </div>
     </div>
 
-    <!-- LAYER 3.35: Overlay Poin PK (Skor Merah vs Biru + Timer Putaran Kemenangan) -->
-    <div id="pkScoreBarOverlay" class="absolute left-0 right-0 z-25 pointer-events-none hidden flex-col items-center" style="top: 96px;">
-      <div class="w-full h-[22px] flex items-center overflow-hidden shadow-md">
-        <div id="pkLeftFill" class="h-full flex items-center justify-start px-2.5 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #ff2b5e 0%, #ff577f 100%);">
-          <span id="pkLeftScore" class="text-[12px] font-extrabold text-white drop-shadow">0</span>
-        </div>
-        <div id="pkRightFill" class="h-full flex items-center justify-end px-2.5 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #1b9dff 0%, #00c2ff 100%);">
-          <span id="pkRightScore" class="text-[12px] font-extrabold text-white drop-shadow">0</span>
-        </div>
-      </div>
-      <div class="px-3 py-[2px] rounded-b-[10px] text-[11px] font-bold text-white tracking-tight shadow" style="background: rgba(0, 0, 0, 0.62);">
-        <span id="pkRoundLabel">Putaran kemenangan</span> <span id="pkTimerText">05:00</span>
-      </div>
-    </div>
-
     <!-- LAYER 3.4: Feed Penonton Bergabung (50% Tengah ke Bawah, Muncul Bawah ke Atas) -->
     <div id="joinFeedContainer" class="join-feed-container" aria-live="polite"></div>
 
@@ -4984,157 +4969,6 @@ void main() {
     let liveWsRetryCount = 0;
     let liveWsRetryTimer = null;
 
-    const pkState = {
-      active: false,
-      leftScore: 0,
-      rightScore: 0,
-      leftHostId: '',
-      endTimeMs: 0,
-      statusText: 'Putaran kemenangan'
-    };
-    let pkTimerInterval = null;
-
-    function formatPkClock(msLeft) {
-      const totalSec = Math.max(0, Math.floor(msLeft / 1000));
-      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
-      const s = String(totalSec % 60).padStart(2, '0');
-      return `${m}:${s}`;
-    }
-
-    function updatePkScoreOverlayUI() {
-      const overlay = document.getElementById('pkScoreBarOverlay');
-      if (!overlay) return;
-      const isPkVisible = els.phoneFrame.classList.contains('real-live-active') &&
-        (pkState.active || liveDetectedHints.hasPK || currentTikTokModeInfo?.id === 'pk');
-      if (!isPkVisible) {
-        overlay.classList.add('hidden');
-        overlay.classList.remove('flex');
-        return;
-      }
-      overlay.classList.remove('hidden');
-      overlay.classList.add('flex');
-
-      const l = Math.max(0, Number(pkState.leftScore) || 0);
-      const r = Math.max(0, Number(pkState.rightScore) || 0);
-      const total = l + r;
-      let leftPct = 50;
-      if (total > 0) {
-        leftPct = Math.max(18, Math.min(82, (l / total) * 100));
-      }
-      const leftFill = document.getElementById('pkLeftFill');
-      const rightFill = document.getElementById('pkRightFill');
-      const leftScoreEl = document.getElementById('pkLeftScore');
-      const rightScoreEl = document.getElementById('pkRightScore');
-      const roundLabelEl = document.getElementById('pkRoundLabel');
-      const timerEl = document.getElementById('pkTimerText');
-
-      if (leftFill) leftFill.style.width = `${leftPct.toFixed(1)}%`;
-      if (rightFill) rightFill.style.width = `${(100 - leftPct).toFixed(1)}%`;
-      if (leftScoreEl) leftScoreEl.textContent = formatCompactNumber(l);
-      if (rightScoreEl) rightScoreEl.textContent = formatCompactNumber(r);
-      if (roundLabelEl) roundLabelEl.textContent = pkState.statusText || 'Putaran kemenangan';
-      if (timerEl) {
-        if (pkState.endTimeMs > Date.now()) {
-          timerEl.textContent = formatPkClock(pkState.endTimeMs - Date.now());
-        } else if (pkState.endTimeMs > 0) {
-          timerEl.textContent = '00:00';
-        } else {
-          timerEl.textContent = 'LIVE';
-        }
-      }
-    }
-
-    function startPkTimerLoop() {
-      if (pkTimerInterval) return;
-      pkTimerInterval = setInterval(() => {
-        if (!els.phoneFrame.classList.contains('real-live-active')) {
-          stopPkTimerLoop();
-          return;
-        }
-        updatePkScoreOverlayUI();
-      }, 1000);
-    }
-
-    function stopPkTimerLoop() {
-      if (pkTimerInterval) {
-        clearInterval(pkTimerInterval);
-        pkTimerInterval = null;
-      }
-      pkState.active = false;
-      pkState.leftScore = 0;
-      pkState.rightScore = 0;
-      pkState.leftHostId = '';
-      pkState.endTimeMs = 0;
-      pkState.statusText = 'Putaran kemenangan';
-      updatePkScoreOverlayUI();
-    }
-
-    function parsePkBattleData(type, d) {
-      if (!d || typeof d !== 'object') return;
-      const battleStatus = Number(d?.battleSetting?.status ?? d?.battleStatus ?? d?.status ?? -1);
-      if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
-        liveDetectedHints.hasPK = false;
-      stopPkTimerLoop();
-        pkState.active = false;
-        pkState.statusText = 'PK Selesai';
-        updatePkScoreOverlayUI();
-        return;
-      }
-
-      liveDetectedHints.hasPK = true;
-      pkState.active = true;
-      pkState.statusText = 'Putaran kemenangan';
-
-      const durationSec = Number(d?.battleSetting?.duration || d?.duration || 0);
-      const startMs = Number(d?.battleSetting?.startTimeMs || d?.startTimeMs || 0);
-      const endMs = Number(d?.battleSetting?.endTimeMs || d?.endTimeMs || 0);
-      if (endMs > Date.now()) {
-        pkState.endTimeMs = endMs;
-      } else if (durationSec > 0) {
-        const baseStart = startMs > 0 ? (startMs < 1e12 ? startMs * 1000 : startMs) : Date.now();
-        pkState.endTimeMs = baseStart + durationSec * 1000;
-      } else if (!pkState.endTimeMs) {
-        pkState.endTimeMs = Date.now() + 300000;
-      }
-
-      const users = Array.isArray(d?.battleUsers) ? d.battleUsers : Array.isArray(d?.anchorInfo) ? d.anchorInfo : null;
-      if (users && users.length > 0 && !pkState.leftHostId) {
-        const matchHost = currentLiveUsername
-          ? users.find((u) => String(u?.uniqueId || u?.user?.uniqueId || '').toLowerCase() === currentLiveUsername.toLowerCase())
-          : null;
-        const firstUser = matchHost || users[0];
-        const hid = String(firstUser?.userId || firstUser?.id || firstUser?.user?.userId || '');
-        if (hid) pkState.leftHostId = hid;
-      }
-
-      const rawArmies = d?.battleItems || d?.armies || d?.battleArmies || d?.scores || null;
-      let entries = [];
-      if (Array.isArray(rawArmies)) {
-        entries = rawArmies;
-      } else if (rawArmies && typeof rawArmies === 'object') {
-        entries = Object.entries(rawArmies).map(([k, v]) => ({
-          hostUserId: v?.hostUserId || k,
-          points: v?.points ?? v?.hostScore ?? v?.score ?? (typeof v === 'number' ? v : 0)
-        }));
-      }
-
-      if (entries.length >= 2) {
-        const leftIdx = pkState.leftHostId
-          ? entries.findIndex((e) => String(e?.hostUserId || e?.userId || e?.id || '') === pkState.leftHostId)
-          : 0;
-        const lIdx = leftIdx >= 0 ? leftIdx : 0;
-        const rIdx = lIdx === 0 ? 1 : 0;
-        pkState.leftScore = Number(entries[lIdx]?.points ?? entries[lIdx]?.hostScore ?? entries[lIdx]?.score ?? 0);
-        pkState.rightScore = Number(entries[rIdx]?.points ?? entries[rIdx]?.hostScore ?? entries[rIdx]?.score ?? 0);
-      } else if (d?.leftScore !== undefined || d?.rightScore !== undefined) {
-        pkState.leftScore = Number(d?.leftScore ?? pkState.leftScore);
-        pkState.rightScore = Number(d?.rightScore ?? pkState.rightScore);
-      }
-
-      startPkTimerLoop();
-      updatePkScoreOverlayUI();
-    }
-
     function handleLiveEventPayload(rawData) {
       try {
         const payload = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
@@ -5153,8 +4987,13 @@ void main() {
           const d = item?.data || item?.payload || item;
           if (!d) continue;
 
-          if (type.includes('linkmicbattle') || type.includes('linkmicarmies') || type.includes('battle') || type.includes('armies')) {
-            parsePkBattleData(type, d);
+          if (type.includes('linkmicbattle') || type.includes('battle')) {
+            const battleStatus = Number(d?.battleSetting?.status ?? d?.status ?? -1);
+            if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
+              liveDetectedHints.hasPK = false;
+            } else {
+              liveDetectedHints.hasPK = true;
+            }
             liveDetectedHints.lastUpdated = Date.now();
           } else if (type.includes('linkmic') || type.includes('cohost')) {
             const linked = d?.userList || d?.linkedUsers || d?.battleUsers || null;
@@ -5222,10 +5061,7 @@ void main() {
         clearTimeout(liveWsRetryTimer);
         liveWsRetryTimer = null;
       }
-      if (activeLiveWs) {
-        try { activeLiveWs.close(); } catch (e) {}
-        activeLiveWs = null;
-      }
+      closeRealLiveEventConnections();
       stopLiveStatsPolling();
       stopLiveBots();
       if (activeLiveEventSource) {
@@ -5697,15 +5533,6 @@ void main() {
         liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • ${labelText}`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
       }
-      const pkOverlay = document.getElementById('pkScoreBarOverlay');
-      if (pkOverlay) {
-        if (modeInfo.id === 'pk' || liveDetectedHints.hasPK) {
-          const pkTop = isSoloFullscreen ? headerBottomPx + 20 : Math.max(headerBottomPx + 12, parseFloat(els.hostVideo.style.top || `${headerBottomPx + 28}`));
-          pkOverlay.style.top = `${Math.round(pkTop)}px`;
-          if (!pkTimerInterval) startPkTimerLoop();
-        }
-        updatePkScoreOverlayUI();
-      }
       if (lastNotifiedModeId !== modeInfo.id && els.hostVideo.readyState >= 2) {
         lastNotifiedModeId = modeInfo.id;
         showToast(labelText);
@@ -5845,9 +5672,6 @@ void main() {
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
         connectRealLiveEvents(backendUrl, rawUser, data);
         startLiveStatsPolling(backendUrl, rawUser);
-        if (data?.battle || data?.pk || data?.battleSetting || data?.armies || data?.battleItems) {
-          parsePkBattleData('linkmicbattle', data.battle || data.pk || data);
-        }
         startLiveBots(data);
         startLiveFitWatcher();
 
