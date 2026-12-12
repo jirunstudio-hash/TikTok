@@ -444,12 +444,12 @@ app.get('/api/ws-token', async (req, res) => {
 
   try {
     let accountId = (process.env.EULER_ACCOUNT_ID || '').trim();
-    let selfDebug = '';
+    const selfErrors = [];
 
     if (!accountId) {
       const selfUrls = [
         'https://api.eulerstream.com/accounts/self',
-        'https://tiktok.eulerstream.com/accounts/self'
+        'https://api.eulerstream.com/accounts/me'
       ];
       for (const sUrl of selfUrls) {
         try {
@@ -461,7 +461,7 @@ app.get('/api/ws-token', async (req, res) => {
           });
           const selfText = await selfRes.text();
           if (!selfRes.ok) {
-            selfDebug = `${new URL(sUrl).hostname} HTTP ${selfRes.status}: ${selfText.slice(0, 140)}`;
+            selfErrors.push(`${sUrl} -> HTTP ${selfRes.status}: ${selfText.slice(0, 160)}`);
             continue;
           }
           const selfJson = JSON.parse(selfText);
@@ -477,9 +477,9 @@ app.get('/api/ws-token', async (req, res) => {
             ''
           ).trim();
           if (accountId) break;
-          selfDebug = `${new URL(sUrl).hostname} keys=${Object.keys(selfJson || {}).join(',')}: ${selfText.slice(0, 140)}`;
+          selfErrors.push(`${sUrl} -> keys=${Object.keys(selfJson || {}).join(',')}: ${selfText.slice(0, 160)}`);
         } catch (e) {
-          selfDebug = e?.message || 'self fetch error';
+          selfErrors.push(`${sUrl} -> err=${e?.message || 'fetch error'}`);
         }
       }
     }
@@ -487,7 +487,7 @@ app.get('/api/ws-token', async (req, res) => {
     if (!accountId) {
       return res.status(502).json({
         ok: false,
-        error: `Gagal membaca ID akun EulerStream (${selfDebug || 'tidak ada respons'})`
+        error: `Gagal membaca ID akun EulerStream: ${selfErrors.join(' | ')}`
       });
     }
 
