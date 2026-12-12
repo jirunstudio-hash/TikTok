@@ -739,8 +739,8 @@
       align-items: center;
       justify-content: space-between;
       padding: 2px 8px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.68) 100%);
-      min-height: 30px;
+      background: transparent;
+      min-height: 28px;
     }
 
     .pk-gifters-side {
@@ -5542,7 +5542,9 @@ void main() {
       opponentName: '',
       leftGifters: [],
       rightGifters: [],
+      sessionLeftGiftersMap: new Map(),
       hostUserId: '',
+      opponentUserId: '',
       endTimeMs: 0,
       timerInterval: null
     };
@@ -5606,6 +5608,9 @@ void main() {
       } catch {}
 
       wrap.classList.add('active');
+      if (!pkState.timerInterval) {
+        startPkCountdown(300, Date.now());
+      }
       leftNum.textContent = formatPkScore(displayLeft);
       rightNum.textContent = formatPkScore(displayRight);
 
@@ -5655,26 +5660,57 @@ void main() {
     }
 
     function startPkCountdown(durationSec = 300, startTimeMs = Date.now()) {
-      clearInterval(pkState.timerInterval);
+      if (pkState.timerInterval) {
+        clearInterval(pkState.timerInterval);
+        pkState.timerInterval = null;
+      }
       const durNum = Math.max(1, Number(durationSec) || 300);
       const rawStart = Number(startTimeMs) || Date.now();
       const normStartMs = rawStart > 1e12 ? rawStart : rawStart * 1000;
-      pkState.endTimeMs = normStartMs + durNum * 1000;
+      let targetEndMs = normStartMs + durNum * 1000;
+      if (!Number.isFinite(targetEndMs) || targetEndMs < Date.now() - 5000) {
+        targetEndMs = Date.now() + durNum * 1000;
+      }
+      pkState.endTimeMs = targetEndMs;
 
       const tick = () => {
         const timerTextEl = document.getElementById('pkTimerText');
         if (!timerTextEl || !pkState.active) {
-          clearInterval(pkState.timerInterval);
+          if (pkState.timerInterval) {
+            clearInterval(pkState.timerInterval);
+            pkState.timerInterval = null;
+          }
           return;
         }
-        const remSec = Math.max(0, Math.floor((pkState.endTimeMs - Date.now()) / 1000));
+        const remSec = Math.max(0, Math.ceil((pkState.endTimeMs - Date.now()) / 1000));
         const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
         const ss = String(remSec % 60).padStart(2, '0');
         timerTextEl.textContent = `${mm}:${ss}`;
       };
 
       tick();
-      pkState.timerInterval = setInterval(tick, 1000);
+      pkState.timerInterval = setInterval(tick, 500);
+    }
+
+    function updatePkWinStreaksFromPayload(d, hostId, oppId) {
+      if (!d || typeof d !== 'object') return;
+      const sources = [d.battleCombos, d.anchorInfo, d.battleSetting?.battleCombos].filter(Boolean);
+      const readFromSource = (src, id) => {
+        if (!id) return undefined;
+        if (Array.isArray(src)) {
+          const f = src.find((c) => String(c?.userId || c?.anchorId || c?.hostUserId || '') === String(id));
+          if (f) return f.comboCount ?? f.winCount ?? f.comboStatus;
+        } else if (typeof src === 'object' && src[id]) {
+          return src[id].comboCount ?? src[id].winCount ?? src[id].comboStatus;
+        }
+        return undefined;
+      };
+      for (const src of sources) {
+        const lVal = readFromSource(src, hostId);
+        const rVal = readFromSource(src, oppId);
+        if (lVal !== undefined) pkState.leftWinStreak = Number(lVal) || 0;
+        if (rVal !== undefined) pkState.rightWinStreak = Number(rVal) || 0;
+      }
     }
 
     function resetPkState() {
@@ -5687,8 +5723,13 @@ void main() {
       pkState.opponentName = '';
       pkState.leftGifters = [];
       pkState.rightGifters = [];
+      if (pkState.sessionLeftGiftersMap) pkState.sessionLeftGiftersMap.clear();
       pkState.hostUserId = '';
-      clearInterval(pkState.timerInterval);
+      pkState.opponentUserId = '';
+      if (pkState.timerInterval) {
+        clearInterval(pkState.timerInterval);
+        pkState.timerInterval = null;
+      }
       updatePkBarUI();
     }
 
@@ -5817,16 +5858,21 @@ void main() {
               const rightIdx = leftIdx === 0 ? 1 : 0;
 
               const extractTopGifters = (entry) => {
-                const groups = Array.isArray(entry?.battleGroups) ? entry.battleGroups : [];
+                const rawLists = [
+                  ...(Array.isArray(entry?.battleGroups) ? entry.battleGroups : []),
+                  ...(Array.isArray(entry?.armyList) ? entry.armyList : []),
+                  ...(Array.isArray(entry?.topUsers) ? entry.topUsers : []),
+                  ...(Array.isArray(entry?.ranks) ? entry.ranks : []),
+                  ...(Array.isArray(entry?.contributors) ? entry.contributors : [])
+                ];
                 const seen = new Set();
                 const gifters = [];
-                groups.forEach((g) => {
-                  const gPts = Number(g?.points || 0);
-                  const users = Array.isArray(g?.users) ? g.users : (g?.user ? [g.user] : []);
+                rawLists.forEach((g) => {
+                  const gPts = Number(g?.points || g?.score || g?.diamondCount || 0);
+                  const users = Array.isArray(g?.users) ? g.users : (g?.user ? [g.user] : [g]);
                   users.forEach((u) => {
+                    if (!u || typeof u !== 'object') return;
                     const uid = String(u?.userId || u?.user_id || u?.id || u?.uniqueId || u?.nickname || '');
-                    if (uid && seen.has(uid)) return;
-                    if (uid) seen.add(uid);
                     const av =
                       u?.avatarThumb?.urlList?.[0] ||
                       u?.avatarThumb?.url_list?.[0] ||
@@ -5836,13 +5882,21 @@ void main() {
                       u?.profilePicture?.urls?.[0] ||
                       '';
                     const nm = u?.nickname || u?.uniqueId || '';
+                    if (!av && !nm) return;
+                    if (uid && seen.has(uid)) return;
+                    if (uid) seen.add(uid);
                     const pts = Number(u?.score || u?.points || gPts || 0);
-                    if (av || nm) gifters.push({ name: nm, avatar: av, points: pts });
+                    gifters.push({ name: nm, avatar: av, points: pts });
                   });
                 });
                 gifters.sort((a, b) => b.points - a.points);
                 return gifters.slice(0, 3);
               };
+
+              const leftEntryId = String(entries[leftIdx]?.hostUserId || entries[leftIdx]?.userId || pkState.hostUserId || '');
+              const rightEntryId = String(entries[rightIdx]?.hostUserId || entries[rightIdx]?.userId || pkState.opponentUserId || '');
+              if (leftEntryId && !pkState.hostUserId) pkState.hostUserId = leftEntryId;
+              if (rightEntryId && !pkState.opponentUserId) pkState.opponentUserId = rightEntryId;
 
               pkState.active = true;
               pkState.leftScore = getPoints(entries[leftIdx]);
@@ -5852,6 +5906,7 @@ void main() {
               if (lg.length > 0) pkState.leftGifters = lg;
               if (rg.length > 0) pkState.rightGifters = rg;
 
+              updatePkWinStreaksFromPayload(d, pkState.hostUserId || leftEntryId, pkState.opponentUserId || rightEntryId);
               const leftWinEntry = entries[leftIdx]?.winCount ?? entries[leftIdx]?.comboCount;
               const rightWinEntry = entries[rightIdx]?.winCount ?? entries[rightIdx]?.comboCount;
               if (leftWinEntry !== undefined) pkState.leftWinStreak = Number(leftWinEntry) || 0;
@@ -5889,10 +5944,12 @@ void main() {
                 const uid = String(u?.userId || u?.user?.userId || '');
                 return uid && uid !== String(pkState.hostUserId);
               }) || users[1];
+              const oppId = String(opponentUser?.userId || opponentUser?.user?.userId || '');
+              if (oppId) pkState.opponentUserId = oppId;
               if (opponentUser) {
                 pkState.opponentName = opponentUser?.nickname || opponentUser?.user?.nickname || opponentUser?.uniqueId || opponentUser?.user?.uniqueId || pkState.opponentName;
               }
-              const oppId = String(opponentUser?.userId || opponentUser?.user?.userId || '');
+              updatePkWinStreaksFromPayload(d, pkState.hostUserId, oppId);
               const combos = d?.battleCombos || d?.anchorInfo || {};
               const readComboFor = (id, userObj) => {
                 if (Array.isArray(combos)) {
@@ -6020,6 +6077,24 @@ void main() {
             // Gift penonton asli hanya tampil di banner kombo (x1, x2, ...) dan feed tanpa efek layar penuh
             showRealGiftBanner(u, av, gName, gIcon, count, comboKey);
             appendRealGift(u, gName, count, gIcon, comboKey);
+
+            if (pkState.active) {
+              const gCoins = Number(d.diamondCount || d.giftDetails?.diamondCount || d.extendedGiftInfo?.diamond_count || catalogEntry?.coins || 1);
+              const senderKey = String(d.user?.userId || d.userId || u || '').toLowerCase();
+              if (senderKey) {
+                const prev = pkState.sessionLeftGiftersMap.get(senderKey) || { name: u, avatar: av, points: 0 };
+                if (av && !prev.avatar) prev.avatar = av;
+                prev.points += gCoins * (d.repeatEnd ? 0 : 1);
+                if (prev.points <= 0) prev.points = gCoins;
+                pkState.sessionLeftGiftersMap.set(senderKey, prev);
+                if (pkState.leftGifters.length === 0) {
+                  pkState.leftGifters = Array.from(pkState.sessionLeftGiftersMap.values())
+                    .sort((a, b) => b.points - a.points)
+                    .slice(0, 3);
+                  updatePkBarUI();
+                }
+              }
+            }
           }
         }
       } catch (err) {
@@ -6528,7 +6603,7 @@ void main() {
       const isSoloFullscreen = modeInfo.id === '1' && aspect < 0.65;
       const topContentFrac = cachedVisualHint.topContentFrac || 0;
       const bottomContentFrac = cachedVisualHint.bottomContentFrac || 1;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}`;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}|${pkState.active?1:0}|${pkState.opponentName?1:0}|${pkState.leftGifters.length}|${pkState.rightGifters.length}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
