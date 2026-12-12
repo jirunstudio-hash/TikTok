@@ -5227,12 +5227,61 @@ void main() {
           const d = item?.data || item?.payload || item;
           if (!d) continue;
 
-          if (type.includes('linkmicbattle') || type.includes('battle')) {
+          if (type.includes('linkmicarmies') || type.includes('armies')) {
+            const rawItems = d?.battleItems || d?.battleArmies || d?.armies || [];
+            const entries = Array.isArray(rawItems)
+              ? rawItems
+              : Object.entries(rawItems).map(([k, v]) => ({ hostUserId: k, ...(v || {}) }));
+
+            if (entries.length >= 2) {
+              const getPoints = (entry) => {
+                if (entry?.hostScore !== undefined) return Number(entry.hostScore) || 0;
+                if (entry?.points !== undefined) return Number(entry.points) || 0;
+                if (Array.isArray(entry?.battleGroups)) {
+                  return entry.battleGroups.reduce((s, g) => s + (Number(g?.points) || 0), 0);
+                }
+                return 0;
+              };
+
+              let leftIdx = 0;
+              if (pkState.hostUserId) {
+                const found = entries.findIndex(
+                  (e) => String(e.hostUserId || e.userId || '') === String(pkState.hostUserId)
+                );
+                if (found !== -1) leftIdx = found;
+              }
+              const rightIdx = leftIdx === 0 ? 1 : 0;
+
+              pkState.active = true;
+              pkState.leftScore = getPoints(entries[leftIdx]);
+              pkState.rightScore = getPoints(entries[rightIdx]);
+              liveDetectedHints.hasPK = true;
+              liveDetectedHints.lastUpdated = Date.now();
+              updatePkBarUI();
+            }
+          } else if (type.includes('linkmicbattle') || type.includes('battle')) {
             const battleStatus = Number(d?.battleSetting?.status ?? d?.status ?? -1);
             if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
               liveDetectedHints.hasPK = false;
+              resetPkState();
             } else {
               liveDetectedHints.hasPK = true;
+              pkState.active = true;
+              pkState.simBonusLeft = 0;
+
+              const users = Array.isArray(d?.battleUsers) ? d.battleUsers : [];
+              const matchedHost = users.find(
+                (u) => currentLiveUsername && String(u?.uniqueId || u?.user?.uniqueId || '').toLowerCase() === currentLiveUsername.toLowerCase()
+              );
+              const firstUserId = matchedHost?.userId || matchedHost?.user?.userId || users[0]?.userId || users[0]?.user?.userId || '';
+              if (firstUserId) {
+                pkState.hostUserId = String(firstUserId);
+              }
+
+              const dur = Number(d?.battleSetting?.duration) || 300;
+              const startMs = Number(d?.battleSetting?.startTimeMs) || Date.now();
+              startPkCountdown(dur, startMs);
+              updatePkBarUI();
             }
             liveDetectedHints.lastUpdated = Date.now();
           } else if (type.includes('linkmic') || type.includes('cohost')) {
