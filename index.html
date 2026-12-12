@@ -5567,8 +5567,20 @@ void main() {
             }
           };
 
-          ws.onclose = () => {
+          ws.onclose = (ev) => {
             if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active')) {
+              if (ev && (ev.code === 4404 || ev.code === 4005)) {
+                handleHostWentOffline(username, 'Host sedang offline atau siaran LIVE telah berakhir.');
+                return;
+              }
+              if (ev && (ev.code === 4401 || ev.code === 4403)) {
+                liveEventWarningMsg = `⚠️ Autentikasi EulerStream ditolak (${ev.code}). Cek EULER_API_KEY di Vercel.`;
+                if (liveEls.liveStreamStatus) {
+                  liveEls.liveStreamStatus.textContent = liveEventWarningMsg;
+                  liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+                }
+                return;
+              }
               if (wsOpened && liveWsRetryCount < 2) {
                 liveWsRetryCount += 1;
                 liveWsRetryTimer = setTimeout(startWsOrSse, 2000);
