@@ -4118,6 +4118,9 @@ void main() {
         } else if (miniType === 'like') {
           dot.style.background = '#FE2C55';
           dot.innerHTML = '<svg width="7" height="7" viewBox="0 0 24 24" fill="#ffffff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+        } else if (miniType === 'share') {
+          dot.style.background = '#22c55e';
+          dot.innerHTML = '<svg width="7" height="7" viewBox="0 0 24 24" fill="#ffffff"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg>';
         }
         wrap.appendChild(dot);
       }
@@ -4603,6 +4606,36 @@ void main() {
       }
     }
 
+    function appendShareNotification(viewerName, avatarUrl = '') {
+      const container = els.joinFeedContainer;
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'join-feed-item';
+
+      const avatarWrap = createFeedAvatarBadge(avatarUrl, 'share');
+
+      const textRow = document.createElement('div');
+      textRow.className = 'join-text-row';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'join-user-name';
+      nameSpan.textContent = viewerName;
+
+      const actionSpan = document.createElement('span');
+      actionSpan.className = 'join-action-label';
+      actionSpan.textContent = 'membagikan LIVE';
+
+      textRow.appendChild(nameSpan);
+      textRow.appendChild(actionSpan);
+      row.appendChild(avatarWrap);
+      row.appendChild(textRow);
+      container.appendChild(row);
+
+      while (container.children.length > 11) {
+        container.removeChild(container.firstElementChild);
+      }
+    }
+
     function appendTapLikeNotification(viewerName, avatarUrl = '') {
       const container = els.joinFeedContainer;
       if (!container) return;
@@ -4996,10 +5029,14 @@ void main() {
     let liveLikeAnimTimer = null;
     let liveStatsPollTimer = null;
 
-    function animateLiveLikeTo(targetTotal) {
+    function animateLiveLikeTo(targetTotal, burstCount = 1) {
       const target = Math.max(Number(liveLikeTotal) || 0, Number(targetTotal) || 0);
+      if (target <= liveLikeTotal && burstCount <= 0) return;
+      const hearts = Math.min(5, Math.max(1, Number(burstCount) || 1));
+      for (let i = 0; i < hearts; i++) {
+        setTimeout(spawnRightSideLikeHeart, i * 110);
+      }
       if (target <= liveLikeTotal) return;
-      spawnRightSideLikeHeart();
       clearInterval(liveLikeAnimTimer);
       const start = Number(liveLikeTotal) || 0;
       const diff = target - start;
@@ -5370,24 +5407,28 @@ void main() {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
             appendJoinNotification(u, av);
-          } else if (
-            type.includes('follow') ||
-            (type.includes('social') && (Number(d.action) === 1 || /follow/i.test(String(d.displayType || d.common?.describe || ''))))
-          ) {
+          } else if (type.includes('follow') || type.includes('share') || type.includes('social')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
-            appendFollowNotification(u, av);
-          } else if (type.includes('roomuser') || type.includes('viewer') || d.viewerCount !== undefined || d.totalUser !== undefined) {
+            const desc = String(d.displayType || d.label || d.common?.describe || '').toLowerCase();
+            const act = Number(d.action || d.shareType || 0);
+            if (type.includes('share') || act === 3 || /share|bagikan/.test(desc)) {
+              appendShareNotification(u, av);
+            } else {
+              appendFollowNotification(u, av);
+            }
+          } else if (type.includes('roomuser') || type.includes('viewer') || (d.viewerCount !== undefined && !type.includes('like')) || (d.totalUser !== undefined && !type.includes('like'))) {
             const vc = d.viewerCount ?? d.totalUser ?? 0;
             const viewEl = document.getElementById('liveViewerPill');
             if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
           } else if (type.includes('like')) {
-            const total = Number(d.totalLikeCount || d.total_like_count || 0) || (liveLikeTotal + (Number(d.likeCount) || 1));
-            animateLiveLikeTo(total);
+            const delta = Number(d.likeCount || d.count || 1);
+            const total = Number(d.totalLikeCount || d.total_like_count || d.total || 0) || (liveLikeTotal + delta);
+            animateLiveLikeTo(total, Math.ceil(delta / 3));
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
             const now = Date.now();
-            if (now - lastRealTapNoticeAt >= 1200) {
+            if (now - lastRealTapNoticeAt >= 1000) {
               lastRealTapNoticeAt = now;
               appendTapLikeNotification(u, av);
             }
@@ -5402,10 +5443,27 @@ void main() {
               d.extendedGiftInfo?.icon?.urlList?.[0] ||
               d.extendedGiftInfo?.icon?.url_list?.[0] ||
               '';
-            const count = d.repeatCount || d.comboCount || 1;
+            const count = Number(d.repeatCount || d.comboCount || 1);
             showRealGiftBanner(u, av, gName, gIcon, count);
-            if (!d.repeatEnd) {
+            if (!d.repeatEnd || count === 1) {
               appendRealGift(u, gName, count, gIcon);
+            }
+            // Jalankan efek animasi gift asli (video jika ada, atau efek ikon melayang)
+            const normName = String(gName || '').trim().toLowerCase();
+            const matchedCatalog = [ROSE_GIFT_OBJ, ...GIFTS_CATALOG].find((g) => {
+              const cn = g.name.toLowerCase();
+              return cn === normName || normName.includes(cn) || cn.includes(normName);
+            });
+            if (matchedCatalog && matchedCatalog.videoKey && objectUrls[matchedCatalog.videoKey]) {
+              if (els.giftOverlayContainer.style.display !== 'block' || els.giftAnimVideo.paused || els.giftAnimVideo.ended) {
+                playGiftAnimationVideo(matchedCatalog);
+              }
+            } else if (gIcon || matchedCatalog?.icon) {
+              triggerFallbackGiftVisual({
+                name: gName,
+                icon: gIcon || matchedCatalog?.icon || '',
+                videoKey: matchedCatalog?.videoKey || ''
+              });
             }
           }
         }
@@ -5456,15 +5514,23 @@ void main() {
         if (!wsUrl && jwtOrToken) {
           wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}`;
         }
+        if (!wsUrl && backendUrl.startsWith('http')) {
+          const wsProto = backendUrl.startsWith('https') ? 'wss' : 'ws';
+          const hostPart = backendUrl.replace(/^https?:\/\//, '');
+          wsUrl = `${wsProto}://${hostPart}/api/ws?username=${encodeURIComponent(username)}`;
+        }
 
         if (wsUrl) {
+          let wsOpened = false;
           const ws = new WebSocket(wsUrl);
+          ws.binaryType = 'arraybuffer';
           activeLiveWs = ws;
 
           ws.onopen = () => {
+            wsOpened = true;
             liveWsRetryCount = 0;
             if (liveEls.liveStreamStatus) {
-              liveEls.liveStreamStatus.textContent = `🔴 Live + Komen Aktif: @${username}`;
+              liveEls.liveStreamStatus.textContent = `🔴 Live + Event Asli Aktif: @${username}`;
               liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
             }
           };
@@ -5475,6 +5541,11 @@ void main() {
                 const txt = await event.data.text();
                 handleLiveEventPayload(txt);
               } catch {}
+            } else if (event.data instanceof ArrayBuffer) {
+              try {
+                const txt = new TextDecoder('utf-8').decode(event.data);
+                handleLiveEventPayload(txt);
+              } catch {}
             } else {
               handleLiveEventPayload(event.data);
             }
@@ -5482,7 +5553,7 @@ void main() {
 
           ws.onclose = () => {
             if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active')) {
-              if (liveWsRetryCount < 2) {
+              if (wsOpened && liveWsRetryCount < 2) {
                 liveWsRetryCount += 1;
                 liveWsRetryTimer = setTimeout(startWsOrSse, 2000);
               } else {
@@ -5493,6 +5564,10 @@ void main() {
 
           ws.onerror = (e) => {
             console.warn('WebSocket live events error:', e);
+            if (!wsOpened) {
+              try { ws.close(); } catch {}
+              startSseFallback();
+            }
           };
           return;
         }
@@ -5508,13 +5583,23 @@ void main() {
           const parseSse = (type, ev) => {
             try { handleLiveEventPayload({ type, data: JSON.parse(ev.data) }); } catch { handleLiveEventPayload(ev.data); }
           };
+          sse.onopen = () => {
+            if (liveEls.liveStreamStatus) {
+              liveEls.liveStreamStatus.textContent = `🔴 Live + Event SSE Aktif: @${username}`;
+              liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
+            }
+          };
           sse.onmessage = (ev) => handleLiveEventPayload(ev.data);
-          ['chat', 'comment', 'WebcastChatMessage', 'pin', 'member', 'join', 'WebcastMemberMessage', 'social', 'follow', 'WebcastSocialMessage', 'gift', 'WebcastGiftMessage', 'like', 'WebcastLikeMessage', 'roomUser', 'WebcastRoomUserSeqMessage', 'control'].forEach((evtName) => {
+          ['chat', 'comment', 'WebcastChatMessage', 'pin', 'member', 'join', 'WebcastMemberMessage', 'social', 'follow', 'share', 'WebcastSocialMessage', 'gift', 'WebcastGiftMessage', 'like', 'WebcastLikeMessage', 'roomUser', 'WebcastRoomUserSeqMessage', 'control'].forEach((evtName) => {
             sse.addEventListener(evtName, (ev) => parseSse(evtName, ev));
           });
           sse.onerror = () => {
             try { sse.close(); } catch {}
             activeLiveEventSource = null;
+            if (liveEls.liveStreamStatus && els.phoneFrame.classList.contains('real-live-active')) {
+              liveEls.liveStreamStatus.textContent = `🔴 Live @${username} (Server tidak mengirim event chat/gift)`;
+              liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+            }
           };
         } catch (e) {
           console.warn('EventSource live events tidak aktif:', e);
