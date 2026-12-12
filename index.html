@@ -639,14 +639,17 @@
       </div>
     </div>
 
-    <!-- LAYER 3.35: Overlay Poin PK (Skor Merah vs Biru + Timer Putaran Kemenangan) -->
-    <div id="pkScoreBarOverlay" class="absolute left-0 right-0 z-25 pointer-events-none hidden flex-col items-center" style="top: 96px;">
-      <div class="w-full h-[22px] flex items-center overflow-hidden shadow-md">
-        <div id="pkLeftFill" class="h-full flex items-center justify-start px-2.5 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #ff2b5e 0%, #ff577f 100%);">
-          <span id="pkLeftScore" class="text-[12px] font-extrabold text-white drop-shadow">0</span>
+    <!-- LAYER 3.35: Overlay Poin PK (Skor Merah vs Biru + Ikon Pembatas + Timer Putaran Kemenangan) -->
+    <div id="pkScoreBarOverlay" class="absolute left-0 right-0 z-30 pointer-events-none hidden flex-col items-center" style="top: 96px;">
+      <div class="relative w-full h-[22px] flex items-center overflow-visible shadow-md">
+        <div id="pkLeftFill" class="h-full flex items-center justify-start px-3 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #fe2c55 0%, #ff4f7a 100%);">
+          <span id="pkLeftScore" class="text-[12.5px] font-extrabold text-white tabular-nums drop-shadow">0</span>
         </div>
-        <div id="pkRightFill" class="h-full flex items-center justify-end px-2.5 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #1b9dff 0%, #00c2ff 100%);">
-          <span id="pkRightScore" class="text-[12px] font-extrabold text-white drop-shadow">0</span>
+        <div id="pkRightFill" class="h-full flex items-center justify-end px-3 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #1b9dff 0%, #00c2ff 100%);">
+          <span id="pkRightScore" class="text-[12.5px] font-extrabold text-white tabular-nums drop-shadow">0</span>
+        </div>
+        <div id="pkDividerIcon" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[19px] leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-all duration-300" style="left: 50%;">
+          😎
         </div>
       </div>
       <div class="px-3 py-[2px] rounded-b-[10px] text-[11px] font-bold text-white tracking-tight shadow" style="background: rgba(0, 0, 0, 0.62);">
@@ -5030,6 +5033,8 @@ void main() {
 
       if (leftFill) leftFill.style.width = `${leftPct.toFixed(1)}%`;
       if (rightFill) rightFill.style.width = `${(100 - leftPct).toFixed(1)}%`;
+      const dividerIcon = document.getElementById('pkDividerIcon');
+      if (dividerIcon) dividerIcon.style.left = `${leftPct.toFixed(1)}%`;
       if (leftScoreEl) leftScoreEl.textContent = formatCompactNumber(l);
       if (rightScoreEl) rightScoreEl.textContent = formatCompactNumber(r);
       if (roundLabelEl) roundLabelEl.textContent = pkState.statusText || 'Putaran kemenangan';
