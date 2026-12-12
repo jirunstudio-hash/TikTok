@@ -5194,7 +5194,7 @@ void main() {
     liveFitProbeCanvas.height = 80;
     const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
 
-    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null };
+    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0 };
     let lastNotifiedModeId = null;
 
     function probeVisualLayoutLightweight() {
@@ -5283,6 +5283,22 @@ void main() {
         }
         const hasDarkTopAndBot = (topDark > (W - 6) * 0.72) && (botDark > (W - 6) * 0.72);
 
+        // Deteksi baris pertama tempat kotak host/tamu dimulai dari atas (untuk naikkan layar pas di bawah nama host)
+        let firstContentRow = 0;
+        if (hasDarkTopAndBot) {
+          for (let y = 1; y < Math.floor(H * 0.40); y++) {
+            let brightCols = 0;
+            for (let x = 1; x < W - 1; x++) {
+              if (lumaAt(x, y) > 22) brightCols++;
+            }
+            if (brightCols >= 3) {
+              firstContentRow = y;
+              break;
+            }
+          }
+        }
+        cachedVisualHint.topContentFrac = firstContentRow / H;
+
         // Klasifikasi otomatis 3 kategori utama: Obrolan (1 mode), Kamera (9 mode + PK), Game
         if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
           cachedVisualHint.modeId = pkBarAccent >= 4 ? 'pk' : '6'; // Live PK vs Bersebelahan
@@ -5367,7 +5383,7 @@ void main() {
       liveDetectedHints.hasPK = false;
       liveDetectedHints.hasGuest = false;
       liveDetectedHints.guestCount = 0;
-      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null };
+      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0 };
       lastNotifiedModeId = null;
     }
 
@@ -5427,7 +5443,25 @@ void main() {
         currentLiveMeta.detectedTikTokMode = modeInfo;
       }
 
-      const sig = `${vw}x${vh}|${modeInfo.id}`;
+      // Hitung batas bawah header nama host agar kotak tamu naik pas di bawah nama host
+      let headerBottomFrac = 0.105;
+      try {
+        const hdr = document.getElementById('liveTopHeader');
+        if (hdr && !hdr.classList.contains('hidden')) {
+          const fRect = els.phoneFrame.getBoundingClientRect();
+          const hRect = hdr.getBoundingClientRect();
+          if (fRect.height > 0 && hRect.height > 0) {
+            headerBottomFrac = Math.min(0.16, Math.max(0.08, (hRect.bottom - fRect.top + 6) / fRect.height));
+          }
+        }
+      } catch {}
+
+      const topGapFrac = (modeInfo.id !== '1' && cachedVisualHint.topContentFrac > headerBottomFrac + 0.025)
+        ? Math.min(0.18, cachedVisualHint.topContentFrac - headerBottomFrac)
+        : 0;
+      const shiftUpPct = Math.round(topGapFrac * 100);
+
+      const sig = `${vw}x${vh}|${modeInfo.id}|${shiftUpPct}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -5436,18 +5470,23 @@ void main() {
       els.hostVideo.style.width = '100%';
       els.hostVideo.style.height = '100%';
       els.hostVideo.style.maxHeight = 'none';
-      els.hostVideo.style.transform = 'translateZ(0)';
 
-      // Aturan penyesuaian murni berdasarkan rasio stream agar tidak pernah memotong kotak tamu/PK:
-      // - Potret (aspect < 0.85): penuh 100% atas-bawah & kiri-kanan
-      // - Kotak/PK/Landscape (aspect >= 0.85): contain penuh lebar agar tidak gepeng & tidak terpotong samping
+      // Aturan penyesuaian berdasarkan rasio stream + posisi kotak tamu agar pas di bawah nama host:
+      // - Potret (aspect < 0.85): penuh 100% kiri-kanan, naikkan ke atas pas di bawah header nama host bila ada jeda hitam atas
+      // - Kotak/PK/Landscape (aspect >= 0.85): contain penuh lebar tanpa gepeng & tidak terpotong samping
       const useContain = aspect >= 0.85;
       if (!useContain) {
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
+        els.hostVideo.style.transform = shiftUpPct > 0
+          ? `translate3d(0, -${shiftUpPct}%, 0)`
+          : 'translateZ(0)';
       } else {
         els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = modeInfo.pos || 'center 20%';
+        els.hostVideo.style.objectPosition = modeInfo.pos || 'center 18%';
+        els.hostVideo.style.transform = shiftUpPct > 0
+          ? `translate3d(0, -${Math.min(10, shiftUpPct)}%, 0)`
+          : 'translateZ(0)';
       }
 
       const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
