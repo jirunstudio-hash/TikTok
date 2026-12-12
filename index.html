@@ -5777,6 +5777,98 @@ void main() {
       }
     }
 
+    function extractStreamUrlsFromRoomObj(room, fallbackUser = '') {
+      if (!room || typeof room !== 'object') return null;
+      let flvUrl = '';
+      let hlsUrl = '';
+
+      const streamUrlObj = room.stream_url || room.streamUrl || {};
+      const flvPull = streamUrlObj.flv_pull_url || streamUrlObj.flvPullUrl || {};
+      flvUrl = flvPull.FULL_HD1 || flvPull.HD1 || flvPull.SD2 || flvPull.SD1 || streamUrlObj.rtmp_pull_url || '';
+      hlsUrl = streamUrlObj.hls_pull_url || streamUrlObj.hlsPullUrl || '';
+
+      const rawStreamData =
+        streamUrlObj?.live_core_sdk_data?.pull_data?.stream_data ||
+        room?.streamData?.pull_data?.stream_data ||
+        room?.liveRoom?.streamData?.pull_data?.stream_data || '';
+
+      if (rawStreamData && typeof rawStreamData === 'string') {
+        try {
+          const parsedStream = JSON.parse(rawStreamData);
+          const qualities = parsedStream?.data || {};
+          const picked = qualities.origin || qualities.uhd || qualities.hd || qualities.sd || qualities.ld || Object.values(qualities)[0];
+          const main = picked?.main || picked;
+          if (main?.flv && !flvUrl) flvUrl = main.flv;
+          if (main?.hls && !hlsUrl) hlsUrl = main.hls;
+        } catch {}
+      }
+
+      if (!flvUrl && !hlsUrl) return null;
+      const owner = room.owner || room.anchor || {};
+      return {
+        ok: true,
+        username: owner.display_id || owner.uniqueId || fallbackUser,
+        roomId: String(room.id_str || room.id || room.roomId || ''),
+        hostName: owner.nickname || owner.uniqueId || fallbackUser,
+        hostAvatar: owner.avatar_thumb?.url_list?.[0] || owner.avatar_medium?.url_list?.[0] || owner.avatarThumb || '',
+        title: room.title || '',
+        viewerCount: Number(room.user_count || room.stats?.total_user || 0),
+        likeCount: Number(room.like_count || room.stats?.like_count || 0),
+        flvUrl,
+        hlsUrl
+      };
+    }
+
+    async function fetchTikTokLiveFallbackFromBrowser(username, roomId = '') {
+      const targets = [];
+      if (roomId) {
+        targets.push({ kind: 'json', url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${encodeURIComponent(roomId)}` });
+      }
+      targets.push({ kind: 'html', url: `https://www.tiktok.com/@${encodeURIComponent(username)}/live` });
+
+      for (const t of targets) {
+        const proxies = [
+          `https://corsproxy.io/?url=${encodeURIComponent(t.url)}`,
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(t.url)}`,
+          `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(t.url)}`
+        ];
+        for (const pUrl of proxies) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 7500);
+            const r = await fetch(pUrl, { cache: 'no-store', signal: ctrl.signal });
+            clearTimeout(timer);
+            if (!r.ok) continue;
+            const txt = await r.text();
+            if (!txt) continue;
+
+            if (t.kind === 'json') {
+              const j = JSON.parse(txt);
+              const parsed = extractStreamUrlsFromRoomObj(j?.data || j, username);
+              if (parsed) return parsed;
+            } else {
+              const sigiMatch = txt.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i) ||
+                                txt.match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i);
+              if (sigiMatch && sigiMatch[1]) {
+                const state = JSON.parse(sigiMatch[1]);
+                const roomObj =
+                  state?.LiveRoom?.liveRoomUserInfo?.liveRoom ||
+                  state?.__DEFAULT_SCOPE__?.['webapp.live-detail']?.liveRoomUserInfo?.liveRoom ||
+                  null;
+                if (roomObj) {
+                  const userObj = state?.LiveRoom?.liveRoomUserInfo?.user || state?.__DEFAULT_SCOPE__?.['webapp.live-detail']?.liveRoomUserInfo?.user || {};
+                  const merged = { ...roomObj, owner: roomObj.owner || userObj };
+                  const parsed = extractStreamUrlsFromRoomObj(merged, username);
+                  if (parsed) return parsed;
+                }
+              }
+            }
+          } catch {}
+        }
+      }
+      return null;
+    }
+
     async function connectLiveStream() {
       
       
@@ -5819,12 +5911,33 @@ void main() {
       }
 
       try {
-        const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
-          cache: 'no-store'
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || `HTTP ${res.status}`);
+        let data = null;
+        let backendErr = '';
+        try {
+          const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
+            cache: 'no-store'
+          });
+          const json = await res.json();
+          if (res.ok && json.ok) {
+            data = json;
+          } else {
+            backendErr = json.error || `HTTP ${res.status}`;
+          }
+        } catch (e) {
+          backendErr = e.message || 'Gagal menghubungi backend';
+        }
+
+        if (!data) {
+          const roomIdMatch = String(backendErr).match(/ID:\s*(\d+)/i);
+          const fallbackRoomId = roomIdMatch ? roomIdMatch[1] : '';
+          if (liveEls.liveStreamStatus) {
+            liveEls.liveStreamStatus.textContent = `Server utama diblokir, mencoba jalur cadangan untuk @${rawUser}...`;
+            liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+          }
+          data = await fetchTikTokLiveFallbackFromBrowser(rawUser, fallbackRoomId);
+          if (!data) {
+            throw new Error(backendErr || 'Live tidak ditemukan / IP diblokir TikTok');
+          }
         }
 
         stopLiveStream(false);
