@@ -115,6 +115,8 @@ function extractHostMeta(room, fallbackUser) {
     owner?.avatar_large?.url_list ||
     [];
   return {
+    roomId: String(room?.roomId || room?.id_str || room?.id || ''),
+    hostUserId: String(owner?.id_str || owner?.id || owner?.uid || owner?.sec_uid || ''),
     hostName: owner?.nickname || fallbackUser?.nickname || '',
     hostAvatar:
       owner?.avatarThumb ||
@@ -410,11 +412,14 @@ app.get('/api/live', async (req, res) => {
     return res.json({
       ok: true,
       username,
+      roomId: result.roomId || '',
+      hostUserId: result.hostUserId || '',
       title: result.title || '',
       hostName: result.hostName || username,
       hostAvatar: result.hostAvatar || '',
       viewerCount: result.viewerCount || 0,
       likeCount: result.likeCount || 0,
+      hasEulerKey: Boolean(process.env.EULER_API_KEY),
       hlsUrl: (result.hlsUrl || '').replace(/^http:\/\//i, 'https://'),
       flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://')
     });
@@ -476,7 +481,8 @@ app.get('/api/ws-token', async (req, res) => {
         const jData = await jr.json();
         const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token;
         if (jwtKey) {
-          return res.json({ ok: true, jwtKey });
+          const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
+          return res.json({ ok: true, jwtKey, wsUrl });
         }
       } catch {}
     }
