@@ -4995,13 +4995,25 @@ void main() {
           const d = item?.data || item?.payload || item;
           if (!d) continue;
 
-          if (type.includes('linkmicbattle') || type.includes('battle') || type.includes('pk')) {
-            liveDetectedHints.hasPK = true;
+          if (type.includes('linkmicbattle') || type.includes('battle')) {
+            const battleStatus = Number(d?.battleSetting?.status ?? d?.status ?? -1);
+            if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
+              liveDetectedHints.hasPK = false;
+            } else {
+              liveDetectedHints.hasPK = true;
+            }
             liveDetectedHints.lastUpdated = Date.now();
-          } else if (type.includes('linkmic') || type.includes('cohost') || type.includes('guest')) {
-            const gCount = Number(d?.userList?.length || d?.linkedUsers?.length || d?.guestCount || 0);
-            if (gCount > 0) liveDetectedHints.guestCount = gCount;
-            liveDetectedHints.hasGuest = true;
+          } else if (type.includes('linkmic') || type.includes('cohost')) {
+            const linked = d?.userList || d?.linkedUsers || d?.battleUsers || null;
+            if (Array.isArray(linked)) {
+              liveDetectedHints.guestCount = Math.max(0, linked.length - 1);
+              liveDetectedHints.hasGuest = linked.length > 1;
+            } else if (type.includes('finish') || type.includes('close')) {
+              liveDetectedHints.hasGuest = false;
+              liveDetectedHints.guestCount = 0;
+            } else {
+              liveDetectedHints.hasGuest = true;
+            }
             liveDetectedHints.lastUpdated = Date.now();
           }
 
@@ -5186,79 +5198,32 @@ void main() {
     liveFitProbeCanvas.height = 80;
     const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
 
-    function detectVideoLetterboxBars() {
-      try {
-        if (!liveFitProbeCtx || els.hostVideo.readyState < 2 || !els.hostVideo.videoWidth || !els.hostVideo.videoHeight) {
-          return { topFrac: 0, bottomFrac: 0 };
-        }
-        const W = 48;
-        const H = 80;
-        liveFitProbeCtx.drawImage(els.hostVideo, 0, 0, W, H);
-        const data = liveFitProbeCtx.getImageData(0, 0, W, H).data;
-
-        const rowIsBlack = (y) => {
-          let sum = 0;
-          const rowStart = y * W * 4;
-          for (let x = 2; x < W - 2; x++) {
-            const idx = rowStart + x * 4;
-            sum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
-          }
-          return (sum / (W - 4)) < 11;
-        };
-
-        let midSum = 0;
-        for (let y = 30; y < 50; y++) {
-          const rowStart = y * W * 4;
-          for (let x = 6; x < W - 6; x++) {
-            const idx = rowStart + x * 4;
-            midSum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
-          }
-        }
-        const midAvg = midSum / (20 * (W - 12));
-        if (midAvg < 18) return { topFrac: 0, bottomFrac: 0 };
-
-        let topRows = 0;
-        while (topRows < 18 && rowIsBlack(topRows)) topRows++;
-
-        let bottomRows = 0;
-        while (bottomRows < 18 && rowIsBlack(H - 1 - bottomRows)) bottomRows++;
-
-        return {
-          topFrac: topRows >= 4 ? topRows / H : 0,
-          bottomFrac: bottomRows >= 4 ? bottomRows / H : 0
-        };
-      } catch {
-        return { topFrac: 0, bottomFrac: 0 };
-      }
-    }
-
     function detectTikTokLiveMode(vw, vh) {
       if (selectedLiveLayoutMode !== 'auto' && TIKTOK_LIVE_MODES[selectedLiveLayoutMode]) {
         return TIKTOK_LIVE_MODES[selectedLiveLayoutMode];
       }
       const aspect = vw / vh;
       const title = String(currentLiveMeta?.title || currentLiveMeta?.roomTitle || '').toLowerCase();
-      const recent = liveRecentChatTopics.join(' ').toLowerCase();
-      const text = `${title} ${recent}`;
 
-      if (liveDetectedHints.hasPK || /\b(pk|battle|lawan)\b/.test(text) || aspect >= 0.92) {
-        if (/bersebelahan|duet|cohost|2 layar/.test(text)) return TIKTOK_LIVE_MODES['6'];
-        if (/meja bundar/.test(text)) return TIKTOK_LIVE_MODES['8'];
-        if (/kisi|2 kotak|3 kotak|4 kotak|5 kotak|8 kotak/.test(text)) return TIKTOK_LIVE_MODES['4'];
+      // Hanya gunakan rasio stream asli + event room resmi + judul room (bukan komentar penonton)
+      if (aspect >= 0.88 || liveDetectedHints.hasPK) {
+        if (/bersebelahan|duet|cohost/.test(title)) return TIKTOK_LIVE_MODES['6'];
+        if (/meja bundar 2/.test(title)) return TIKTOK_LIVE_MODES['9'];
+        if (/meja bundar/.test(title)) return TIKTOK_LIVE_MODES['8'];
+        if (/kotak|kisi|komal/.test(title) && !liveDetectedHints.hasPK) return TIKTOK_LIVE_MODES['4'];
         return TIKTOK_LIVE_MODES['11'];
       }
-      if (/meja bundar 2/.test(text)) return TIKTOK_LIVE_MODES['9'];
-      if (/meja bundar/.test(text)) return TIKTOK_LIVE_MODES['8'];
-      if (/sorotan|spotlight/.test(text)) return TIKTOK_LIVE_MODES['7'];
-      if (/obrolan|audio|voice|ngobrol|curhat/.test(text) && aspect >= 0.68) return TIKTOK_LIVE_MODES['10'];
-      if (/panel tetap/.test(text)) return TIKTOK_LIVE_MODES['5'];
-      if (/kisi/.test(text)) return TIKTOK_LIVE_MODES['3'];
-      if (/[23458]\s*kotak|komal|box/.test(text)) return TIKTOK_LIVE_MODES['4'];
-
-      if (aspect >= 0.72 || liveDetectedHints.hasGuest) {
-        if (liveDetectedHints.guestCount >= 2 || aspect >= 0.78) return TIKTOK_LIVE_MODES['4'];
+      if (aspect >= 0.66 || liveDetectedHints.hasGuest) {
+        if (/meja bundar 2/.test(title)) return TIKTOK_LIVE_MODES['9'];
+        if (/meja bundar/.test(title)) return TIKTOK_LIVE_MODES['8'];
+        if (/sorotan|spotlight/.test(title)) return TIKTOK_LIVE_MODES['7'];
+        if (/panel tetap/.test(title)) return TIKTOK_LIVE_MODES['5'];
+        if (/kisi/.test(title)) return TIKTOK_LIVE_MODES['3'];
+        if (/obrolan|audio|voice/.test(title)) return TIKTOK_LIVE_MODES['10'];
+        if (liveDetectedHints.guestCount >= 2 || aspect >= 0.74) return TIKTOK_LIVE_MODES['4'];
         return TIKTOK_LIVE_MODES['2'];
       }
+      if (/obrolan|audio|voice/.test(title)) return TIKTOK_LIVE_MODES['10'];
       return TIKTOK_LIVE_MODES['1'];
     }
 
@@ -5271,7 +5236,6 @@ void main() {
       currentLiveLayoutMode = 'solo';
       currentTikTokModeInfo = TIKTOK_LIVE_MODES['1'];
       liveFitTickCounter = 0;
-      cachedLetterboxBars = { topFrac: 0, bottomFrac: 0 };
       liveDetectedHints.hasPK = false;
       liveDetectedHints.hasGuest = false;
       liveDetectedHints.guestCount = 0;
@@ -5280,14 +5244,14 @@ void main() {
     function startLiveFitWatcher() {
       stopLiveFitWatcher();
       applyAutoLiveVideoFit();
+      // Cek ringan dimensi video tanpa getImageData agar dekoder audio+video 100% bebas lag
       liveFitWatchTimer = setInterval(() => {
         if (!els.phoneFrame.classList.contains('real-live-active')) {
           stopLiveFitWatcher();
           return;
         }
-        liveFitTickCounter += 1;
         applyAutoLiveVideoFit();
-      }, 2200);
+      }, 1000);
     }
 
     function resetLiveVideoFit() {
@@ -5320,14 +5284,7 @@ void main() {
         currentLiveMeta.detectedTikTokMode = modeInfo;
       }
 
-      if (aspect < 0.88 && (liveFitTickCounter % 2 === 0 || !lastLiveFitSignature)) {
-        cachedLetterboxBars = detectVideoLetterboxBars();
-      } else if (aspect >= 0.88) {
-        cachedLetterboxBars = { topFrac: 0, bottomFrac: 0 };
-      }
-      const bars = cachedLetterboxBars;
-
-      const sig = `${vw}x${vh}|${modeInfo.id}|${bars.topFrac.toFixed(2)}|${bars.bottomFrac.toFixed(2)}`;
+      const sig = `${vw}x${vh}|${modeInfo.id}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -5336,24 +5293,18 @@ void main() {
       els.hostVideo.style.width = '100%';
       els.hostVideo.style.height = '100%';
       els.hostVideo.style.maxHeight = 'none';
-      els.hostVideo.style.transformOrigin = 'center center';
+      els.hostVideo.style.transform = 'translateZ(0)';
 
-      const useContain = modeInfo.fit === 'contain' || (modeInfo.fit === 'auto' && aspect >= 0.88) || aspect > 1.20;
+      // Aturan penyesuaian murni berdasarkan rasio stream agar tidak pernah memotong kotak tamu/PK:
+      // - Potret (aspect < 0.85): penuh 100% atas-bawah & kiri-kanan
+      // - Kotak/PK/Landscape (aspect >= 0.85): contain penuh lebar agar tidak gepeng & tidak terpotong samping
+      const useContain = aspect >= 0.85 || (selectedLiveLayoutMode !== 'auto' && modeInfo.fit === 'contain');
       if (!useContain) {
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
-        const totalTrim = Math.min(0.32, bars.topFrac + bars.bottomFrac);
-        if (totalTrim >= 0.08) {
-          const scaleY = 1 / (1 - totalTrim);
-          const shiftPct = ((bars.bottomFrac - bars.topFrac) * 50 * scaleY).toFixed(2);
-          els.hostVideo.style.transform = `translate3d(0, ${shiftPct}%, 0) scaleY(${scaleY.toFixed(4)})`;
-        } else {
-          els.hostVideo.style.transform = 'translateZ(0)';
-        }
       } else {
         els.hostVideo.style.objectFit = 'contain';
         els.hostVideo.style.objectPosition = modeInfo.pos || 'center 20%';
-        els.hostVideo.style.transform = 'translateZ(0)';
       }
 
       if (liveEls.liveStreamStatus && currentLiveUsername) {
@@ -5652,9 +5603,10 @@ void main() {
             activeHls = new Hls({
               lowLatencyMode: false,
               enableWorker: true,
-              maxBufferLength: 10,
-              maxMaxBufferLength: 20,
-              liveSyncDurationCount: 3
+              maxBufferLength: 6,
+              maxMaxBufferLength: 14,
+              liveSyncDurationCount: 2,
+              liveMaxLatencyDurationCount: 5
             });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
@@ -5672,16 +5624,22 @@ void main() {
             activeMpegts = mpegts.createPlayer({
               type: 'flv',
               isLive: true,
+              hasAudio: true,
+              hasVideo: true,
               cors: true,
               url: step.url
             }, {
-              enableWorker: false,
+              enableWorker: true,
+              lazyLoad: false,
               enableStashBuffer: true,
-              stashInitialSize: 384,
-              liveBufferLatencyChasing: false,
+              stashInitialSize: 128,
+              fixAudioTimestampGap: true,
+              liveBufferLatencyChasing: true,
+              liveBufferLatencyMaxLatency: 3.5,
+              liveBufferLatencyMinRemain: 1.0,
               autoCleanupSourceBuffer: true,
-              autoCleanupMaxBackwardDuration: 15,
-              autoCleanupMinBackwardDuration: 8
+              autoCleanupMaxBackwardDuration: 10,
+              autoCleanupMinBackwardDuration: 5
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
