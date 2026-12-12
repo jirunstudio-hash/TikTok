@@ -1738,6 +1738,10 @@
       const cost = Math.max(0, parseInt(gift.coins, 10) || 0);
       giftCoinBalance = Math.max(0, giftCoinBalance - cost);
       refreshGiftCoinBalance();
+      if (typeof pkState !== 'undefined' && pkState.active && els.phoneFrame.classList.contains('real-live-active')) {
+        pkState.simBonusLeft += cost;
+        updatePkBarUI();
+      }
       const isContinuingCombo =
         activeComboGift && activeComboGift.id === gift.id && comboTimeRemaining > 0;
 
