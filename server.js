@@ -452,13 +452,24 @@ app.get('/api/ws-token', async (req, res) => {
       return res.status(502).json({ ok: false, error: 'Gagal membaca ID akun EulerStream' });
     }
 
-    const jwtPayload = {
-      expireAfter: 300,
-      websockets: {
-        allowedCreators: [username],
-        maxWebSockets: 2
+    const jwtPayloads = [
+      {
+        expireAfter: 300,
+        websockets: {
+          allowedCreators: [username],
+          maxWebSockets: 2
+        }
+      },
+      {
+        metadata: { version: 'v2', expireAfter: 300 },
+        api: { enabled: false },
+        websockets: {
+          enabled: true,
+          allowedCreators: [username],
+          maxWebSockets: 2
+        }
       }
-    };
+    ];
 
     const jwtEndpoints = [
       `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt`,
@@ -466,28 +477,37 @@ app.get('/api/ws-token', async (req, res) => {
       `https://api.eulerstream.com/authentication/jwt`
     ];
 
+    let lastErr = '';
     for (const url of jwtEndpoints) {
-      try {
-        const jr = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'x-api-key': apiKey
-          },
-          body: JSON.stringify(jwtPayload)
-        });
-        if (!jr.ok) continue;
-        const jData = await jr.json();
-        const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token;
-        if (jwtKey) {
-          const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
-          return res.json({ ok: true, jwtKey, wsUrl });
+      for (const payload of jwtPayloads) {
+        try {
+          const jr = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'x-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+          const jText = await jr.text();
+          if (!jr.ok) {
+            lastErr = `HTTP ${jr.status}: ${jText.slice(0, 120)}`;
+            continue;
+          }
+          const jData = JSON.parse(jText);
+          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token;
+          if (jwtKey) {
+            const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
+            return res.json({ ok: true, jwtKey, wsUrl });
+          }
+        } catch (e) {
+          lastErr = e?.message || 'fetch error';
         }
-      } catch {}
+      }
     }
 
-    return res.status(502).json({ ok: false, error: 'Endpoint JWT EulerStream tidak merespons' });
+    return res.status(502).json({ ok: false, error: `Endpoint JWT EulerStream gagal (${lastErr || 'no response'})` });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat token WS' });
   }
