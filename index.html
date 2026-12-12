@@ -5070,6 +5070,7 @@ void main() {
     }
 
     function parsePkBattleData(type, d) {
+      if (!d || typeof d !== 'object') return;
       const battleStatus = Number(d?.battleSetting?.status ?? d?.battleStatus ?? d?.status ?? -1);
       if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
         liveDetectedHints.hasPK = false;
@@ -5096,7 +5097,6 @@ void main() {
         pkState.endTimeMs = Date.now() + 300000;
       }
 
-      // Identifikasi host kiri dari battleUsers / anchorInfo
       const users = Array.isArray(d?.battleUsers) ? d.battleUsers : Array.isArray(d?.anchorInfo) ? d.anchorInfo : null;
       if (users && users.length > 0 && !pkState.leftHostId) {
         const matchHost = currentLiveUsername
@@ -5107,7 +5107,6 @@ void main() {
         if (hid) pkState.leftHostId = hid;
       }
 
-      // Ekstrak poin PK dari battleItems / armies / battleArmies
       const rawArmies = d?.battleItems || d?.armies || d?.battleArmies || d?.scores || null;
       let entries = [];
       if (Array.isArray(rawArmies)) {
@@ -5223,7 +5222,10 @@ void main() {
         clearTimeout(liveWsRetryTimer);
         liveWsRetryTimer = null;
       }
-      closeRealLiveEventConnections();
+      if (activeLiveWs) {
+        try { activeLiveWs.close(); } catch (e) {}
+        activeLiveWs = null;
+      }
       stopLiveStatsPolling();
       stopLiveBots();
       if (activeLiveEventSource) {
@@ -5843,6 +5845,9 @@ void main() {
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
         connectRealLiveEvents(backendUrl, rawUser, data);
         startLiveStatsPolling(backendUrl, rawUser);
+        if (data?.battle || data?.pk || data?.battleSetting || data?.armies || data?.battleItems) {
+          parsePkBattleData('linkmicbattle', data.battle || data.pk || data);
+        }
         startLiveBots(data);
         startLiveFitWatcher();
 
