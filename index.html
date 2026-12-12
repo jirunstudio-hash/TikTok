@@ -556,7 +556,7 @@
     }
 
     #pkScoreBarWrap.active {
-      display: block;
+      display: none !important;
     }
 
     .pk-bar-track {
@@ -6231,7 +6231,7 @@ void main() {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         const isPkMode = modeInfo.id === 'pk' || liveDetectedHints.hasPK;
         const renderedH = frameW / aspect;
-        const targetTopPx = isPkMode ? (headerBottomPx + 50) : (headerBottomPx + 20);
+        const targetTopPx = headerBottomPx + 12;
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
