@@ -4989,12 +4989,28 @@ void main() {
 
     const pkState = {
       active: false,
+      hasRealScores: false,
       leftScore: 0,
       rightScore: 0,
       leftHostId: '',
       endTimeMs: 0,
       statusText: 'Putaran kemenangan'
     };
+
+    function extractArmiesPoints(entry) {
+      if (typeof entry === 'number') return entry;
+      if (!entry || typeof entry !== 'object') return 0;
+      if (entry.points !== undefined) return Number(entry.points) || 0;
+      if (entry.hostScore !== undefined) return Number(entry.hostScore) || 0;
+      if (entry.score !== undefined) return Number(entry.score) || 0;
+      if (Array.isArray(entry.battleGroups) && entry.battleGroups.length > 0) {
+        return entry.battleGroups.reduce((sum, g) => sum + (Number(g?.points ?? g?.score ?? 0) || 0), 0);
+      }
+      if (Array.isArray(entry.groups) && entry.groups.length > 0) {
+        return entry.groups.reduce((sum, g) => sum + (Number(g?.points ?? g?.score ?? 0) || 0), 0);
+      }
+      return 0;
+    }
     let pkTimerInterval = null;
 
     function formatPkClock(msLeft) {
@@ -5007,8 +5023,10 @@ void main() {
     function updatePkScoreOverlayUI() {
       const overlay = document.getElementById('pkScoreBarOverlay');
       if (!overlay) return;
-      const isPkVisible = els.phoneFrame.classList.contains('real-live-active') &&
-        (pkState.active || liveDetectedHints.hasPK || currentTikTokModeInfo?.id === 'pk');
+      const isPkMode = pkState.active || liveDetectedHints.hasPK || currentTikTokModeInfo?.id === 'pk';
+      // Jika video stream sudah menampilkan bar PK asli di layar dan data skor WS belum masuk, jangan tutupi angka asli dengan 0 vs 0
+      const shouldRenderOverlay = isPkMode && (pkState.hasRealScores || !cachedVisualHint.hasPkBarVisual);
+      const isPkVisible = els.phoneFrame.classList.contains('real-live-active') && shouldRenderOverlay;
       if (!isPkVisible) {
         overlay.classList.add('hidden');
         overlay.classList.remove('flex');
@@ -5066,6 +5084,7 @@ void main() {
         pkTimerInterval = null;
       }
       pkState.active = false;
+      pkState.hasRealScores = false;
       pkState.leftScore = 0;
       pkState.rightScore = 0;
       pkState.leftHostId = '';
@@ -5115,25 +5134,30 @@ void main() {
       const rawArmies = d?.battleItems || d?.armies || d?.battleArmies || d?.scores || null;
       let entries = [];
       if (Array.isArray(rawArmies)) {
-        entries = rawArmies;
+        entries = rawArmies.map((item) => ({
+          hostUserId: item?.hostUserId || item?.userId || item?.id || '',
+          points: extractArmiesPoints(item)
+        }));
       } else if (rawArmies && typeof rawArmies === 'object') {
         entries = Object.entries(rawArmies).map(([k, v]) => ({
-          hostUserId: v?.hostUserId || k,
-          points: v?.points ?? v?.hostScore ?? v?.score ?? (typeof v === 'number' ? v : 0)
+          hostUserId: v?.hostUserId || v?.userId || k,
+          points: extractArmiesPoints(v)
         }));
       }
 
       if (entries.length >= 2) {
         const leftIdx = pkState.leftHostId
-          ? entries.findIndex((e) => String(e?.hostUserId || e?.userId || e?.id || '') === pkState.leftHostId)
+          ? entries.findIndex((e) => String(e?.hostUserId || '') === pkState.leftHostId)
           : 0;
         const lIdx = leftIdx >= 0 ? leftIdx : 0;
         const rIdx = lIdx === 0 ? 1 : 0;
-        pkState.leftScore = Number(entries[lIdx]?.points ?? entries[lIdx]?.hostScore ?? entries[lIdx]?.score ?? 0);
-        pkState.rightScore = Number(entries[rIdx]?.points ?? entries[rIdx]?.hostScore ?? entries[rIdx]?.score ?? 0);
+        pkState.leftScore = Number(entries[lIdx]?.points || 0);
+        pkState.rightScore = Number(entries[rIdx]?.points || 0);
+        pkState.hasRealScores = true;
       } else if (d?.leftScore !== undefined || d?.rightScore !== undefined) {
         pkState.leftScore = Number(d?.leftScore ?? pkState.leftScore);
         pkState.rightScore = Number(d?.rightScore ?? pkState.rightScore);
+        pkState.hasRealScores = true;
       }
 
       startPkTimerLoop();
@@ -5364,7 +5388,7 @@ void main() {
     liveFitProbeCanvas.height = 80;
     const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
 
-    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1 };
+    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1, hasPkBarVisual: false };
     let lastNotifiedModeId = null;
 
     function probeVisualLayoutLightweight() {
@@ -5495,6 +5519,7 @@ void main() {
           }
         }
         const hasPkBarVisual = (pkPinkTop >= 2 && pkBlueTop >= 1) || (pkPinkTop + pkBlueTop + pkBarAccent >= 4);
+        cachedVisualHint.hasPkBarVisual = hasPkBarVisual;
 
         // Klasifikasi otomatis 3 kategori utama: Obrolan (1 mode), Kamera (9 mode + PK), Game
         if (hasPkBarVisual) {
@@ -5585,7 +5610,7 @@ void main() {
       liveDetectedHints.hasPK = false;
       liveDetectedHints.hasGuest = false;
       liveDetectedHints.guestCount = 0;
-      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1 };
+      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1, hasPkBarVisual: false };
       lastNotifiedModeId = null;
     }
 
