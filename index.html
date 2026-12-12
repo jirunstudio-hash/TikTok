@@ -544,10 +544,10 @@
       display: flex;
     }
 
-    /* BAR POIN PK ASLI TIKTOK (PINK VS BIRU + KILAT PEMISAH + TAB TIMER MENEMPEL) */
+    /* BAR POIN PK ASLI TIKTOK LIVE (GARIS MERAH-BIRU MIRING + SPARK TENGAH + TIMER MENEMPEL) */
     #pkScoreBarWrap {
       position: absolute;
-      top: 74px;
+      top: 72px;
       left: 0;
       right: 0;
       z-index: 32;
@@ -565,39 +565,45 @@
       height: 20px;
       display: flex;
       overflow: visible;
-      background: #0b0b10;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      background: linear-gradient(90deg, #ff1e56 0%, #0077ff 100%);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
     }
 
     .pk-bar-left {
+      position: relative;
       height: 100%;
-      background: linear-gradient(90deg, #ff2455 0%, #fe2c55 70%, #ff4778 100%);
+      background: linear-gradient(90deg, #ff1b51 0%, #fe2c55 75%, #ff5784 100%);
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      padding-left: 8px;
+      padding-left: 9px;
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+      z-index: 2;
     }
 
     .pk-bar-right {
+      position: relative;
       height: 100%;
       flex: 1;
-      background: linear-gradient(90deg, #1ea7ff 0%, #0095ff 35%, #0077ff 100%);
+      margin-left: -7px;
+      background: linear-gradient(90deg, #27c0ff 0%, #0095ff 35%, #006eff 100%);
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      padding-right: 8px;
+      padding-right: 9px;
       overflow: hidden;
+      z-index: 1;
     }
 
     .pk-score-num {
       color: #ffffff;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       line-height: 1;
-      letter-spacing: 0.1px;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      letter-spacing: 0.15px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
       font-variant-numeric: tabular-nums;
     }
 
@@ -605,33 +611,50 @@
       position: absolute;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: 18px;
+      width: 22px;
       height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
-      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
+      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.95));
       transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      z-index: 3;
+      z-index: 4;
     }
 
     .pk-timer-pill {
       margin: 0 auto;
       width: fit-content;
-      background: rgba(12, 12, 18, 0.82);
+      background: rgba(18, 18, 24, 0.84);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-top: none;
       color: #ffffff;
       font-size: 10px;
       font-weight: 700;
-      padding: 2px 10px 3px;
-      border-radius: 0 0 10px 10px;
-      letter-spacing: 0.3px;
+      padding: 2px 9px 3px;
+      border-radius: 0 0 9px 9px;
+      letter-spacing: 0.35px;
       font-variant-numeric: tabular-nums;
       display: flex;
       align-items: center;
-      gap: 4px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .pk-timer-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      font-weight: 900;
+      font-style: italic;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #fe2c55 0%, #0095ff 100%);
+      color: #ffffff;
+      line-height: 1;
+      letter-spacing: 0.2px;
     }
 
     input, textarea, select {
@@ -695,7 +718,7 @@
           </svg>
         </div>
       </div>
-      <div id="pkTimerPill" class="pk-timer-pill">PK 05:00</div>
+      <div id="pkTimerPill" class="pk-timer-pill"><span class="pk-timer-badge">PK</span><span id="pkTimerText">05:00</span></div>
     </div>
 
     <!-- Tombol Pengaturan Mengambang (Muncul Saat Mode Layar Bersih / Anonim Aktif) -->
@@ -5386,7 +5409,7 @@ void main() {
           const hRect = hdr.getBoundingClientRect();
           if (hRect.height > 0) {
             const headerBottomPx = Math.max(58, Math.min((fRect.height || 640) * 0.16, hRect.bottom - fRect.top));
-            wrap.style.top = `${Math.round(headerBottomPx + 8)}px`;
+            wrap.style.top = `${Math.round(headerBottomPx + 6)}px`;
           }
         }
       } catch {}
@@ -5412,15 +5435,15 @@ void main() {
       pkState.endTimeMs = normStartMs + durNum * 1000;
 
       const tick = () => {
-        const timerEl = document.getElementById('pkTimerPill');
-        if (!timerEl || !pkState.active) {
+        const timerTextEl = document.getElementById('pkTimerText');
+        if (!timerTextEl || !pkState.active) {
           clearInterval(pkState.timerInterval);
           return;
         }
         const remSec = Math.max(0, Math.floor((pkState.endTimeMs - Date.now()) / 1000));
         const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
         const ss = String(remSec % 60).padStart(2, '0');
-        timerEl.textContent = `PK ${mm}:${ss}`;
+        timerTextEl.textContent = `${mm}:${ss}`;
       };
 
       tick();
@@ -6234,7 +6257,7 @@ void main() {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         const isPkMode = modeInfo.id === 'pk' || liveDetectedHints.hasPK;
         const renderedH = frameW / aspect;
-        const targetTopPx = isPkMode ? (headerBottomPx + 28) : (headerBottomPx + 12);
+        const targetTopPx = isPkMode ? (headerBottomPx + 26) : (headerBottomPx + 12);
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
