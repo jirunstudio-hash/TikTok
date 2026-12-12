@@ -493,7 +493,9 @@
       height: 100%;
       object-fit: contain;
       object-position: center top;
-      transform: none;
+      transform: translateZ(0);
+      will-change: transform;
+      backface-visibility: hidden;
     }
 
     #phoneFrame.real-live-active #bottomBarBlackBase {
@@ -544,6 +546,9 @@
         <div id="liveViewerPill" class="bg-black/45 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full border border-white/10 tabular-nums">
           0
         </div>
+        <button id="liveSoundToggleBtn" type="button" title="Suara Live" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center text-xs">
+          🔊
+        </button>
         <button id="liveHeaderSettingsBtn" type="button" title="Pengaturan" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -911,6 +916,28 @@
               >
                 ⏹
               </button>
+            </div>
+            <div class="pt-0.5">
+              <label for="selectLiveLayoutMode" class="block text-[11px] text-white/80 font-semibold mb-1">
+                Mode Layar Live TikTok (Otomatis / Manual)
+              </label>
+              <select
+                id="selectLiveLayoutMode"
+                class="w-full bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
+              >
+                <option value="auto">Otomatis (Deteksi 11 Mode Live)</option>
+                <option value="1">1. Layar Penuh (Solo)</option>
+                <option value="2">2. Panel Dinamis</option>
+                <option value="3">3. Kisi Dinamis</option>
+                <option value="4">4. Tampilan 2, 3, 4, 5, 8 Kotak</option>
+                <option value="5">5. Panel Tetap</option>
+                <option value="6">6. Bersebelahan</option>
+                <option value="7">7. Sorotan</option>
+                <option value="8">8. Meja Bundar 1</option>
+                <option value="9">9. Meja Bundar 2</option>
+                <option value="10">10. Live Obrolan</option>
+                <option value="11">11. Live PK</option>
+              </select>
             </div>
             <label class="flex items-center gap-2 text-[11px] text-white/85 cursor-pointer select-none pt-0.5">
               <input id="toggleCleanLiveMode" type="checkbox" class="accent-[#FE2C55] w-3.5 h-3.5" />
@@ -1402,6 +1429,11 @@
       if (e.button !== undefined && e.button !== 0) return;
 
       if (els.phoneFrame.classList.contains('real-live-active')) {
+        if (els.hostVideo.muted && !userManuallyMutedLive) {
+          els.hostVideo.muted = false;
+          els.hostVideo.volume = 1;
+          syncLiveSoundUI();
+        }
         liveLikeTotal = (Number(liveLikeTotal) || 0) + 1;
         const likeEl = document.getElementById('liveLikeCount');
         if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
@@ -3604,11 +3636,26 @@ void main() {
     });
 
 
+    let userManuallyMutedLive = false;
+    function syncLiveSoundUI() {
+      const isMuted = Boolean(els.hostVideo.muted);
+      if (els.toggleHostSoundBtn) {
+        els.toggleHostSoundBtn.textContent = isMuted
+          ? '🔇 Suara Host: Mati'
+          : '🔊 Suara Host: Aktif';
+      }
+      const hdrSoundBtn = document.getElementById('liveSoundToggleBtn');
+      if (hdrSoundBtn) {
+        hdrSoundBtn.textContent = isMuted ? '🔇' : '🔊';
+        hdrSoundBtn.title = isMuted ? 'Suara Live Mati (Ketuk untuk nyalakan)' : 'Suara Live Aktif';
+      }
+    }
+
     els.toggleHostSoundBtn.addEventListener('click', () => {
       els.hostVideo.muted = !els.hostVideo.muted;
-      els.toggleHostSoundBtn.textContent = els.hostVideo.muted
-        ? '🔇 Suara Host: Mati'
-        : '🔊 Suara Host: Aktif';
+      if (!els.hostVideo.muted) els.hostVideo.volume = 1;
+      userManuallyMutedLive = els.hostVideo.muted;
+      syncLiveSoundUI();
     });
 
     if (els.fetchTikwmHostBtn) els.fetchTikwmHostBtn.addEventListener('click', detectTikwmHost);
@@ -4948,6 +4995,16 @@ void main() {
           const d = item?.data || item?.payload || item;
           if (!d) continue;
 
+          if (type.includes('linkmicbattle') || type.includes('battle') || type.includes('pk')) {
+            liveDetectedHints.hasPK = true;
+            liveDetectedHints.lastUpdated = Date.now();
+          } else if (type.includes('linkmic') || type.includes('cohost') || type.includes('guest')) {
+            const gCount = Number(d?.userList?.length || d?.linkedUsers?.length || d?.guestCount || 0);
+            if (gCount > 0) liveDetectedHints.guestCount = gCount;
+            liveDetectedHints.hasGuest = true;
+            liveDetectedHints.lastUpdated = Date.now();
+          }
+
           const commentText = d.comment || d.content || d.text || d.message || '';
           if (type.includes('chat') || type.includes('comment') || (commentText && !type.includes('gift') && !type.includes('member'))) {
             const u = extractLiveUserName(d);
@@ -5101,9 +5158,29 @@ void main() {
       liveStreamStatus: document.getElementById('liveStreamStatus')
     };
 
+    const TIKTOK_LIVE_MODES = {
+      '1':  { id: '1',  name: 'Layar Penuh',              group: 'solo',  fit: 'fill',    pos: 'center center' },
+      '2':  { id: '2',  name: 'Panel Dinamis',            group: 'komal', fit: 'fill',    pos: 'center center' },
+      '3':  { id: '3',  name: 'Kisi Dinamis',             group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '4':  { id: '4',  name: 'Tampilan 2/3/4/5/8 Kotak', group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '5':  { id: '5',  name: 'Panel Tetap',              group: 'komal', fit: 'fill',    pos: 'center center' },
+      '6':  { id: '6',  name: 'Bersebelahan',             group: 'pk',    fit: 'contain', pos: 'center 20%' },
+      '7':  { id: '7',  name: 'Sorotan',                  group: 'komal', fit: 'fill',    pos: 'center center' },
+      '8':  { id: '8',  name: 'Meja Bundar 1',            group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '9':  { id: '9',  name: 'Meja Bundar 2',            group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '10': { id: '10', name: 'Live Obrolan',             group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '11': { id: '11', name: 'Live PK',                  group: 'pk',    fit: 'contain', pos: 'center 20%' }
+    };
+
+    let selectedLiveLayoutMode = localStorage.getItem('tiktok_live_layout_mode') || 'auto';
     let liveFitWatchTimer = null;
     let currentLiveLayoutMode = 'solo';
+    let currentTikTokModeInfo = TIKTOK_LIVE_MODES['1'];
     let lastLiveFitSignature = '';
+    let liveFitTickCounter = 0;
+    let cachedLetterboxBars = { topFrac: 0, bottomFrac: 0 };
+    const liveDetectedHints = { hasPK: false, hasGuest: false, guestCount: 0, lastUpdated: 0 };
+
     const liveFitProbeCanvas = document.createElement('canvas');
     liveFitProbeCanvas.width = 48;
     liveFitProbeCanvas.height = 80;
@@ -5138,7 +5215,6 @@ void main() {
           }
         }
         const midAvg = midSum / (20 * (W - 12));
-        // Jika layar memang sedang gelap total (misal host nutup kamera), jangan crop
         if (midAvg < 18) return { topFrac: 0, bottomFrac: 0 };
 
         let topRows = 0;
@@ -5147,7 +5223,6 @@ void main() {
         let bottomRows = 0;
         while (bottomRows < 18 && rowIsBlack(H - 1 - bottomRows)) bottomRows++;
 
-        // Hanya hitung jika minimal ~5% (4 baris) benar-benar bar hitam solid
         return {
           topFrac: topRows >= 4 ? topRows / H : 0,
           bottomFrac: bottomRows >= 4 ? bottomRows / H : 0
@@ -5157,6 +5232,36 @@ void main() {
       }
     }
 
+    function detectTikTokLiveMode(vw, vh) {
+      if (selectedLiveLayoutMode !== 'auto' && TIKTOK_LIVE_MODES[selectedLiveLayoutMode]) {
+        return TIKTOK_LIVE_MODES[selectedLiveLayoutMode];
+      }
+      const aspect = vw / vh;
+      const title = String(currentLiveMeta?.title || currentLiveMeta?.roomTitle || '').toLowerCase();
+      const recent = liveRecentChatTopics.join(' ').toLowerCase();
+      const text = `${title} ${recent}`;
+
+      if (liveDetectedHints.hasPK || /\b(pk|battle|lawan)\b/.test(text) || aspect >= 0.92) {
+        if (/bersebelahan|duet|cohost|2 layar/.test(text)) return TIKTOK_LIVE_MODES['6'];
+        if (/meja bundar/.test(text)) return TIKTOK_LIVE_MODES['8'];
+        if (/kisi|2 kotak|3 kotak|4 kotak|5 kotak|8 kotak/.test(text)) return TIKTOK_LIVE_MODES['4'];
+        return TIKTOK_LIVE_MODES['11'];
+      }
+      if (/meja bundar 2/.test(text)) return TIKTOK_LIVE_MODES['9'];
+      if (/meja bundar/.test(text)) return TIKTOK_LIVE_MODES['8'];
+      if (/sorotan|spotlight/.test(text)) return TIKTOK_LIVE_MODES['7'];
+      if (/obrolan|audio|voice|ngobrol|curhat/.test(text) && aspect >= 0.68) return TIKTOK_LIVE_MODES['10'];
+      if (/panel tetap/.test(text)) return TIKTOK_LIVE_MODES['5'];
+      if (/kisi/.test(text)) return TIKTOK_LIVE_MODES['3'];
+      if (/[23458]\s*kotak|komal|box/.test(text)) return TIKTOK_LIVE_MODES['4'];
+
+      if (aspect >= 0.72 || liveDetectedHints.hasGuest) {
+        if (liveDetectedHints.guestCount >= 2 || aspect >= 0.78) return TIKTOK_LIVE_MODES['4'];
+        return TIKTOK_LIVE_MODES['2'];
+      }
+      return TIKTOK_LIVE_MODES['1'];
+    }
+
     function stopLiveFitWatcher() {
       if (liveFitWatchTimer) {
         clearInterval(liveFitWatchTimer);
@@ -5164,6 +5269,12 @@ void main() {
       }
       lastLiveFitSignature = '';
       currentLiveLayoutMode = 'solo';
+      currentTikTokModeInfo = TIKTOK_LIVE_MODES['1'];
+      liveFitTickCounter = 0;
+      cachedLetterboxBars = { topFrac: 0, bottomFrac: 0 };
+      liveDetectedHints.hasPK = false;
+      liveDetectedHints.hasGuest = false;
+      liveDetectedHints.guestCount = 0;
     }
 
     function startLiveFitWatcher() {
@@ -5174,8 +5285,9 @@ void main() {
           stopLiveFitWatcher();
           return;
         }
+        liveFitTickCounter += 1;
         applyAutoLiveVideoFit();
-      }, 900);
+      }, 2200);
     }
 
     function resetLiveVideoFit() {
@@ -5200,22 +5312,22 @@ void main() {
       if (!vw || !vh) return;
 
       const aspect = vw / vh;
-      const bars = aspect < 0.90 ? detectVideoLetterboxBars() : { topFrac: 0, bottomFrac: 0 };
-
-      let detectedMode = 'solo';
-      if (aspect > 1.25) {
-        detectedMode = 'landscape';
-      } else if (aspect >= 0.88) {
-        detectedMode = 'pk';
-      } else if (aspect >= 0.72) {
-        detectedMode = 'komal';
-      } else {
-        detectedMode = 'solo';
+      const modeInfo = detectTikTokLiveMode(vw, vh);
+      currentTikTokModeInfo = modeInfo;
+      currentLiveLayoutMode = modeInfo.group;
+      if (currentLiveMeta) {
+        currentLiveMeta.detectedLayoutMode = modeInfo.group;
+        currentLiveMeta.detectedTikTokMode = modeInfo;
       }
-      currentLiveLayoutMode = detectedMode;
-      if (currentLiveMeta) currentLiveMeta.detectedLayoutMode = detectedMode;
 
-      const sig = `${vw}x${vh}|${detectedMode}|${bars.topFrac.toFixed(2)}|${bars.bottomFrac.toFixed(2)}`;
+      if (aspect < 0.88 && (liveFitTickCounter % 2 === 0 || !lastLiveFitSignature)) {
+        cachedLetterboxBars = detectVideoLetterboxBars();
+      } else if (aspect >= 0.88) {
+        cachedLetterboxBars = { topFrac: 0, bottomFrac: 0 };
+      }
+      const bars = cachedLetterboxBars;
+
+      const sig = `${vw}x${vh}|${modeInfo.id}|${bars.topFrac.toFixed(2)}|${bars.bottomFrac.toFixed(2)}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -5226,30 +5338,27 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.transformOrigin = 'center center';
 
-      if (detectedMode === 'solo' || detectedMode === 'komal') {
-        // Potret Solo (9:16) maupun Multi-Guest/Komal (tamu naik ke box):
-        // Penuhkan layar atas-bawah & kiri-kanan tanpa memotong kotak tamu di samping
+      const useContain = modeInfo.fit === 'contain' || (modeInfo.fit === 'auto' && aspect >= 0.88) || aspect > 1.20;
+      if (!useContain) {
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
-
         const totalTrim = Math.min(0.32, bars.topFrac + bars.bottomFrac);
         if (totalTrim >= 0.08) {
           const scaleY = 1 / (1 - totalTrim);
           const shiftPct = ((bars.bottomFrac - bars.topFrac) * 50 * scaleY).toFixed(2);
-          els.hostVideo.style.transform = `translateY(${shiftPct}%) scaleY(${scaleY.toFixed(4)})`;
+          els.hostVideo.style.transform = `translate3d(0, ${shiftPct}%, 0) scaleY(${scaleY.toFixed(4)})`;
         } else {
-          els.hostVideo.style.transform = 'none';
+          els.hostVideo.style.transform = 'translateZ(0)';
         }
-      } else if (detectedMode === 'pk') {
-        // Live PK / Kotak: penuh lebar agar kedua host PK aman tidak terpotong kiri-kanan
-        els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = 'center 20%';
-        els.hostVideo.style.transform = 'none';
       } else {
-        // Live Landscape penuh (16:9 / game)
         els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = 'center 24%';
-        els.hostVideo.style.transform = 'none';
+        els.hostVideo.style.objectPosition = modeInfo.pos || 'center 20%';
+        els.hostVideo.style.transform = 'translateZ(0)';
+      }
+
+      if (liveEls.liveStreamStatus && currentLiveUsername) {
+        liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • Mode ${modeInfo.id}: ${modeInfo.name}`;
+        liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
       }
     }
 
@@ -5340,12 +5449,15 @@ void main() {
       
       localStorage.setItem('tiktok_live_last_username', rawUser);
 
-      // Pastikan atribut muted & playsInline aktif sejak klik tombol (user gesture)
-      els.hostVideo.muted = true;
-      els.hostVideo.defaultMuted = true;
+      // Tautkan suara live langsung saat tombol Tonton diklik (user gesture)
+      userManuallyMutedLive = false;
+      els.hostVideo.muted = false;
+      els.hostVideo.defaultMuted = false;
+      els.hostVideo.volume = 1;
       els.hostVideo.playsInline = true;
-      els.hostVideo.setAttribute('muted', '');
+      els.hostVideo.removeAttribute('muted');
       els.hostVideo.setAttribute('playsinline', '');
+      syncLiveSoundUI();
 
       if (liveEls.connectLiveBtn) {
         liveEls.connectLiveBtn.disabled = true;
@@ -5372,9 +5484,11 @@ void main() {
         els.hostVideo.classList.add('live-stream-pos');
         els.hostVideo.classList.remove('hidden');
         els.emptyScreenHint.classList.add('hint-off');
-        els.hostVideo.muted = true;
+        els.hostVideo.muted = userManuallyMutedLive;
+        if (!els.hostVideo.muted) els.hostVideo.volume = 1;
         els.hostVideo.autoplay = true;
         els.hostVideo.playsInline = true;
+        syncLiveSoundUI();
         currentLiveUsername = rawUser;
         showLiveTopHeader(data);
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
@@ -5445,20 +5559,23 @@ void main() {
         }
 
         function safeAutoPlay(onBlocked) {
-          els.hostVideo.muted = true;
-          els.hostVideo.defaultMuted = true;
           els.hostVideo.playsInline = true;
+          if (!userManuallyMutedLive) {
+            els.hostVideo.muted = false;
+            els.hostVideo.volume = 1;
+          }
+          syncLiveSoundUI();
           return els.hostVideo.play().then(() => {
             if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
           }).catch(() => {
-            setTimeout(() => {
-              els.hostVideo.muted = true;
-              els.hostVideo.play().then(() => {
-                if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
-              }).catch(() => {
-                if (onBlocked) onBlocked();
-              });
-            }, 150);
+            // Jika kebijakan browser memblokir autoplay bersuara, mulai senyap lalu nyalakan otomatis saat ketuk layar pertama
+            els.hostVideo.muted = true;
+            syncLiveSoundUI();
+            return els.hostVideo.play().then(() => {
+              if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
+            }).catch(() => {
+              if (onBlocked) onBlocked();
+            });
           });
         }
 
@@ -5532,7 +5649,13 @@ void main() {
           }, step.timeoutMs || 12000);
 
           if (step.type === 'hls') {
-            activeHls = new Hls({ lowLatencyMode: false, enableWorker: false });
+            activeHls = new Hls({
+              lowLatencyMode: false,
+              enableWorker: true,
+              maxBufferLength: 10,
+              maxMaxBufferLength: 20,
+              liveSyncDurationCount: 3
+            });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
             activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -5553,9 +5676,12 @@ void main() {
               url: step.url
             }, {
               enableWorker: false,
-              enableStashBuffer: false,
-              stashInitialSize: 64,
-              liveBufferLatencyChasing: true
+              enableStashBuffer: true,
+              stashInitialSize: 384,
+              liveBufferLatencyChasing: false,
+              autoCleanupSourceBuffer: true,
+              autoCleanupMaxBackwardDuration: 15,
+              autoCleanupMinBackwardDuration: 8
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
@@ -5622,6 +5748,29 @@ void main() {
       });
     }
 
+    const liveSoundToggleBtn = document.getElementById('liveSoundToggleBtn');
+    const selectLiveLayoutMode = document.getElementById('selectLiveLayoutMode');
+    if (selectLiveLayoutMode) {
+      selectLiveLayoutMode.value = selectedLiveLayoutMode;
+      selectLiveLayoutMode.addEventListener('change', (e) => {
+        selectedLiveLayoutMode = e.target.value || 'auto';
+        localStorage.setItem('tiktok_live_layout_mode', selectedLiveLayoutMode);
+        lastLiveFitSignature = '';
+        applyAutoLiveVideoFit();
+      });
+    }
+    if (liveSoundToggleBtn) {
+      liveSoundToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        els.hostVideo.muted = !els.hostVideo.muted;
+        if (!els.hostVideo.muted) {
+          els.hostVideo.volume = 1;
+          els.hostVideo.play().catch(() => {});
+        }
+        userManuallyMutedLive = els.hostVideo.muted;
+        syncLiveSoundUI();
+      });
+    }
     const liveHeaderSettingsBtn = document.getElementById('liveHeaderSettingsBtn');
     const liveHeaderCloseBtn = document.getElementById('liveHeaderCloseBtn');
     const liveFollowPillBtn = document.getElementById('liveFollowPillBtn');
