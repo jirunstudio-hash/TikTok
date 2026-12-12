@@ -538,6 +538,7 @@
     /* BAR POIN PK (PINK VS BIRU + EMOJI TENGAH + TIMER) */
     #pkScoreBarWrap {
       position: absolute;
+      top: 76px;
       left: 0;
       right: 0;
       z-index: 32;
@@ -1831,11 +1832,13 @@
       els.giftFallbackVisual.classList.remove('hidden');
       els.giftFallbackVisual.classList.add('flex');
 
+      els.giftFallbackIcon.referrerPolicy = 'no-referrer';
       els.giftFallbackIcon.src = gift.icon;
       els.giftFallbackTitle.textContent = gift.name;
       const hintEl = els.giftFallbackCard.querySelector('div:last-child');
       if (hintEl && hintEl !== els.giftFallbackTitle) {
-        hintEl.style.display = gift.videoKey ? '' : 'none';
+        const isRealLive = els.phoneFrame.classList.contains('real-live-active');
+        hintEl.style.display = (!isRealLive && gift.videoKey) ? '' : 'none';
       }
 
       els.giftFallbackCard.classList.remove('fallback-gift-anim');
@@ -5227,6 +5230,18 @@ void main() {
       const displayLeft = pkState.leftScore + pkState.simBonusLeft;
       const displayRight = pkState.rightScore;
 
+      try {
+        const fRect = els.phoneFrame.getBoundingClientRect();
+        const hdr = document.getElementById('liveTopHeader');
+        if (hdr && !hdr.classList.contains('hidden')) {
+          const hRect = hdr.getBoundingClientRect();
+          if (hRect.height > 0) {
+            const headerBottomPx = Math.max(58, Math.min((fRect.height || 640) * 0.16, hRect.bottom - fRect.top));
+            wrap.style.top = `${Math.round(headerBottomPx + 8)}px`;
+          }
+        }
+      } catch {}
+
       wrap.classList.add('active');
       leftNum.textContent = formatPkScore(displayLeft);
       rightNum.textContent = formatPkScore(displayRight);
@@ -5436,13 +5451,22 @@ void main() {
           } else if (type.includes('gift')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
-            const gName = d.giftName || d.giftDetails?.giftName || d.extendedGiftInfo?.name || 'Hadiah';
+            const giftId = String(d.giftId || d.gift_id || d.giftDetails?.giftId || d.gift?.id || '').trim();
+            const rawName = d.giftName || d.giftDetails?.giftName || d.extendedGiftInfo?.name || d.gift?.name || '';
+            const catalogEntry = lookupLiveGiftCatalog(giftId, rawName);
+            const gName = rawName || catalogEntry?.name || 'Hadiah';
             const gIcon =
               d.giftPictureUrl ||
               d.giftIcon ||
               d.giftDetails?.giftImage?.urlList?.[0] ||
+              d.giftDetails?.giftImage?.url_list?.[0] ||
               d.extendedGiftInfo?.icon?.urlList?.[0] ||
               d.extendedGiftInfo?.icon?.url_list?.[0] ||
+              d.gift?.icon?.urlList?.[0] ||
+              d.gift?.icon?.url_list?.[0] ||
+              d.giftImage?.urlList?.[0] ||
+              d.giftImage?.url_list?.[0] ||
+              catalogEntry?.icon ||
               '';
             const count = Number(d.repeatCount || d.comboCount || 1);
             showRealGiftBanner(u, av, gName, gIcon, count);
@@ -5455,14 +5479,15 @@ void main() {
               const cn = g.name.toLowerCase();
               return cn === normName || normName.includes(cn) || cn.includes(normName);
             });
+            const finalIcon = gIcon || matchedCatalog?.icon || catalogEntry?.icon || '';
             if (matchedCatalog && matchedCatalog.videoKey && objectUrls[matchedCatalog.videoKey]) {
               if (els.giftOverlayContainer.style.display !== 'block' || els.giftAnimVideo.paused || els.giftAnimVideo.ended) {
                 playGiftAnimationVideo(matchedCatalog);
               }
-            } else if (gIcon || matchedCatalog?.icon) {
+            } else if (finalIcon) {
               triggerFallbackGiftVisual({
                 name: gName,
-                icon: gIcon || matchedCatalog?.icon || '',
+                icon: finalIcon,
                 videoKey: matchedCatalog?.videoKey || ''
               });
             }
@@ -6000,8 +6025,9 @@ void main() {
         }
       } else {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
+        const isPkMode = modeInfo.id === 'pk' || liveDetectedHints.hasPK;
         const renderedH = frameW / aspect;
-        const targetTopPx = headerBottomPx + 28;
+        const targetTopPx = isPkMode ? (headerBottomPx + 36) : (headerBottomPx + 20);
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
@@ -6016,10 +6042,9 @@ void main() {
 
         const pkWrap = document.getElementById('pkScoreBarWrap');
         if (pkWrap) {
-          if (modeInfo.id === 'pk' || liveDetectedHints.hasPK) {
+          if (isPkMode) {
             pkState.active = true;
-            const barTopPx = Math.max(headerBottomPx + 6, videoTopPx + contentStartPx - 18);
-            pkWrap.style.top = `${Math.round(barTopPx)}px`;
+            pkWrap.style.top = `${Math.round(headerBottomPx + 8)}px`;
           } else {
             pkState.active = false;
           }
@@ -6266,6 +6291,7 @@ void main() {
         currentLiveUsername = rawUser;
         showLiveTopHeader(data);
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
+        ensureLiveGiftCatalogLoaded(backendUrl);
         connectRealLiveEvents(backendUrl, rawUser, data);
         if (Array.isArray(data.comments || data.recentComments || data.messages)) {
           handleLiveEventPayload(data.comments || data.recentComments || data.messages);
