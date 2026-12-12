@@ -5443,50 +5443,57 @@ void main() {
         currentLiveMeta.detectedTikTokMode = modeInfo;
       }
 
-      // Hitung batas bawah header nama host agar kotak tamu naik pas di bawah nama host
-      let headerBottomFrac = 0.105;
+      const fRect = els.phoneFrame.getBoundingClientRect();
+      const frameW = fRect.width || 360;
+      const frameH = fRect.height || 640;
+
+      // Hitung batas bawah kotak nama host (#liveTopHeader) dalam piksel
+      let headerBottomPx = 70;
       try {
         const hdr = document.getElementById('liveTopHeader');
         if (hdr && !hdr.classList.contains('hidden')) {
-          const fRect = els.phoneFrame.getBoundingClientRect();
           const hRect = hdr.getBoundingClientRect();
-          if (fRect.height > 0 && hRect.height > 0) {
-            headerBottomFrac = Math.min(0.16, Math.max(0.08, (hRect.bottom - fRect.top + 6) / fRect.height));
+          if (hRect.height > 0) {
+            headerBottomPx = Math.max(48, Math.min(frameH * 0.16, hRect.bottom - fRect.top));
           }
         }
       } catch {}
 
-      const topGapFrac = (modeInfo.id !== '1' && cachedVisualHint.topContentFrac > headerBottomFrac + 0.025)
-        ? Math.min(0.18, cachedVisualHint.topContentFrac - headerBottomFrac)
-        : 0;
-      const shiftUpPct = Math.round(topGapFrac * 100);
-
-      const sig = `${vw}x${vh}|${modeInfo.id}|${shiftUpPct}`;
+      const isSoloFullscreen = modeInfo.id === '1' && aspect < 0.65;
+      const topContentFrac = cachedVisualHint.topContentFrac || 0;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
-      els.hostVideo.style.top = '0';
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
-      els.hostVideo.style.height = '100%';
       els.hostVideo.style.maxHeight = 'none';
 
-      // Aturan penyesuaian berdasarkan rasio stream + posisi kotak tamu agar pas di bawah nama host:
-      // - Potret (aspect < 0.85): penuh 100% kiri-kanan, naikkan ke atas pas di bawah header nama host bila ada jeda hitam atas
-      // - Kotak/PK/Landscape (aspect >= 0.85): contain penuh lebar tanpa gepeng & tidak terpotong samping
-      const useContain = aspect >= 0.85;
-      if (!useContain) {
-        els.hostVideo.style.objectFit = 'fill';
+      if (isSoloFullscreen) {
+        // Mode 1 (Live Kamera Solo): penuh layar HP tanpa lonjong (proporsi asli terjaga)
+        els.hostVideo.style.top = '0';
+        els.hostVideo.style.height = '100%';
+        els.hostVideo.style.objectFit = 'cover';
         els.hostVideo.style.objectPosition = 'center center';
-        els.hostVideo.style.transform = shiftUpPct > 0
-          ? `translate3d(0, -${shiftUpPct}%, 0)`
-          : 'translateZ(0)';
+        els.hostVideo.style.transform = 'translateZ(0)';
       } else {
+        // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
+        // Pertahankan rasio 1:1 asli (height: auto) agar kotak penonton sama sisi (tidak lonjong!)
+        // dan posisikan tepi atas kotak host/tamu pas di bawah kotak nama host (+10px ruang napas)
+        const renderedH = frameW / aspect;
+        const targetTopPx = headerBottomPx + 10;
+        const contentStartPx = topContentFrac * renderedH;
+        let videoTopPx = targetTopPx - contentStartPx;
+
+        // Batasi agar tidak pernah naik terlalu atas menabrak kotak nama host
+        const maxShiftUp = Math.min(renderedH * 0.15, Math.max(0, contentStartPx - targetTopPx));
+        videoTopPx = Math.max(-maxShiftUp, Math.min(targetTopPx, videoTopPx));
+
+        els.hostVideo.style.top = `${videoTopPx.toFixed(1)}px`;
+        els.hostVideo.style.height = `${renderedH.toFixed(1)}px`;
         els.hostVideo.style.objectFit = 'contain';
-        els.hostVideo.style.objectPosition = modeInfo.pos || 'center 18%';
-        els.hostVideo.style.transform = shiftUpPct > 0
-          ? `translate3d(0, -${Math.min(10, shiftUpPct)}%, 0)`
-          : 'translateZ(0)';
+        els.hostVideo.style.objectPosition = 'center top';
+        els.hostVideo.style.transform = 'translateZ(0)';
       }
 
       const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
