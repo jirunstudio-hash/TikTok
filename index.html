@@ -5136,6 +5136,79 @@ void main() {
     let liveWsRetryCount = 0;
     let liveWsRetryTimer = null;
 
+    const pkState = {
+      active: false,
+      leftScore: 0,
+      rightScore: 0,
+      simBonusLeft: 0,
+      hostUserId: '',
+      endTimeMs: 0,
+      timerInterval: null
+    };
+
+    function formatPkScore(n) {
+      return Math.max(0, Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function updatePkBarUI() {
+      const wrap = document.getElementById('pkScoreBarWrap');
+      const leftBar = document.getElementById('pkBarLeft');
+      const leftNum = document.getElementById('pkScoreLeft');
+      const rightNum = document.getElementById('pkScoreRight');
+      const emoji = document.getElementById('pkDividerEmoji');
+      if (!wrap || !leftBar || !leftNum || !rightNum || !emoji) return;
+
+      if (!pkState.active || !els.phoneFrame.classList.contains('real-live-active')) {
+        wrap.classList.remove('active');
+        return;
+      }
+
+      const displayLeft = pkState.leftScore + pkState.simBonusLeft;
+      const displayRight = pkState.rightScore;
+
+      wrap.classList.add('active');
+      leftNum.textContent = formatPkScore(displayLeft);
+      rightNum.textContent = formatPkScore(displayRight);
+
+      const total = displayLeft + displayRight;
+      const leftPct = total > 0
+        ? Math.max(14, Math.min(86, (displayLeft / total) * 100))
+        : 50;
+
+      leftBar.style.width = `${leftPct.toFixed(1)}%`;
+      emoji.style.left = `${leftPct.toFixed(1)}%`;
+    }
+
+    function startPkCountdown(durationSec = 300, startTimeMs = Date.now()) {
+      clearInterval(pkState.timerInterval);
+      pkState.endTimeMs = startTimeMs + durationSec * 1000;
+
+      const tick = () => {
+        const timerEl = document.getElementById('pkTimerPill');
+        if (!timerEl || !pkState.active) {
+          clearInterval(pkState.timerInterval);
+          return;
+        }
+        const remSec = Math.max(0, Math.floor((pkState.endTimeMs - Date.now()) / 1000));
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        timerEl.textContent = `PK ${mm}:${ss}`;
+      };
+
+      tick();
+      pkState.timerInterval = setInterval(tick, 1000);
+    }
+
+    function resetPkState() {
+      pkState.active = false;
+      pkState.leftScore = 0;
+      pkState.rightScore = 0;
+      pkState.simBonusLeft = 0;
+      pkState.hostUserId = '';
+      clearInterval(pkState.timerInterval);
+      updatePkBarUI();
+    }
+
     function handleLiveEventPayload(rawData) {
       try {
         const payload = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
