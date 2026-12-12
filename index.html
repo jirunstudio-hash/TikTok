@@ -572,14 +572,13 @@
     .pk-bar-left {
       position: relative;
       height: 100%;
-      background: linear-gradient(90deg, #ff1b51 0%, #fe2c55 75%, #ff5784 100%);
+      background: linear-gradient(90deg, #ff2e63 0%, #ff1483 100%);
       display: flex;
       align-items: center;
       justify-content: flex-start;
       padding-left: 9px;
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
       z-index: 2;
     }
 
@@ -587,8 +586,7 @@
       position: relative;
       height: 100%;
       flex: 1;
-      margin-left: -7px;
-      background: linear-gradient(90deg, #27c0ff 0%, #0095ff 35%, #006eff 100%);
+      background: linear-gradient(90deg, #00b8ff 0%, #26c6ff 100%);
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -5820,15 +5818,29 @@ void main() {
 
               const extractTopGifters = (entry) => {
                 const groups = Array.isArray(entry?.battleGroups) ? entry.battleGroups : [];
+                const seen = new Set();
                 const gifters = [];
                 groups.forEach((g) => {
+                  const gPts = Number(g?.points || 0);
                   const users = Array.isArray(g?.users) ? g.users : (g?.user ? [g.user] : []);
                   users.forEach((u) => {
-                    const av = u?.avatarThumb?.urlList?.[0] || u?.avatarThumb?.url_list?.[0] || u?.profilePictureUrl || '';
+                    const uid = String(u?.userId || u?.user_id || u?.id || u?.uniqueId || u?.nickname || '');
+                    if (uid && seen.has(uid)) return;
+                    if (uid) seen.add(uid);
+                    const av =
+                      u?.avatarThumb?.urlList?.[0] ||
+                      u?.avatarThumb?.url_list?.[0] ||
+                      u?.avatarMedium?.urlList?.[0] ||
+                      u?.avatarMedium?.url_list?.[0] ||
+                      u?.profilePictureUrl ||
+                      u?.profilePicture?.urls?.[0] ||
+                      '';
                     const nm = u?.nickname || u?.uniqueId || '';
-                    if (av || nm) gifters.push({ name: nm, avatar: av });
+                    const pts = Number(u?.score || u?.points || gPts || 0);
+                    if (av || nm) gifters.push({ name: nm, avatar: av, points: pts });
                   });
                 });
+                gifters.sort((a, b) => b.points - a.points);
                 return gifters.slice(0, 3);
               };
 
@@ -5839,9 +5851,17 @@ void main() {
               const rg = extractTopGifters(entries[rightIdx]);
               if (lg.length > 0) pkState.leftGifters = lg;
               if (rg.length > 0) pkState.rightGifters = rg;
+
+              const leftWinEntry = entries[leftIdx]?.winCount ?? entries[leftIdx]?.comboCount;
+              const rightWinEntry = entries[rightIdx]?.winCount ?? entries[rightIdx]?.comboCount;
+              if (leftWinEntry !== undefined) pkState.leftWinStreak = Number(leftWinEntry) || 0;
+              if (rightWinEntry !== undefined) pkState.rightWinStreak = Number(rightWinEntry) || 0;
+
               const remTimeSec = Number(d?.leftTime || d?.remainingTime || d?.battleSetting?.leftTime || 0);
-              if (remTimeSec > 0 && !pkState.timerInterval) {
+              if (remTimeSec > 0) {
                 startPkCountdown(remTimeSec, Date.now());
+              } else if (d?.battleSetting?.duration && d?.battleSetting?.startTimeMs && !pkState.timerInterval) {
+                startPkCountdown(d.battleSetting.duration, d.battleSetting.startTimeMs);
               }
               liveDetectedHints.hasPK = true;
               liveDetectedHints.lastUpdated = Date.now();
@@ -5872,18 +5892,30 @@ void main() {
               if (opponentUser) {
                 pkState.opponentName = opponentUser?.nickname || opponentUser?.user?.nickname || opponentUser?.uniqueId || opponentUser?.user?.uniqueId || pkState.opponentName;
               }
+              const oppId = String(opponentUser?.userId || opponentUser?.user?.userId || '');
               const combos = d?.battleCombos || d?.anchorInfo || {};
-              if (combos && typeof combos === 'object') {
-                const leftCombo = combos[pkState.hostUserId]?.comboCount ?? combos[pkState.hostUserId]?.winCount;
-                const oppId = String(opponentUser?.userId || opponentUser?.user?.userId || '');
-                const rightCombo = oppId ? (combos[oppId]?.comboCount ?? combos[oppId]?.winCount) : undefined;
-                if (leftCombo !== undefined) pkState.leftWinStreak = Number(leftCombo) || 0;
-                if (rightCombo !== undefined) pkState.rightWinStreak = Number(rightCombo) || 0;
-              }
+              const readComboFor = (id, userObj) => {
+                if (Array.isArray(combos)) {
+                  const found = combos.find((c) => String(c?.userId || c?.anchorId || '') === String(id));
+                  if (found) return found.comboCount ?? found.winCount ?? found.comboStatus;
+                } else if (combos && typeof combos === 'object' && id && combos[id]) {
+                  return combos[id].comboCount ?? combos[id].winCount ?? combos[id].comboStatus;
+                }
+                return userObj?.comboCount ?? userObj?.winCount;
+              };
+              const leftCombo = readComboFor(pkState.hostUserId, matchedHost);
+              const rightCombo = readComboFor(oppId, opponentUser);
+              if (leftCombo !== undefined) pkState.leftWinStreak = Number(leftCombo) || 0;
+              if (rightCombo !== undefined) pkState.rightWinStreak = Number(rightCombo) || 0;
 
-              const dur = Number(d?.battleSetting?.duration) || 300;
-              const startMs = Number(d?.battleSetting?.startTimeMs) || Date.now();
-              startPkCountdown(dur, startMs);
+              const leftTimeSec = Number(d?.battleSetting?.leftTime || d?.leftTime || d?.remainingTime || 0);
+              if (leftTimeSec > 0) {
+                startPkCountdown(leftTimeSec, Date.now());
+              } else {
+                const dur = Number(d?.battleSetting?.duration) || 300;
+                const startMs = Number(d?.battleSetting?.startTimeMs) || Date.now();
+                startPkCountdown(dur, startMs);
+              }
               updatePkBarUI();
             }
             liveDetectedHints.lastUpdated = Date.now();
@@ -6551,11 +6583,15 @@ void main() {
         const hostBoxBottomPx = videoTopPx + (bottomContentFrac * renderedH);
         const bottomHud = document.getElementById('pkBottomHud');
         if (bottomHud) {
-          bottomHud.style.top = `${Math.round(Math.max(headerBottomPx + 80, hostBoxBottomPx - 46))}px`;
+          const hasOpp = Boolean(pkState.opponentName);
+          // Jika ada pill nama lawan, posisikan 22px di atas tepi bawah kotak agar strip top 1-2-3 tepat berada di bawah kotak host
+          const offsetAboveBox = hasOpp ? 22 : -2;
+          bottomHud.style.top = `${Math.round(Math.max(headerBottomPx + 80, hostBoxBottomPx - offsetAboveBox))}px`;
         }
         if (els.joinFeedContainer) {
+          const extraForGifters = (isPkMode && (pkState.leftGifters.length > 0 || pkState.rightGifters.length > 0)) ? 34 : 0;
           const minTopFor30Pct = frameH - 24 - (frameH * 0.30);
-          const safeFeedTopPx = Math.min(frameH * 0.76, Math.max(hostBoxBottomPx + 8, minTopFor30Pct, frameH * 0.66));
+          const safeFeedTopPx = Math.min(frameH * 0.78, Math.max(hostBoxBottomPx + 8 + extraForGifters, minTopFor30Pct, frameH * 0.66));
           els.joinFeedContainer.style.top = `${Math.round(safeFeedTopPx)}px`;
           els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
         }
