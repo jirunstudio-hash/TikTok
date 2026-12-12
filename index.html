@@ -4918,6 +4918,9 @@ void main() {
             const viewEl = document.getElementById('liveViewerPill');
             if (viewEl) viewEl.textContent = formatCompactNumber(newViewers);
           }
+          if (d?.battle || d?.pk || d?.battleSetting || d?.armies || d?.battleItems || d?.leftScore !== undefined) {
+            parsePkBattleData('linkmicarmies', d.battle || d.pk || d);
+          }
         } catch {}
       }, 5000);
     }
@@ -5024,9 +5027,7 @@ void main() {
       const overlay = document.getElementById('pkScoreBarOverlay');
       if (!overlay) return;
       const isPkMode = pkState.active || liveDetectedHints.hasPK || currentTikTokModeInfo?.id === 'pk';
-      // Jika video stream sudah menampilkan bar PK asli di layar dan data skor WS belum masuk, jangan tutupi angka asli dengan 0 vs 0
-      const shouldRenderOverlay = isPkMode && (pkState.hasRealScores || !cachedVisualHint.hasPkBarVisual);
-      const isPkVisible = els.phoneFrame.classList.contains('real-live-active') && shouldRenderOverlay;
+      const isPkVisible = els.phoneFrame.classList.contains('real-live-active') && isPkMode;
       if (!isPkVisible) {
         overlay.classList.add('hidden');
         overlay.classList.remove('flex');
@@ -5330,9 +5331,13 @@ void main() {
           const sse = new EventSource(`${backendUrl}/api/events?username=${encodeURIComponent(username)}`);
           activeLiveEventSource = sse;
           sse.onmessage = (ev) => handleLiveEventPayload(ev.data);
-          sse.addEventListener('chat', (ev) => handleLiveEventPayload({ type: 'chat', data: JSON.parse(ev.data) }));
-          sse.addEventListener('member', (ev) => handleLiveEventPayload({ type: 'member', data: JSON.parse(ev.data) }));
-          sse.addEventListener('join', (ev) => handleLiveEventPayload({ type: 'join', data: JSON.parse(ev.data) }));
+          ['chat', 'member', 'join', 'like', 'gift', 'roomUser', 'linkMicBattle', 'linkMicArmies', 'linkmicbattle', 'linkmicarmies', 'battle', 'armies'].forEach((evName) => {
+            sse.addEventListener(evName, (ev) => {
+              try {
+                handleLiveEventPayload({ type: evName, data: JSON.parse(ev.data) });
+              } catch {}
+            });
+          });
           sse.onerror = () => {
             try { sse.close(); } catch {}
             activeLiveEventSource = null;
