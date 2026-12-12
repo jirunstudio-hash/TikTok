@@ -5792,16 +5792,18 @@ void main() {
           els.joinFeedContainer.style.top = `${Math.round(frameH * 0.68)}px`;
           els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
         }
+        if (pkState.active && !liveDetectedHints.hasPK) {
+          resetPkState();
+        } else {
+          updatePkBarUI();
+        }
       } else {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
-        // Pertahankan rasio 1:1 asli (height: auto) agar kotak penonton sama sisi (tidak lonjong!)
-        // dan posisikan tepi atas kotak host/tamu sedikit lebih turun di bawah kotak nama host (+28px ruang napas)
         const renderedH = frameW / aspect;
         const targetTopPx = headerBottomPx + 28;
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
-        // Batasi agar tidak pernah naik terlalu atas menabrak kotak nama host
         const maxShiftUp = Math.min(renderedH * 0.15, Math.max(0, contentStartPx - targetTopPx));
         videoTopPx = Math.max(-maxShiftUp, Math.min(targetTopPx, videoTopPx));
 
@@ -5811,6 +5813,18 @@ void main() {
         els.hostVideo.style.objectPosition = 'center top';
         els.hostVideo.style.transform = 'translateZ(0)';
 
+        const pkWrap = document.getElementById('pkScoreBarWrap');
+        if (pkWrap) {
+          if (modeInfo.id === 'pk' || liveDetectedHints.hasPK) {
+            pkState.active = true;
+            const barTopPx = Math.max(headerBottomPx + 6, videoTopPx + contentStartPx - 18);
+            pkWrap.style.top = `${Math.round(barTopPx)}px`;
+          } else {
+            pkState.active = false;
+          }
+          updatePkBarUI();
+        }
+
         if (els.joinFeedContainer) {
           const hostBoxBottomPx = videoTopPx + (bottomContentFrac * renderedH);
           const minTopFor30Pct = frameH - 24 - (frameH * 0.30);
@@ -5819,7 +5833,6 @@ void main() {
           els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
         }
       }
-
       const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
       if (liveEls.liveStreamStatus && currentLiveUsername) {
         liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • ${labelText}`;
