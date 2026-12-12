@@ -793,44 +793,8 @@
     <!-- LAYER 3.4: Feed Penonton Bergabung (50% Tengah ke Bawah, Muncul Bawah ke Atas) -->
     <div id="joinFeedContainer" class="join-feed-container" aria-live="polite"></div>
 
-    <!-- LAYER 3.5: Banner Pengirim Hadiah Kiri-Tengah (Muncul 3 Detik Lalu Hilang) -->
-    <div id="giftBannerContainer" class="absolute left-5 top-[55%] z-30 pointer-events-none hidden transition-opacity duration-200 flex items-center gap-1.5">
-      <div
-        id="giftBannerCard"
-        class="gift-banner-enter flex items-center rounded-full border border-white/10 shadow-xl gap-2"
-        style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(4px); padding: 3px 10px 3px 3px;"
-      >
-        <div class="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center">
-          <img id="senderAvatarImg" src="" alt="Pengirim" class="w-full h-full object-cover hidden" />
-          <div id="senderAvatarFallback" class="w-full h-full bg-gradient-to-b from-zinc-700 to-zinc-950 flex items-center justify-center text-white/80">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-            </svg>
-          </div>
-        </div>
-
-        <div class="min-w-0 pr-0.5 leading-tight">
-          <div id="displaySenderName" class="text-[12px] font-bold text-white truncate max-w-[136px] tracking-tight">
-            JEK 0909
-          </div>
-          <div id="displayGiftActionText" class="text-[10.5px] font-medium text-white/85 truncate max-w-[150px] mt-[1px]">
-            mengirim Singa
-          </div>
-        </div>
-
-        <div class="w-9 h-9 flex items-center justify-center shrink-0">
-          <img id="bannerGiftImg" src="" alt="" class="w-9 h-9 object-contain drop-shadow-md hidden" />
-          <span id="bannerGiftEmoji" class="text-2xl leading-none hidden">🌹</span>
-        </div>
-      </div>
-      <div
-        id="bannerComboCount"
-        class="hidden text-[24px] font-black italic text-white leading-none tracking-tight select-none"
-        style="text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9);"
-      >
-        x1
-      </div>
-    </div>
+    <!-- LAYER 3.5: Tumpukan Banner Pengirim Hadiah Kiri (Maks 3 Sekaligus ke Bawah) -->
+    <div id="giftBannerContainer" class="absolute left-3 top-[44%] z-30 pointer-events-none flex flex-col gap-1 items-start"></div>
 
     <!-- LAYER 4: Tombol Bulat Merah "Combo" Kanan Bawah -->
     <div id="comboButtonContainer" class="absolute right-[18px] bottom-[76px] z-30 hidden">
@@ -1630,17 +1594,11 @@
           els.hostVideo.volume = 1;
           syncLiveSoundUI();
         }
-        liveLikeTotal = (Number(liveLikeTotal) || 0) + 1;
-        const likeEl = document.getElementById('liveLikeCount');
-        if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
       }
-      appSettings.likeCount = (parseInt(appSettings.likeCount, 10) || 0) + 1;
-      if (els.displayLikeCount) els.displayLikeCount.textContent = appSettings.likeCount;
-      if (els.topBarLikeCount) els.topBarLikeCount.textContent = appSettings.likeCount;
-      localStorage.setItem('tiktok_live_sim_settings', JSON.stringify(appSettings));
 
       els.emptyScreenHint.classList.add('hint-off');
 
+      // Tap-tap hanya memunculkan efek hati di layar tanpa menambah angka like
       spawnFloatingHeart(e.clientX, e.clientY);
     });
     /*************************************************************************
@@ -1768,11 +1726,166 @@
       els.comboCounterPill.classList.add('combo-badge-pop');
     }
 
+    const activeGiftBanners = new Map();
+
     function hideSenderBannerNow() {
       clearTimeout(bannerFadeTimeout);
       clearTimeout(bannerHideTimeout);
-      els.giftBannerContainer.classList.add('hidden');
-      els.giftBannerContainer.classList.remove('opacity-0');
+      activeGiftBanners.forEach((entry) => {
+        clearTimeout(entry.fadeTimer);
+        clearTimeout(entry.hideTimer);
+        if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+      });
+      activeGiftBanners.clear();
+      if (els.giftBannerContainer) els.giftBannerContainer.innerHTML = '';
+    }
+
+    function showStackedGiftBanner({ key, senderName, senderAvatar, giftName, giftIcon, giftIconType = 'img', comboCount = 1 }) {
+      const container = els.giftBannerContainer;
+      if (!container) return;
+
+      const safeKey = String(key || `${String(senderName || '').toLowerCase()}|${String(giftName || '').toLowerCase()}`);
+      const countNum = Math.max(1, Number(comboCount) || 1);
+      const isRealLive = els.phoneFrame.classList.contains('real-live-active');
+      let entry = activeGiftBanners.get(safeKey);
+
+      if (entry && entry.el && entry.el.isConnected) {
+        clearTimeout(entry.fadeTimer);
+        clearTimeout(entry.hideTimer);
+        entry.el.classList.remove('opacity-0');
+        entry.updatedAt = Date.now();
+        if (entry.countEl) {
+          entry.countEl.textContent = `x${countNum}`;
+          entry.countEl.classList.remove('banner-combo-pop');
+          void entry.countEl.offsetWidth;
+          entry.countEl.classList.add('banner-combo-pop');
+        }
+        // Pertahankan foto avatar & ikon gift yang sudah ada agar tidak bug tertukar dengan pengirim lain
+        if (senderAvatar && !entry.hasAvatar && entry.avatarImg) {
+          entry.avatarImg.src = senderAvatar;
+          entry.avatarImg.referrerPolicy = 'no-referrer';
+          entry.avatarImg.classList.remove('hidden');
+          if (entry.avatarFallback) entry.avatarFallback.classList.add('hidden');
+          entry.hasAvatar = true;
+        }
+      } else {
+        // Maksimal 3 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
+        while (activeGiftBanners.size >= 3) {
+          let oldestKey = null;
+          let oldestTime = Infinity;
+          for (const [k, v] of activeGiftBanners.entries()) {
+            if (v.updatedAt < oldestTime) {
+              oldestTime = v.updatedAt;
+              oldestKey = k;
+            }
+          }
+          if (oldestKey === null) break;
+          const oldEntry = activeGiftBanners.get(oldestKey);
+          clearTimeout(oldEntry.fadeTimer);
+          clearTimeout(oldEntry.hideTimer);
+          if (oldEntry.el && oldEntry.el.parentNode) oldEntry.el.parentNode.removeChild(oldEntry.el);
+          activeGiftBanners.delete(oldestKey);
+        }
+
+        const rowWrap = document.createElement('div');
+        rowWrap.className = 'flex items-center gap-1 transition-opacity duration-200';
+
+        const card = document.createElement('div');
+        card.className = 'gift-banner-enter flex items-center rounded-full border border-white/10 shadow-lg gap-1.5';
+        card.style.background = isRealLive ? 'rgba(0, 0, 0, 0.62)' : 'rgba(0, 0, 0, 0.48)';
+        if (!isRealLive) card.style.backdropFilter = 'blur(4px)';
+        card.style.padding = '2px 7px 2px 2px';
+
+        const avatarBox = document.createElement('div');
+        avatarBox.className = 'w-7 h-7 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center';
+
+        const avImg = document.createElement('img');
+        avImg.alt = senderName || 'Pengirim';
+        avImg.className = 'w-full h-full object-cover hidden';
+        avImg.referrerPolicy = 'no-referrer';
+
+        const avFallback = document.createElement('div');
+        avFallback.className = 'w-full h-full bg-gradient-to-b from-zinc-700 to-zinc-950 flex items-center justify-center text-white/80';
+        avFallback.innerHTML = '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>';
+
+        let hasAvatar = false;
+        if (senderAvatar) {
+          avImg.src = senderAvatar;
+          avImg.classList.remove('hidden');
+          avFallback.classList.add('hidden');
+          hasAvatar = true;
+          avImg.onerror = () => {
+            avImg.classList.add('hidden');
+            avFallback.classList.remove('hidden');
+          };
+        }
+        avatarBox.appendChild(avImg);
+        avatarBox.appendChild(avFallback);
+
+        const textCol = document.createElement('div');
+        textCol.className = 'min-w-0 pr-0.5 leading-tight';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'text-[10.5px] font-bold text-white truncate max-w-[96px] tracking-tight';
+        nameEl.textContent = senderName || 'Penonton';
+
+        const actionEl = document.createElement('div');
+        actionEl.className = 'text-[9px] font-medium text-white/85 truncate max-w-[100px]';
+        actionEl.textContent = formatSentGiftText(giftName || 'Gift');
+
+        textCol.appendChild(nameEl);
+        textCol.appendChild(actionEl);
+
+        const giftBox = document.createElement('div');
+        giftBox.className = 'w-7 h-7 flex items-center justify-center shrink-0';
+        if (giftIcon && giftIconType !== 'emoji') {
+          const gImg = document.createElement('img');
+          gImg.src = giftIcon;
+          gImg.referrerPolicy = 'no-referrer';
+          gImg.alt = giftName || '';
+          gImg.className = 'w-7 h-7 object-contain drop-shadow-md';
+          giftBox.appendChild(gImg);
+        } else {
+          const gEm = document.createElement('span');
+          gEm.className = 'text-lg leading-none';
+          gEm.textContent = giftIcon || '🎁';
+          giftBox.appendChild(gEm);
+        }
+
+        card.appendChild(avatarBox);
+        card.appendChild(textCol);
+        card.appendChild(giftBox);
+
+        const countEl = document.createElement('div');
+        countEl.className = 'banner-combo-pop text-[16px] font-black italic text-white leading-none tracking-tight select-none';
+        countEl.style.textShadow = '0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)';
+        countEl.textContent = `x${countNum}`;
+
+        rowWrap.appendChild(card);
+        rowWrap.appendChild(countEl);
+        container.appendChild(rowWrap);
+
+        entry = {
+          el: rowWrap,
+          countEl,
+          avatarImg: avImg,
+          avatarFallback: avFallback,
+          hasAvatar,
+          updatedAt: Date.now(),
+          fadeTimer: null,
+          hideTimer: null
+        };
+        activeGiftBanners.set(safeKey, entry);
+      }
+
+      entry.fadeTimer = setTimeout(() => {
+        if (entry.el) entry.el.classList.add('opacity-0');
+      }, Math.max(0, BANNER_DURATION_MS - 200));
+
+      entry.hideTimer = setTimeout(() => {
+        if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+        if (activeGiftBanners.get(safeKey) === entry) activeGiftBanners.delete(safeKey);
+      }, BANNER_DURATION_MS);
     }
 
     function triggerGiftSend(gift) {
@@ -1796,44 +1909,15 @@
       }
 
       const senderName = appSettings.senderName || 'JEK 0909';
-      els.displaySenderName.textContent = senderName;
-      els.displayGiftActionText.textContent = formatSentGiftText(gift.bannerText || gift.name);
-
-      if (gift.iconType === 'img') {
-        els.bannerGiftImg.src = gift.icon;
-        els.bannerGiftImg.classList.remove('hidden');
-        els.bannerGiftEmoji.classList.add('hidden');
-      } else {
-        els.bannerGiftEmoji.textContent = gift.icon;
-        els.bannerGiftEmoji.classList.remove('hidden');
-        els.bannerGiftImg.classList.add('hidden');
-      }
-
-      if (els.bannerComboCount) {
-        els.bannerComboCount.textContent = `x${comboCount}`;
-        els.bannerComboCount.classList.remove('hidden', 'banner-combo-pop');
-        void els.bannerComboCount.offsetWidth;
-        els.bannerComboCount.classList.add('banner-combo-pop');
-      }
-
-      // Saat animasi baru atau kombo berlanjut: tampilkan/perpanjang banner 3 detik lalu hilang
-      clearTimeout(bannerFadeTimeout);
-      clearTimeout(bannerHideTimeout);
-      els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
-      if (!isContinuingCombo) {
-        els.giftBannerCard.classList.remove('gift-banner-enter');
-        void els.giftBannerCard.offsetWidth;
-        els.giftBannerCard.classList.add('gift-banner-enter');
-      }
-
-      bannerFadeTimeout = setTimeout(() => {
-        els.giftBannerContainer.classList.add('opacity-0');
-      }, Math.max(0, BANNER_DURATION_MS - 200));
-
-      bannerHideTimeout = setTimeout(() => {
-        els.giftBannerContainer.classList.add('hidden');
-        els.giftBannerContainer.classList.remove('opacity-0');
-      }, BANNER_DURATION_MS);
+      showStackedGiftBanner({
+        key: `self|${senderName.toLowerCase()}|${gift.id}`,
+        senderName,
+        senderAvatar: objectUrls.sender_avatar || '',
+        giftName: gift.bannerText || gift.name,
+        giftIcon: gift.icon,
+        giftIconType: gift.iconType || 'img',
+        comboCount
+      });
 
       recordOrUpdateGiftHistory(gift, comboCount, isContinuingCombo);
       updateComboCounterBadge(comboCount);
@@ -2841,13 +2925,17 @@ void main() {
       } else if (key === 'sender_avatar') {
         if (blob) {
           objectUrls.sender_avatar = URL.createObjectURL(blob);
-          els.senderAvatarImg.src = objectUrls.sender_avatar;
-          els.senderAvatarImg.classList.remove('hidden');
-          els.senderAvatarFallback.classList.add('hidden');
+          if (els.senderAvatarImg) {
+            els.senderAvatarImg.src = objectUrls.sender_avatar;
+            els.senderAvatarImg.classList.remove('hidden');
+          }
+          if (els.senderAvatarFallback) els.senderAvatarFallback.classList.add('hidden');
         } else {
-          els.senderAvatarImg.src = '';
-          els.senderAvatarImg.classList.add('hidden');
-          els.senderAvatarFallback.classList.remove('hidden');
+          if (els.senderAvatarImg) {
+            els.senderAvatarImg.src = '';
+            els.senderAvatarImg.classList.add('hidden');
+          }
+          if (els.senderAvatarFallback) els.senderAvatarFallback.classList.remove('hidden');
         }
       }
     }
@@ -5012,56 +5100,16 @@ void main() {
       }
     }
 
-    function showRealGiftBanner(senderName, senderAvatar, giftName, giftIconUrl, repeatCount) {
-      if (!els.giftBannerContainer || !els.giftBannerCard) return;
-
-      els.displaySenderName.textContent = senderName || 'Penonton';
-      els.displayGiftActionText.textContent = formatSentGiftText(giftName || 'Gift');
-
-      if (els.bannerComboCount) {
-        const countNum = Math.max(1, Number(repeatCount) || 1);
-        els.bannerComboCount.textContent = `x${countNum}`;
-        els.bannerComboCount.classList.remove('hidden', 'banner-combo-pop');
-        void els.bannerComboCount.offsetWidth;
-        els.bannerComboCount.classList.add('banner-combo-pop');
-      }
-
-      if (senderAvatar) {
-        els.senderAvatarImg.src = senderAvatar;
-        els.senderAvatarImg.referrerPolicy = 'no-referrer';
-        els.senderAvatarImg.classList.remove('hidden');
-        els.senderAvatarFallback.classList.add('hidden');
-      } else {
-        els.senderAvatarImg.classList.add('hidden');
-        els.senderAvatarFallback.classList.remove('hidden');
-      }
-
-      if (giftIconUrl) {
-        els.bannerGiftImg.src = giftIconUrl;
-        els.bannerGiftImg.referrerPolicy = 'no-referrer';
-        els.bannerGiftImg.classList.remove('hidden');
-        els.bannerGiftEmoji.classList.add('hidden');
-      } else {
-        els.bannerGiftEmoji.textContent = '🎁';
-        els.bannerGiftEmoji.classList.remove('hidden');
-        els.bannerGiftImg.classList.add('hidden');
-      }
-
-      clearTimeout(bannerFadeTimeout);
-      clearTimeout(bannerHideTimeout);
-      els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
-      els.giftBannerCard.classList.remove('gift-banner-enter');
-      void els.giftBannerCard.offsetWidth;
-      els.giftBannerCard.classList.add('gift-banner-enter');
-
-      bannerFadeTimeout = setTimeout(() => {
-        els.giftBannerContainer.classList.add('opacity-0');
-      }, Math.max(0, BANNER_DURATION_MS - 200));
-
-      bannerHideTimeout = setTimeout(() => {
-        els.giftBannerContainer.classList.add('hidden');
-        els.giftBannerContainer.classList.remove('opacity-0');
-      }, BANNER_DURATION_MS);
+    function showRealGiftBanner(senderName, senderAvatar, giftName, giftIconUrl, repeatCount, comboKey = '') {
+      showStackedGiftBanner({
+        key: comboKey || `viewer|${String(senderName || '').toLowerCase()}|${String(giftName || '').toLowerCase()}`,
+        senderName: senderName || 'Penonton',
+        senderAvatar: senderAvatar || '',
+        giftName: giftName || 'Gift',
+        giftIcon: giftIconUrl || '🎁',
+        giftIconType: giftIconUrl ? 'img' : 'emoji',
+        comboCount: repeatCount || 1
+      });
     }
 
     const activeRealGiftRows = new Map();
@@ -5493,11 +5541,19 @@ void main() {
                 return 0;
               };
 
+              const targetHostId = String(
+                pkState.hostUserId ||
+                currentLiveMeta?.hostUserId ||
+                currentLiveMeta?.ownerId ||
+                currentLiveMeta?.userId ||
+                ''
+              );
               let leftIdx = 0;
-              if (pkState.hostUserId) {
-                const found = entries.findIndex(
-                  (e) => String(e.hostUserId || e.userId || '') === String(pkState.hostUserId)
-                );
+              if (targetHostId) {
+                const found = entries.findIndex((e) => {
+                  const eid = String(e.hostUserId || e.userId || e.battleUser?.userId || e.user?.userId || '');
+                  return eid === targetHostId;
+                });
                 if (found !== -1) leftIdx = found;
               }
               const rightIdx = leftIdx === 0 ? 1 : 0;
@@ -5505,6 +5561,10 @@ void main() {
               pkState.active = true;
               pkState.leftScore = getPoints(entries[leftIdx]);
               pkState.rightScore = getPoints(entries[rightIdx]);
+              const remTimeSec = Number(d?.leftTime || d?.remainingTime || d?.battleSetting?.leftTime || 0);
+              if (remTimeSec > 0 && !pkState.timerInterval) {
+                startPkCountdown(remTimeSec, Date.now());
+              }
               liveDetectedHints.hasPK = true;
               liveDetectedHints.lastUpdated = Date.now();
               updatePkBarUI();
@@ -5633,7 +5693,7 @@ void main() {
             const count = Number(d.repeatCount || d.comboCount || 1);
             const comboKey = `${String(u || '').toLowerCase()}|${giftId || String(gName || '').toLowerCase()}`;
             // Gift penonton asli hanya tampil di banner kombo (x1, x2, ...) dan feed tanpa efek layar penuh
-            showRealGiftBanner(u, av, gName, gIcon, count);
+            showRealGiftBanner(u, av, gName, gIcon, count, comboKey);
             appendRealGift(u, gName, count, gIcon, comboKey);
           }
         }
@@ -6171,7 +6231,7 @@ void main() {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         const isPkMode = modeInfo.id === 'pk' || liveDetectedHints.hasPK;
         const renderedH = frameW / aspect;
-        const targetTopPx = isPkMode ? (headerBottomPx + 36) : (headerBottomPx + 20);
+        const targetTopPx = isPkMode ? (headerBottomPx + 50) : (headerBottomPx + 20);
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
