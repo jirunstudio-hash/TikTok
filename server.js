@@ -567,6 +567,76 @@ app.get('/api/ws-token', async (req, res) => {
   }
 });
 
+
+let cachedGiftCatalog = null;
+let cachedGiftCatalogAt = 0;
+
+app.get('/api/gifts', async (_req, res) => {
+  const now = Date.now();
+  if (cachedGiftCatalog && now - cachedGiftCatalogAt < 6 * 60 * 60 * 1000) {
+    return res.json({ ok: true, gifts: cachedGiftCatalog, cached: true });
+  }
+
+  const apiKey = (process.env.EULER_API_KEY || '').trim();
+  const headers = { Accept: 'application/json' };
+  if (apiKey) headers['x-api-key'] = apiKey;
+
+  const collected = [];
+  const urls = [
+    'https://api.eulerstream.com/webcast/gifts?region=ID&webcast_language=id',
+    'https://api.eulerstream.com/webcast/gifts/catalog?pageSize=100&pageNumber=1',
+    'https://api.eulerstream.com/webcast/gifts/catalog?pageSize=100&pageNumber=2'
+  ];
+
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, { headers });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const rawList =
+        j?.gifts ||
+        j?.data?.gifts ||
+        j?.response?.gifts ||
+        (Array.isArray(j?.data) ? j.data : []);
+      if (Array.isArray(rawList)) {
+        for (const item of rawList) {
+          let g = item;
+          if (typeof g?.raw === 'string') {
+            try { g = { ...g, ...JSON.parse(g.raw) }; } catch {}
+          }
+          const id = String(g?.id || g?.gift_id || g?.giftId || '').trim();
+          const name = String(g?.name || g?.giftName || '').trim();
+          const icon =
+            g?.image?.url_list?.[0] ||
+            g?.image?.urlList?.[0] ||
+            g?.icon?.url_list?.[0] ||
+            g?.icon?.urlList?.[0] ||
+            g?.giftPictureUrl ||
+            g?.icon_url ||
+            '';
+          const coins = Number(g?.diamond_count ?? g?.diamondCount ?? g?.coins ?? 0) || 0;
+          if ((id || name) && icon) {
+            collected.push({ id, name, icon, coins });
+          }
+        }
+      }
+    } catch {}
+  }
+
+  if (collected.length > 0) {
+    const dedupMap = new Map();
+    for (const g of collected) {
+      const key = g.id || g.name.toLowerCase();
+      if (!dedupMap.has(key)) dedupMap.set(key, g);
+    }
+    cachedGiftCatalog = Array.from(dedupMap.values());
+    cachedGiftCatalogAt = now;
+    return res.json({ ok: true, gifts: cachedGiftCatalog, cached: false });
+  }
+
+  return res.json({ ok: true, gifts: cachedGiftCatalog || [], cached: false });
+});
+
 app.get('/api/stream', async (req, res) => {
   const targetUrl = String(req.query.url || '');
   if (!isAllowedStreamHost(targetUrl)) {
