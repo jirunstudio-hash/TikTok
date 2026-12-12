@@ -303,6 +303,15 @@
       animation: bannerSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    @keyframes bannerComboPop {
+      0% { transform: scale(1.38) skewX(-6deg); }
+      100% { transform: scale(1) skewX(-6deg); }
+    }
+
+    .banner-combo-pop {
+      animation: bannerComboPop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
     /* Efek Denyut & Tap Tombol Combo Merah */
     @keyframes comboGlow {
       0%, 100% {
@@ -785,11 +794,11 @@
     <div id="joinFeedContainer" class="join-feed-container" aria-live="polite"></div>
 
     <!-- LAYER 3.5: Banner Pengirim Hadiah Kiri-Tengah (Muncul 3 Detik Lalu Hilang) -->
-    <div id="giftBannerContainer" class="absolute left-5 top-[55%] z-30 pointer-events-none hidden transition-opacity duration-200">
+    <div id="giftBannerContainer" class="absolute left-5 top-[55%] z-30 pointer-events-none hidden transition-opacity duration-200 flex items-center gap-1.5">
       <div
         id="giftBannerCard"
         class="gift-banner-enter flex items-center rounded-full border border-white/10 shadow-xl gap-2"
-        style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(4px); padding: 3px 11px 3px 3px;"
+        style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(4px); padding: 3px 10px 3px 3px;"
       >
         <div class="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center">
           <img id="senderAvatarImg" src="" alt="Pengirim" class="w-full h-full object-cover hidden" />
@@ -813,6 +822,13 @@
           <img id="bannerGiftImg" src="" alt="" class="w-9 h-9 object-contain drop-shadow-md hidden" />
           <span id="bannerGiftEmoji" class="text-2xl leading-none hidden">🌹</span>
         </div>
+      </div>
+      <div
+        id="bannerComboCount"
+        class="hidden text-[24px] font-black italic text-white leading-none tracking-tight select-none"
+        style="text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9);"
+      >
+        x1
       </div>
     </div>
 
@@ -1508,6 +1524,7 @@
       displayGiftActionText: document.getElementById('displayGiftActionText'),
       bannerGiftImg: document.getElementById('bannerGiftImg'),
       bannerGiftEmoji: document.getElementById('bannerGiftEmoji'),
+      bannerComboCount: document.getElementById('bannerComboCount'),
 
       comboButtonContainer: document.getElementById('comboButtonContainer'),
       comboCounterPill: document.getElementById('comboCounterPill'),
@@ -1792,37 +1809,39 @@
         els.bannerGiftImg.classList.add('hidden');
       }
 
-      // Saat animasi baru dimulai: tampilkan icon + nama (misal JEK 0909) tepat 3 detik lalu hilang
+      if (els.bannerComboCount) {
+        els.bannerComboCount.textContent = `x${comboCount}`;
+        els.bannerComboCount.classList.remove('hidden', 'banner-combo-pop');
+        void els.bannerComboCount.offsetWidth;
+        els.bannerComboCount.classList.add('banner-combo-pop');
+      }
+
+      // Saat animasi baru atau kombo berlanjut: tampilkan/perpanjang banner 3 detik lalu hilang
+      clearTimeout(bannerFadeTimeout);
+      clearTimeout(bannerHideTimeout);
+      els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
       if (!isContinuingCombo) {
-        clearTimeout(bannerFadeTimeout);
-        clearTimeout(bannerHideTimeout);
-        els.giftBannerContainer.classList.remove('hidden', 'opacity-0');
         els.giftBannerCard.classList.remove('gift-banner-enter');
         void els.giftBannerCard.offsetWidth;
         els.giftBannerCard.classList.add('gift-banner-enter');
-
-        bannerFadeTimeout = setTimeout(() => {
-          els.giftBannerContainer.classList.add('opacity-0');
-        }, Math.max(0, BANNER_DURATION_MS - 200));
-
-        bannerHideTimeout = setTimeout(() => {
-          els.giftBannerContainer.classList.add('hidden');
-          els.giftBannerContainer.classList.remove('opacity-0');
-        }, BANNER_DURATION_MS);
       }
+
+      bannerFadeTimeout = setTimeout(() => {
+        els.giftBannerContainer.classList.add('opacity-0');
+      }, Math.max(0, BANNER_DURATION_MS - 200));
+
+      bannerHideTimeout = setTimeout(() => {
+        els.giftBannerContainer.classList.add('hidden');
+        els.giftBannerContainer.classList.remove('opacity-0');
+      }, BANNER_DURATION_MS);
 
       recordOrUpdateGiftHistory(gift, comboCount, isContinuingCombo);
       updateComboCounterBadge(comboCount);
       els.comboButtonContainer.classList.remove('hidden');
       startComboCountdown();
 
-      if (!isContinuingCombo) {
-        playGiftAnimationVideo(gift);
-      } else if (gift.videoKey && objectUrls[gift.videoKey]) {
-        if (els.giftOverlayContainer.style.display !== 'block' || els.giftAnimVideo.paused || els.giftAnimVideo.ended) {
-          playGiftAnimationVideo(gift);
-        }
-      }
+      // Antrekan video animasi setiap kali gift dikirim (kombo 2x Lion = 2 video Lion, lalu lanjut Pegasus setelah Lion selesai)
+      playGiftAnimationVideo(gift);
     }
 
     function triggerFallbackGiftVisual(gift) {
@@ -1859,6 +1878,7 @@
     let uTopFadeLoc = null, uSideFadeLoc = null, uMasterAlphaLoc = null, uIsCoverLoc = null;
     let renderActive = false, renderFrameId = null, lastVideoTime = -1, firstFrameShown = false, textureUploadedOnce = false;
     let giftVideoGeneration = 0, activeFinishHandler = null, activeSafetyTimer = null, activeLoadTimer = null;
+    let giftVideoQueue = [], isPlayingGiftVideo = false;
 
     function initGiftWebGL(canvas) {
       if (glReady && gl && glProgram && glTexture) return true;
@@ -2111,6 +2131,8 @@ void main() {
 
     function stopGiftVideoImmediate() {
       giftVideoGeneration++;
+      giftVideoQueue = [];
+      isPlayingGiftVideo = false;
       clearTimeout(activeSafetyTimer);
       clearTimeout(activeLoadTimer);
       activeFinishHandler = null;
@@ -2146,10 +2168,33 @@ void main() {
     }
 
     function playGiftAnimationVideo(gift) {
-      if (!gift.videoKey) return;
-
+      if (!gift || !gift.videoKey) return;
       const videoUrl = objectUrls[gift.videoKey];
       if (!videoUrl) return;
+
+      if (isPlayingGiftVideo) {
+        giftVideoQueue.push(gift);
+        return;
+      }
+      playGiftAnimationVideoInternal(gift);
+    }
+
+    function playGiftAnimationVideoInternal(gift) {
+      if (!gift || !gift.videoKey) {
+        isPlayingGiftVideo = false;
+        return;
+      }
+
+      const videoUrl = objectUrls[gift.videoKey];
+      if (!videoUrl) {
+        isPlayingGiftVideo = false;
+        if (giftVideoQueue.length > 0) {
+          const nextGift = giftVideoQueue.shift();
+          playGiftAnimationVideoInternal(nextGift);
+        }
+        return;
+      }
+      isPlayingGiftVideo = true;
 
       clearTimeout(fallbackHideTimeout);
       els.giftFallbackVisual.classList.add('hidden');
@@ -2211,6 +2256,12 @@ void main() {
               gl.clearColor(0, 0, 0, 0);
               gl.clear(gl.COLOR_BUFFER_BIT);
             } catch (e) {}
+          }
+
+          isPlayingGiftVideo = false;
+          if (giftVideoQueue.length > 0) {
+            const nextGift = giftVideoQueue.shift();
+            playGiftAnimationVideoInternal(nextGift);
           }
         }, 300);
       }
@@ -4965,7 +5016,15 @@ void main() {
       if (!els.giftBannerContainer || !els.giftBannerCard) return;
 
       els.displaySenderName.textContent = senderName || 'Penonton';
-      els.displayGiftActionText.textContent = `${formatSentGiftText(giftName || 'Gift')} × ${repeatCount || 1}`;
+      els.displayGiftActionText.textContent = formatSentGiftText(giftName || 'Gift');
+
+      if (els.bannerComboCount) {
+        const countNum = Math.max(1, Number(repeatCount) || 1);
+        els.bannerComboCount.textContent = `x${countNum}`;
+        els.bannerComboCount.classList.remove('hidden', 'banner-combo-pop');
+        void els.bannerComboCount.offsetWidth;
+        els.bannerComboCount.classList.add('banner-combo-pop');
+      }
 
       if (senderAvatar) {
         els.senderAvatarImg.src = senderAvatar;
@@ -5573,31 +5632,9 @@ void main() {
               '';
             const count = Number(d.repeatCount || d.comboCount || 1);
             const comboKey = `${String(u || '').toLowerCase()}|${giftId || String(gName || '').toLowerCase()}`;
+            // Gift penonton asli hanya tampil di banner kombo (x1, x2, ...) dan feed tanpa efek layar penuh
             showRealGiftBanner(u, av, gName, gIcon, count);
             appendRealGift(u, gName, count, gIcon, comboKey);
-
-            // Cek apakah gift ini memang punya efek layar penuh (bukan gift kecil seperti Mawar/GG/Tap)
-            const normName = String(gName || '').trim().toLowerCase();
-            const matchedCatalog = [ROSE_GIFT_OBJ, ...GIFTS_CATALOG].find((g) => {
-              const cn = g.name.toLowerCase();
-              return cn === normName || normName.includes(cn) || cn.includes(normName);
-            });
-            const finalIcon = gIcon || matchedCatalog?.icon || catalogEntry?.icon || '';
-            const giftCoins = Number(d.diamondCount || d.giftDetails?.diamondCount || d.extendedGiftInfo?.diamond_count || catalogEntry?.coins || 0);
-            const giftType = Number(d.giftType || d.giftDetails?.giftType || 0);
-            const hasGiftEffect = (giftType === 2 || giftType === 4) || giftCoins >= 500;
-
-            if (matchedCatalog && matchedCatalog.videoKey && objectUrls[matchedCatalog.videoKey]) {
-              if (els.giftOverlayContainer.style.display !== 'block' || els.giftAnimVideo.paused || els.giftAnimVideo.ended) {
-                playGiftAnimationVideo(matchedCatalog);
-              }
-            } else if (hasGiftEffect && finalIcon && (!d.repeatEnd || count === 1)) {
-              triggerFallbackGiftVisual({
-                name: gName,
-                icon: finalIcon,
-                videoKey: matchedCatalog?.videoKey || ''
-              });
-            }
           }
         }
       } catch (err) {
