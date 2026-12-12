@@ -162,28 +162,45 @@ function extractStreamsFromHtmlRegex(html) {
   return { hlsUrl, flvUrl };
 }
 
-async function fetchFromEulerStream(roomId) {
+async function fetchFromEulerStream(roomId, username = '') {
   const apiKey = (process.env.EULER_API_KEY || '').trim();
   if (!apiKey) return null;
 
-  try {
-    const r = await fetch(`https://api.eulerstream.com/webcast/rooms/${roomId}/room_info`, {
-      headers: { Accept: 'application/json', 'x-api-key': apiKey }
-    });
-    if (!r.ok) return null;
-    const json = await r.json();
-    const room = json?.data?.room || json?.data || json?.room || json;
-    const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
-    if (hlsUrl || flvUrl) {
-      return {
-        ok: true,
-        title: room?.title || '',
-        hlsUrl,
-        flvUrl,
-        ...extractHostMeta(room)
-      };
-    }
-  } catch {}
+  const endpoints = [];
+  if (roomId) {
+    endpoints.push(`https://api.eulerstream.com/webcast/rooms/${encodeURIComponent(roomId)}/room_info`);
+  }
+  if (username) {
+    endpoints.push(`https://api.eulerstream.com/webcast/room_info?uniqueId=${encodeURIComponent(username)}`);
+    endpoints.push(`https://api.eulerstream.com/webcast/room_video?uniqueId=${encodeURIComponent(username)}`);
+  }
+
+  for (const url of endpoints) {
+    try {
+      const r = await fetch(url, {
+        headers: { Accept: 'application/json', 'x-api-key': apiKey }
+      });
+      if (!r.ok) continue;
+      const json = await r.json();
+      const room = json?.data?.room || json?.data || json?.room || json?.response || json;
+      let { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
+      if (!hlsUrl && !flvUrl && json) {
+        const directHls = json?.hls_url || json?.hlsUrl || json?.data?.hls_url || json?.data?.hlsUrl || '';
+        const directFlv = json?.flv_url || json?.flvUrl || json?.data?.flv_url || json?.data?.flvUrl || '';
+        hlsUrl = directHls;
+        flvUrl = directFlv;
+      }
+      if (hlsUrl || flvUrl) {
+        return {
+          ok: true,
+          title: room?.title || '',
+          hlsUrl,
+          flvUrl,
+          ...extractHostMeta(room)
+        };
+      }
+    } catch {}
+  }
   return null;
 }
 
@@ -191,7 +208,7 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
   if (!roomId) return { ok: false, reason: 'no roomId' };
 
   if (process.env.EULER_API_KEY) {
-    const eulerRes = await fetchFromEulerStream(roomId);
+    const eulerRes = await fetchFromEulerStream(roomId, baseMeta?.username || '');
     if (eulerRes) {
       return {
         ...eulerRes,
@@ -375,12 +392,18 @@ async function fetchLiveFromTikTok(username) {
   }
 
   if (foundRoomId) {
+    baseMeta.username = username;
     const byId = await fetchRoomInfoById(foundRoomId, baseMeta);
     if (byId.ok) return byId;
     return {
       ok: false,
       error: `Room ditemukan (ID: ${foundRoomId}): ${byId.reason}`
     };
+  }
+
+  if (process.env.EULER_API_KEY) {
+    const eulerByUser = await fetchFromEulerStream('', username);
+    if (eulerByUser && eulerByUser.ok) return eulerByUser;
   }
 
   return {
