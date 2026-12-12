@@ -230,7 +230,7 @@
       margin-top: 1px;
     }
 
-    /* Baris Bekas Gift (Contoh: Enigma INVKER mengirim Singa × 30) */
+    /* Baris Bekas Gift (Contoh: Enigma INVKER sent Lion × 30) */
     .feed-gift-item {
       flex-shrink: 0;
       display: flex;
@@ -1126,105 +1126,143 @@
     const DEFAULT_ROSE_ICON = '';
     const DEFAULT_GIFT_ICON = '';
 
+    const ROSE_GIFT_OBJ = {
+      id: 'mawar',
+      name: 'Rose',
+      coins: '1',
+      iconType: 'img',
+      icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp',
+      videoKey: 'gift_video_mawar'
+    };
+
     const GIFTS_CATALOG = [
       {
-        id: 'singa',
-        name: 'Singa',
+        id: 'dragon_flame',
+        name: 'Dragon Flame',
+        coins: '26999',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/e5af942cbf6c909da2f11950b1df8b8d.png~tplv-obj.webp',
+        videoKey: 'gift_video_dragon_flame'
+      },
+      {
+        id: 'fire_phoenix',
+        name: 'Fire Phoenix',
+        coins: '41999',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/bfb8425a7e8fa03f9fec05a973a4a506.png~tplv-obj.webp',
+        videoKey: 'gift_video_fire_phoenix'
+      },
+      {
+        id: 'lion',
+        name: 'Lion',
         coins: '29999',
         iconType: 'img',
         icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4fb89af2082a290b37d704e20f4fe729~tplv-obj.webp',
-        videoKey: 'gift_video_singa'
+        videoKey: 'gift_video_lion'
       },
       {
-        id: 'kota_masa_depan',
-        name: 'Paus',
-        bannerText: 'Paus',
+        id: 'pegasus',
+        name: 'Pegasus',
+        coins: '42999',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/f600a2495ab5d250e7da2066484a9383.png~tplv-obj.webp',
+        videoKey: 'gift_video_pegasus'
+      },
+      {
+        id: 'red_lightning',
+        name: 'Red Lightning',
+        coins: '12000',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/5f48599c8d2a7bbc6e6fcf11ba2c809f~tplv-obj.webp',
+        videoKey: 'gift_video_red_lightning'
+      },
+      {
+        id: 'rust_vs_world',
+        name: 'Rust vs World',
+        coins: '18999',
+        iconType: 'img',
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/0a295ee8674ff2a9a05ef8e9151bbe75.png~tplv-obj.webp',
+        videoKey: 'gift_video_rust_vs_world'
+      },
+      {
+        id: 'sam_in_new_city',
+        name: 'Sam in New City',
         coins: '6000',
         iconType: 'img',
         icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/291de897e4a8c3b72c358a9734c5b7d8.png~tplv-obj.webp',
-        videoKey: 'gift_video_kota'
+        videoKey: 'gift_video_sam_in_new_city'
       },
       {
-        id: 'mawar',
-        name: 'Mawar',
-        coins: '1',
+        id: 'thunder_falcon',
+        name: 'Thunder Falcon',
+        coins: '39999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp',
-        videoKey: 'gift_video_mawar'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/491bbbd84842fa1089c29d6e61211bb3.png~tplv-obj.webp',
+        videoKey: 'gift_video_thunder_falcon'
       },
       {
-        id: 'tiktok_fest',
-        name: 'Live Fest',
-        coins: '1',
+        id: 'tidecaller_trident',
+        name: 'Tidecaller Trident',
+        coins: '14999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/b0b440049293eda3417b84fc38509f9e.png~tplv-obj.webp',
-        videoKey: 'gift_video_tiktok_fest'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/7bb5606841ee8deaec981c85587ab2be.png~tplv-obj.webp',
+        videoKey: 'gift_video_tidecaller_trident'
       },
       {
-        id: 'cinta_kamu',
-        name: 'Cinta kamu',
-        coins: '1',
+        id: 'tiktok_universe',
+        name: 'TikTok Universe',
+        coins: '44999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/fc549cf1bc61f9c8a1c97ebab68dced7.png~tplv-obj.webp',
-        videoKey: 'gift_video_cinta_kamu'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/8f471afbcebfda3841a6cc515e381f58~tplv-obj.webp',
+        videoKey: 'gift_video_tiktok_universe'
       },
       {
-        id: 'jari_hati',
-        name: 'Jari Hati',
-        coins: '5',
+        id: 'rin_the_snowborn',
+        name: 'Rin the Snowborn',
+        coins: '25999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/a4c4dc437fd3a6632aba149769491f49.png~tplv-obj.webp',
-        videoKey: 'gift_video_jari_hati'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/242b68f7c08a95d710e3062a2647c027.png~tplv-obj.webp',
+        videoKey: 'gift_video_rin_the_snowborn'
       },
       {
-        id: 'senjata_uang',
-        name: 'Senjata Uang',
-        coins: '500',
+        id: 'yukis_vigilance',
+        name: "Yuki's Vigilance",
+        coins: '42999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.webp',
-        videoKey: 'gift_video_senjata_uang'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/ce72697aca20b8741b1d5bff2035db78.png~tplv-obj.webp',
+        videoKey: 'gift_video_yukis_vigilance'
       },
       {
-        id: 'sayangi_aku',
-        name: 'Sayangi Aku',
-        coins: '1',
+        id: 'scion_of_the_sea',
+        name: 'Scion of the Sea',
+        coins: '42999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/d56945782445b0b8c8658ed44f894c7b~tplv-resize:258:258.webp',
-        videoKey: 'gift_video_sayangi_aku'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/b03bfc3fc7cc9d92ae65a0626711d229.png~tplv-obj.webp',
+        videoKey: 'gift_video_scion_of_the_sea'
       },
       {
-        id: 'tiktok_logo',
-        name: 'TikTok',
-        coins: '1',
+        id: 'snowmoon_par',
+        name: 'Snowmoon Par',
+        coins: '14999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/802a21ae29f9fae5abe3693de9f874bd~tplv-obj.webp',
-        videoKey: 'gift_video_tiktok_logo'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/dd59e39090e22d3c46353f8e997daa3c.png~tplv-obj.webp',
+        videoKey: 'gift_video_snowmoon_par'
       },
       {
-        id: 'hebat_banget',
-        name: 'Hebat banget',
-        coins: '1',
+        id: 'villainy_slain',
+        name: 'Villainy Slain',
+        coins: '25999',
         iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/e9cafce8279220ed26016a71076d6a8a.png~tplv-obj.webp',
-        videoKey: 'gift_video_hebat_banget'
-      },
-      {
-        id: 'tangan_hati',
-        name: 'Tangan Hati',
-        coins: '100',
-        iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/374dfe46d5b09ce1db19be06202d34f5.png~tplv-obj.webp',
-        videoKey: 'gift_video_tangan_hati'
-      },
-      {
-        id: 'donat',
-        name: 'Donat',
-        coins: '30',
-        iconType: 'img',
-        icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp',
-        videoKey: 'gift_video_donat'
+        icon: 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/bab7672a280f87ce5ff864c5fdaeeafa.png~tplv-obj.webp',
+        videoKey: 'gift_video_villainy_slain'
       }
     ];
+
+    function formatSentGiftText(giftName) {
+      const clean = String(giftName || 'Gift').trim();
+      const shortName = clean.length > 10 ? `${clean.slice(0, 4)}...` : clean;
+      return `sent ${shortName}`;
+    }
 
     const DEFAULT_SETTINGS = {
       hostName: 'E$COBAR777777777777',
@@ -1237,7 +1275,7 @@
     };
 
     let appSettings = { ...DEFAULT_SETTINGS };
-    let selectedGiftId = 'tiktok_fest';
+    let selectedGiftId = 'dragon_flame';
     const STARTING_GIFT_COINS = 50000000;
     let giftCoinBalance = Number(localStorage.getItem('tiktok_live_sim_gift_coins'));
     if (!Number.isFinite(giftCoinBalance) || giftCoinBalance < 0) giftCoinBalance = STARTING_GIFT_COINS;
@@ -1260,18 +1298,22 @@
       host_photo: null,
       host_avatar: null,
       sender_avatar: null,
-      gift_video_singa: null,
-      gift_video_kota: null,
+      gift_video_dragon_flame: null,
+      gift_video_fire_phoenix: null,
+      gift_video_lion: null,
+      gift_video_pegasus: null,
+      gift_video_red_lightning: null,
+      gift_video_rust_vs_world: null,
+      gift_video_sam_in_new_city: null,
+      gift_video_thunder_falcon: null,
+      gift_video_tidecaller_trident: null,
+      gift_video_tiktok_universe: null,
+      gift_video_rin_the_snowborn: null,
+      gift_video_yukis_vigilance: null,
+      gift_video_scion_of_the_sea: null,
+      gift_video_snowmoon_par: null,
+      gift_video_villainy_slain: null,
       gift_video_mawar: null,
-      gift_video_tiktok_fest: null,
-      gift_video_cinta_kamu: null,
-      gift_video_jari_hati: null,
-      gift_video_senjata_uang: null,
-      gift_video_sayangi_aku: null,
-      gift_video_tiktok_logo: null,
-      gift_video_hebat_banget: null,
-      gift_video_tangan_hati: null,
-      gift_video_donat: null,
       viewer_avatar_1: null,
       viewer_avatar_2: null,
       icon_rose: null,
@@ -1587,7 +1629,7 @@
 
       const senderName = appSettings.senderName || 'JEK 0909';
       els.displaySenderName.textContent = senderName;
-      els.displayGiftActionText.textContent = `mengirim ${gift.bannerText || gift.name}`;
+      els.displayGiftActionText.textContent = formatSentGiftText(gift.bannerText || gift.name);
 
       if (gift.iconType === 'img') {
         els.bannerGiftImg.src = gift.icon;
@@ -2203,7 +2245,7 @@ void main() {
     });
     els.bottomRoseHotspot.addEventListener('click', (e) => {
       e.stopPropagation();
-      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar');
+      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar') || ROSE_GIFT_OBJ;
       if (roseGift) triggerGiftSend(roseGift);
     });
     els.bottomGiftHotspot.addEventListener('click', (e) => {
@@ -2217,7 +2259,7 @@ void main() {
 
     els.quickRoseBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar');
+      const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar') || ROSE_GIFT_OBJ;
       if (roseGift) triggerGiftSend(roseGift);
     });
 
@@ -4002,7 +4044,7 @@ void main() {
 
       const actionSpan = document.createElement('span');
       actionSpan.className = 'text-white font-medium';
-      actionSpan.textContent = `mengirim ${gift.bannerText || gift.name}`;
+      actionSpan.textContent = formatSentGiftText(gift.bannerText || gift.name);
 
       const countSpan = document.createElement('span');
       countSpan.className = 'feed-gift-count';
@@ -4777,7 +4819,7 @@ void main() {
       if (!els.giftBannerContainer || !els.giftBannerCard) return;
 
       els.displaySenderName.textContent = senderName || 'Penonton';
-      els.displayGiftActionText.textContent = `mengirim ${giftName || 'Hadiah'} × ${repeatCount || 1}`;
+      els.displayGiftActionText.textContent = `${formatSentGiftText(giftName || 'Gift')} × ${repeatCount || 1}`;
 
       if (senderAvatar) {
         els.senderAvatarImg.src = senderAvatar;
@@ -4829,7 +4871,7 @@ void main() {
         <div class="feed-gift-badge">🎁</div>
         <div class="feed-gift-text">
           <span class="feed-gift-sender"></span>
-          <span class="text-white font-medium">mengirim ${giftName || 'Hadiah'}</span>
+          <span class="text-white font-medium">${formatSentGiftText(giftName || 'Gift')}</span>
           ${iconHtml}
           <span class="feed-gift-count">× ${repeatCount || 1}</span>
         </div>
@@ -5061,7 +5103,10 @@ void main() {
         clearTimeout(liveWsRetryTimer);
         liveWsRetryTimer = null;
       }
-      closeRealLiveEventConnections();
+      if (activeLiveWs) {
+        try { activeLiveWs.close(); } catch (e) {}
+        activeLiveWs = null;
+      }
       stopLiveStatsPolling();
       stopLiveBots();
       if (activeLiveEventSource) {
