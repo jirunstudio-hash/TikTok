@@ -544,10 +544,10 @@
       display: flex;
     }
 
-    /* BAR POIN PK (PINK VS BIRU + EMOJI TENGAH + TIMER) */
+    /* BAR POIN PK ASLI TIKTOK (PINK VS BIRU + KILAT PEMISAH + TAB TIMER MENEMPEL) */
     #pkScoreBarWrap {
       position: absolute;
-      top: 76px;
+      top: 74px;
       left: 0;
       right: 0;
       z-index: 32;
@@ -556,26 +556,26 @@
     }
 
     #pkScoreBarWrap.active {
-      display: none !important;
+      display: block;
     }
 
     .pk-bar-track {
       position: relative;
       width: 100%;
-      height: 18px;
+      height: 20px;
       display: flex;
       overflow: visible;
-      background: #000000;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      background: #0b0b10;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
     }
 
     .pk-bar-left {
       height: 100%;
-      background: linear-gradient(90deg, #ff2e63 0%, #ff1483 100%);
+      background: linear-gradient(90deg, #ff2455 0%, #fe2c55 70%, #ff4778 100%);
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      padding-left: 10px;
+      padding-left: 8px;
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
     }
@@ -583,11 +583,11 @@
     .pk-bar-right {
       height: 100%;
       flex: 1;
-      background: linear-gradient(90deg, #00b8ff 0%, #26c6ff 100%);
+      background: linear-gradient(90deg, #1ea7ff 0%, #0095ff 35%, #0077ff 100%);
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      padding-right: 10px;
+      padding-right: 8px;
       overflow: hidden;
     }
 
@@ -596,6 +596,7 @@
       font-size: 12px;
       font-weight: 800;
       line-height: 1;
+      letter-spacing: 0.1px;
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
       font-variant-numeric: tabular-nums;
     }
@@ -604,28 +605,33 @@
       position: absolute;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: 22px;
-      height: 22px;
+      width: 18px;
+      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
       transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 3;
     }
 
     .pk-timer-pill {
-      margin: 4px auto 0;
+      margin: 0 auto;
       width: fit-content;
-      background: rgba(0, 0, 0, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(12, 12, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-top: none;
       color: #ffffff;
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 2px 9px;
-      border-radius: 999px;
-      letter-spacing: 0.4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 10px 3px;
+      border-radius: 0 0 10px 10px;
+      letter-spacing: 0.3px;
       font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     }
 
     input, textarea, select {
@@ -684,14 +690,8 @@
           <span id="pkScoreRight" class="pk-score-num">0</span>
         </div>
         <div id="pkDividerEmoji" class="pk-divider-emoji" style="left: 50%;">
-          <svg width="22" height="22" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="18" cy="18" r="16" fill="#FFCC4D"/>
-            <path d="M18 34c8.837 0 16-7.163 16-16 0-3.2-.94-6.18-2.55-8.68 1.24 2.27 1.95 4.88 1.95 7.68 0 8.837-7.163 16-16 16-3.79 0-7.27-1.32-10.01-3.52C10.17 32.69 13.91 34 18 34z" fill="#F4AB1E"/>
-            <path d="M27.6 21.4c-1.8 4.4-5.7 6.8-9.6 6.8s-7.8-2.4-9.6-6.8c-.3-.7.2-1.4 1-1.4h17.2c.8 0 1.3.7 1 1.4z" fill="#664500"/>
-            <path d="M18 22h5.8c.5 0 .9.5.8 1.1-.6 3.5-2.6 6.7-5.6 7.4-1 .2-2.2-.5-2.2-1.7V23c0-.6.5-1 1.2-1z" fill="#FF4D6D"/>
-            <path d="M19.8 22v5.4" stroke="#C92A4A" stroke-width="1.2" stroke-linecap="round"/>
-            <path d="M3.5 12.2c.2-.8.9-1.2 1.8-1.2h9.2c1.1 0 1.9.7 2.2 1.6.3.3.8.5 1.3.5s1-.2 1.3-.5c.3-.9 1.1-1.6 2.2-1.6h9.2c.9 0 1.6.4 1.8 1.2l.4 1.6c.2.7-.2 1.2-.9 1.3l-.9.1c-.4 2.8-2.3 4.6-5.6 4.6-3.1 0-5.1-1.6-5.7-4.3-.3-.6-.9-.9-1.8-.9s-1.5.3-1.8.9c-.6 2.7-2.6 4.3-5.7 4.3-3.3 0-5.2-1.8-5.6-4.6l-.9-.1c-.7-.1-1.1-.6-.9-1.3l.4-1.6z" fill="#18181B"/>
-            <path d="M6.8 12.5h5.2l-2.6 3.6H6.2l.6-3.6zm16.2 0h5.2l-2.6 3.6h-3.2l.6-3.6z" fill="#FFFFFF" opacity="0.24"/>
+          <svg width="18" height="24" viewBox="0 0 18 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M11.5 0L4.5 11.2H9.2L6.2 24L14.5 11.8H9.6L11.5 0Z" fill="#FFFFFF"/>
           </svg>
         </div>
       </div>
@@ -5406,7 +5406,10 @@ void main() {
 
     function startPkCountdown(durationSec = 300, startTimeMs = Date.now()) {
       clearInterval(pkState.timerInterval);
-      pkState.endTimeMs = startTimeMs + durationSec * 1000;
+      const durNum = Math.max(1, Number(durationSec) || 300);
+      const rawStart = Number(startTimeMs) || Date.now();
+      const normStartMs = rawStart > 1e12 ? rawStart : rawStart * 1000;
+      pkState.endTimeMs = normStartMs + durNum * 1000;
 
       const tick = () => {
         const timerEl = document.getElementById('pkTimerPill');
@@ -6231,7 +6234,7 @@ void main() {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         const isPkMode = modeInfo.id === 'pk' || liveDetectedHints.hasPK;
         const renderedH = frameW / aspect;
-        const targetTopPx = headerBottomPx + 12;
+        const targetTopPx = isPkMode ? (headerBottomPx + 28) : (headerBottomPx + 12);
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
