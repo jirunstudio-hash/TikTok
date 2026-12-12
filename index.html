@@ -4091,7 +4091,7 @@ void main() {
 
       const circle = document.createElement('div');
       circle.className = 'w-6 h-6 rounded-full overflow-hidden bg-white/20 flex items-center justify-center';
-      const finalAvatar = avatarUrl || getNextUniquePinterestAvatar();
+      const finalAvatar = avatarUrl || (isHost ? (currentLiveMeta?.hostAvatar || '') : '');
       if (finalAvatar) {
         const img = document.createElement('img');
         img.src = finalAvatar;
@@ -4832,47 +4832,7 @@ void main() {
       stopLiveBots();
       currentLiveMeta = meta || {};
       liveRecentChatTopics = [];
-      shuffledJoinQueue = shuffleJoinList(INITIAL_JOIN_NAMES);
-      fetchMorePinterestAvatars();
-
-      // 1. Bot Penonton Bergabung (dengan Foto Profil Pinterest Unik)
-      setTimeout(() => {
-        if (els.phoneFrame.classList.contains('real-live-active')) {
-          appendJoinNotification(getNextUniqueJoinName(), getNextUniquePinterestAvatar());
-        }
-      }, 1200);
-      joinFeedInterval = setInterval(() => {
-        if (!els.phoneFrame.classList.contains('real-live-active')) return;
-        appendJoinNotification(getNextUniqueJoinName(), getNextUniquePinterestAvatar());
-      }, 4200);
-
-      // 2. Bot Komentar Kontekstual dengan Foto Profil Pinterest Unik
-      setTimeout(() => {
-        if (els.phoneFrame.classList.contains('real-live-active')) {
-          appendRealComment(getNextUniqueCommentUser(), getSmartLiveCommentText(), getNextUniquePinterestAvatar());
-        }
-      }, 2200);
-      commentFeedInterval = setInterval(() => {
-        if (!els.phoneFrame.classList.contains('real-live-active')) return;
-        appendRealComment(getNextUniqueCommentUser(), getSmartLiveCommentText(), getNextUniquePinterestAvatar());
-      }, 3400);
-
-      // 3. Bot Follow Host (dengan Foto Profil Pinterest Unik)
-      botFollowTimer = setInterval(() => {
-        if (!els.phoneFrame.classList.contains('real-live-active')) return;
-        appendFollowNotification(getNextUniqueJoinName(), getNextUniquePinterestAvatar());
-      }, 10500);
-
-      // 4. Bot Tap-Tap Layar (Tambah Angka Love + Hati Melayang + Notif Menyukai LIVE dengan Foto Profil)
-      botTapTimer = setInterval(() => {
-        if (!els.phoneFrame.classList.contains('real-live-active')) return;
-        const burst = Math.floor(3 + Math.random() * 11);
-        animateLiveLikeTo((Number(liveLikeTotal) || 0) + burst);
-        botTapNoticeCounter += 1;
-        if (botTapNoticeCounter % 3 === 0) {
-          appendTapLikeNotification(getNextUniqueJoinName(), getNextUniquePinterestAvatar());
-        }
-      }, 2400);
+      // Semua bot (join, komentar, follow, tap-tap) dimatikan: hanya menampilkan aktivitas asli dari live.
     }
 
     function formatCompactNumber(num) {
@@ -4920,7 +4880,7 @@ void main() {
 
       const avatar = document.createElement('div');
       avatar.className = 'feed-comment-avatar';
-      const finalAvatar = avatarUrl || getNextUniquePinterestAvatar();
+      const finalAvatar = avatarUrl || '';
       if (finalAvatar) {
         const img = document.createElement('img');
         img.src = finalAvatar;
@@ -4945,7 +4905,7 @@ void main() {
 
       if (isHost) {
         const hostBadge = document.createElement('span');
-        hostBadge.className = 'px-1.5 py-[1px] rounded bg-white/20 text-[9.5px] font-bold text-white/95 shrink-0';
+        hostBadge.className = 'px-1.5 py-[1px] rounded bg-[#FE2C55] text-[9.5px] font-bold text-white shrink-0 shadow-sm';
         hostBadge.textContent = 'Host';
         nameRow.appendChild(hostBadge);
       }
@@ -5140,14 +5100,22 @@ void main() {
       hdr.classList.remove('flex');
     }
 
+    let lastRealChatAt = 0;
+    let lastRealTapNoticeAt = 0;
+    const recentRealMsgIds = new Set();
+
     function extractLiveUserName(d) {
       return (
         d?.user?.nickname ||
         d?.user?.uniqueId ||
+        d?.user?.unique_id ||
         d?.user?.displayId ||
         d?.userDetails?.nickname ||
+        d?.userDetails?.uniqueId ||
         d?.nickname ||
         d?.uniqueId ||
+        d?.unique_id ||
+        d?.senderName ||
         'Penonton'
       );
     }
@@ -5158,9 +5126,33 @@ void main() {
         d?.user?.avatarThumb?.urlList?.[0] ||
         d?.user?.avatarThumb?.url_list?.[0] ||
         d?.user?.profilePicture?.urls?.[0] ||
+        d?.userDetails?.profilePictureUrl ||
         d?.profilePictureUrl ||
+        d?.avatar ||
         ''
       );
+    }
+
+    function isLiveHostSender(d) {
+      if (!d || typeof d !== 'object') return false;
+      const u = d.user || d.userDetails || {};
+      const role = String(u.userRole || u.role || d.userRole || '').toLowerCase();
+      if (u.isHost || u.isAnchor || u.is_anchor || d.isHost || d.isAnchor || role === 'host' || role === 'anchor' || role === 'owner') {
+        return true;
+      }
+      const senderHandle = String(u.uniqueId || u.unique_id || u.displayId || d.uniqueId || d.unique_id || '')
+        .replace(/^@+/, '').trim().toLowerCase();
+      const targetHandle = String(currentLiveUsername || currentLiveMeta?.username || '')
+        .replace(/^@+/, '').trim().toLowerCase();
+      if (targetHandle && senderHandle && senderHandle === targetHandle) {
+        return true;
+      }
+      const senderId = String(u.userId || u.user_id || u.id || d.userId || d.user_id || '').trim();
+      const hostId = String(currentLiveMeta?.hostUserId || currentLiveMeta?.ownerId || currentLiveMeta?.userId || pkState.hostUserId || '').trim();
+      if (hostId && senderId && senderId === hostId) {
+        return true;
+      }
+      return false;
     }
 
     let activeLiveEventSource = null;
@@ -5341,23 +5333,50 @@ void main() {
             liveDetectedHints.lastUpdated = Date.now();
           }
 
-          const commentText = d.comment || d.content || d.text || d.message || '';
-          if (type.includes('chat') || type.includes('comment') || (commentText && !type.includes('gift') && !type.includes('member'))) {
-            const u = extractLiveUserName(d);
-            const av = extractLiveUserAvatar(d);
-            const isHost = Boolean(
-              d?.user?.isHost ||
-              String(d?.user?.userRole || '').toLowerCase() === 'host' ||
-              (currentLiveUsername && String(d?.user?.uniqueId || '').toLowerCase() === currentLiveUsername.toLowerCase())
-            );
-            if (commentText) {
-              recordLiveChatTopic(commentText);
-              appendRealComment(u, commentText, av, isHost);
+          const rawCommentText =
+            d.comment ||
+            d.content ||
+            d.text ||
+            d.message ||
+            d.chatMessage?.content ||
+            d.pinMessage?.content ||
+            (d.emote ? (d.emote.emoteName || '[Stiker]') : '') ||
+            '';
+          const commentText = typeof rawCommentText === 'string' ? rawCommentText.trim() : '';
+          const isCommentEvent =
+            type.includes('chat') ||
+            type.includes('comment') ||
+            type.includes('pin') ||
+            (commentText && !type.includes('gift') && !type.includes('member') && !type.includes('join') && !type.includes('like') && !type.includes('roomuser') && !type.includes('social') && !type.includes('follow'));
+          if (isCommentEvent && commentText) {
+            const msgId = String(d.msgId || d.common?.msgId || d.id || '');
+            if (msgId && recentRealMsgIds.has(msgId)) continue;
+            if (msgId) {
+              recentRealMsgIds.add(msgId);
+              if (recentRealMsgIds.size > 150) {
+                const firstKey = recentRealMsgIds.values().next().value;
+                recentRealMsgIds.delete(firstKey);
+              }
             }
+            const isHost = isLiveHostSender(d);
+            const u = isHost
+              ? (currentLiveMeta?.hostName || extractLiveUserName(d) || currentLiveUsername || 'Host')
+              : extractLiveUserName(d);
+            const av = extractLiveUserAvatar(d);
+            lastRealChatAt = Date.now();
+            recordLiveChatTopic(commentText);
+            appendRealComment(u, commentText, av, isHost);
           } else if (type.includes('member') || type.includes('join') || type.includes('enter')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
             appendJoinNotification(u, av);
+          } else if (
+            type.includes('follow') ||
+            (type.includes('social') && (Number(d.action) === 1 || /follow/i.test(String(d.displayType || d.common?.describe || ''))))
+          ) {
+            const u = extractLiveUserName(d);
+            const av = extractLiveUserAvatar(d);
+            appendFollowNotification(u, av);
           } else if (type.includes('roomuser') || type.includes('viewer') || d.viewerCount !== undefined || d.totalUser !== undefined) {
             const vc = d.viewerCount ?? d.totalUser ?? 0;
             const viewEl = document.getElementById('liveViewerPill');
@@ -5365,6 +5384,13 @@ void main() {
           } else if (type.includes('like')) {
             const total = Number(d.totalLikeCount || d.total_like_count || 0) || (liveLikeTotal + (Number(d.likeCount) || 1));
             animateLiveLikeTo(total);
+            const u = extractLiveUserName(d);
+            const av = extractLiveUserAvatar(d);
+            const now = Date.now();
+            if (now - lastRealTapNoticeAt >= 1200) {
+              lastRealTapNoticeAt = now;
+              appendTapLikeNotification(u, av);
+            }
           } else if (type.includes('gift')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
@@ -5455,9 +5481,13 @@ void main() {
           };
 
           ws.onclose = () => {
-            if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active') && liveWsRetryCount < 3) {
-              liveWsRetryCount += 1;
-              liveWsRetryTimer = setTimeout(startWsOrSse, 2500);
+            if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active')) {
+              if (liveWsRetryCount < 2) {
+                liveWsRetryCount += 1;
+                liveWsRetryTimer = setTimeout(startWsOrSse, 2000);
+              } else {
+                startSseFallback();
+              }
             }
           };
 
@@ -5467,14 +5497,21 @@ void main() {
           return;
         }
 
-        // Fallback ke SSE backend (/api/events) atau WS backend (/api/ws) jika /api/ws-token tidak tersedia
+        startSseFallback();
+      }
+
+      function startSseFallback() {
+        if (!els.phoneFrame.classList.contains('real-live-active') || activeLiveEventSource) return;
         try {
           const sse = new EventSource(`${backendUrl}/api/events?username=${encodeURIComponent(username)}`);
           activeLiveEventSource = sse;
+          const parseSse = (type, ev) => {
+            try { handleLiveEventPayload({ type, data: JSON.parse(ev.data) }); } catch { handleLiveEventPayload(ev.data); }
+          };
           sse.onmessage = (ev) => handleLiveEventPayload(ev.data);
-          sse.addEventListener('chat', (ev) => handleLiveEventPayload({ type: 'chat', data: JSON.parse(ev.data) }));
-          sse.addEventListener('member', (ev) => handleLiveEventPayload({ type: 'member', data: JSON.parse(ev.data) }));
-          sse.addEventListener('join', (ev) => handleLiveEventPayload({ type: 'join', data: JSON.parse(ev.data) }));
+          ['chat', 'comment', 'WebcastChatMessage', 'pin', 'member', 'join', 'WebcastMemberMessage', 'social', 'follow', 'WebcastSocialMessage', 'gift', 'WebcastGiftMessage', 'like', 'WebcastLikeMessage', 'roomUser', 'WebcastRoomUserSeqMessage', 'control'].forEach((evtName) => {
+            sse.addEventListener(evtName, (ev) => parseSse(evtName, ev));
+          });
           sse.onerror = () => {
             try { sse.close(); } catch {}
             activeLiveEventSource = null;
@@ -6117,6 +6154,9 @@ void main() {
         showLiveTopHeader(data);
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
         connectRealLiveEvents(backendUrl, rawUser, data);
+        if (Array.isArray(data.comments || data.recentComments || data.messages)) {
+          handleLiveEventPayload(data.comments || data.recentComments || data.messages);
+        }
         startLiveStatsPolling(backendUrl, rawUser);
         startLiveBots(data);
         startLiveFitWatcher();
