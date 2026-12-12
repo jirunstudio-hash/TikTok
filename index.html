@@ -4550,7 +4550,7 @@ void main() {
         );
       }
 
-      if (/\b(ml|ff|pubg|game|mabar|rank|roblox|valorant|genshin|push|mythic|booyah)\b/.test(combined)) {
+      if (/\b(ml|mlbb|ff|pubg|game|mabar|rank|roblox|valorant|genshin|push|mythic|booyah)\b/.test(combined) || currentLiveLayoutMode === 'game') {
         specificPool.push(
           'lagi main di tier apa sekarang kak?',
           'open mabar ga kak next match? aku ikut dong',
@@ -5161,17 +5161,22 @@ void main() {
     };
 
     const TIKTOK_LIVE_MODES = {
-      '1':  { id: '1',  name: 'Layar Penuh',              group: 'solo',  fit: 'fill',    pos: 'center center' },
-      '2':  { id: '2',  name: 'Panel Dinamis',            group: 'komal', fit: 'fill',    pos: 'center center' },
-      '3':  { id: '3',  name: 'Kisi Dinamis',             group: 'komal', fit: 'auto',    pos: 'center 18%' },
-      '4':  { id: '4',  name: 'Tampilan 2/3/4/5/8 Kotak', group: 'komal', fit: 'auto',    pos: 'center 18%' },
-      '5':  { id: '5',  name: 'Panel Tetap',              group: 'komal', fit: 'fill',    pos: 'center center' },
-      '6':  { id: '6',  name: 'Bersebelahan',             group: 'pk',    fit: 'contain', pos: 'center 20%' },
-      '7':  { id: '7',  name: 'Sorotan',                  group: 'komal', fit: 'fill',    pos: 'center center' },
-      '8':  { id: '8',  name: 'Meja Bundar 1',            group: 'komal', fit: 'auto',    pos: 'center 18%' },
-      '9':  { id: '9',  name: 'Meja Bundar 2',            group: 'komal', fit: 'auto',    pos: 'center 18%' },
-      '10': { id: '10', name: 'Live Obrolan',             group: 'komal', fit: 'auto',    pos: 'center 18%' },
-      '11': { id: '11', name: 'Live PK',                  group: 'pk',    fit: 'contain', pos: 'center 20%' }
+      // Kategori 1: Live Obrolan (1 Mode)
+      'obrolan': { id: 'obrolan', category: 'Live Obrolan', name: 'Live Obrolan (1 Mode)',      group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      // Kategori 2: Live Kamera (9 Mode + PK)
+      '1':       { id: '1',       category: 'Live Kamera',  name: 'Mode 1: Layar Penuh',         group: 'solo',  fit: 'fill',    pos: 'center center' },
+      '2':       { id: '2',       category: 'Live Kamera',  name: 'Mode 2: Panel Dinamis',       group: 'komal', fit: 'fill',    pos: 'center center' },
+      '3':       { id: '3',       category: 'Live Kamera',  name: 'Mode 3: Kisi Dinamis',        group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '4':       { id: '4',       category: 'Live Kamera',  name: 'Mode 4: 2/3/4/5/8 Kotak',     group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '5':       { id: '5',       category: 'Live Kamera',  name: 'Mode 5: Panel Tetap',         group: 'komal', fit: 'fill',    pos: 'center center' },
+      '6':       { id: '6',       category: 'Live Kamera',  name: 'Mode 6: Bersebelahan',        group: 'pk',    fit: 'contain', pos: 'center 20%' },
+      '7':       { id: '7',       category: 'Live Kamera',  name: 'Mode 7: Sorotan',             group: 'komal', fit: 'fill',    pos: 'center center' },
+      '8':       { id: '8',       category: 'Live Kamera',  name: 'Mode 8: Meja Bundar 1',       group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      '9':       { id: '9',       category: 'Live Kamera',  name: 'Mode 9: Meja Bundar 2',       group: 'komal', fit: 'auto',    pos: 'center 18%' },
+      'pk':      { id: 'pk',      category: 'Live Kamera',  name: 'Live PK',                     group: 'pk',    fit: 'contain', pos: 'center 20%' },
+      // Kategori 3: Live Game
+      'game_l':  { id: 'game_l',  category: 'Live Game',    name: 'Live Game (Landscape)',       group: 'game',  fit: 'contain', pos: 'center 24%' },
+      'game_p':  { id: 'game_p',  category: 'Live Game',    name: 'Live Game (Potret)',          group: 'game',  fit: 'fill',    pos: 'center center' }
     };
 
 
@@ -5277,25 +5282,25 @@ void main() {
         }
         const hasDarkTopAndBot = (topDark > (W - 6) * 0.72) && (botDark > (W - 6) * 0.72);
 
-        // Klasifikasi otomatis 11 mode TikTok Live (hindari salah deteksi ruang redup sebagai multi-box)
+        // Klasifikasi otomatis 3 kategori utama: Obrolan (1 mode), Kamera (9 mode + PK), Game
         if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
-          cachedVisualHint.modeId = pkBarAccent >= 4 ? '11' : '6'; // 11: Live PK, 6: Bersebelahan
+          cachedVisualHint.modeId = pkBarAccent >= 4 ? 'pk' : '6'; // Live PK vs Bersebelahan
         } else if (hasDarkTopAndBot && darkRatio >= 0.60 && avgMotion < 2.8 && avgLuma < 48) {
-          cachedVisualHint.modeId = '10'; // Live Obrolan (audio/kursi statis berlatar gelap)
+          cachedVisualHint.modeId = 'obrolan'; // Kategori 1: Live Obrolan (audio/kursi statis)
         } else if (hasDarkTopAndBot && darkRatio >= 0.72) {
-          cachedVisualHint.modeId = '9'; // Meja Bundar 2
+          cachedVisualHint.modeId = '9'; // Mode 9: Meja Bundar 2
         } else if (hasDarkTopAndBot && darkRatio >= 0.56 && avgLuma < 60) {
-          cachedVisualHint.modeId = '8'; // Meja Bundar 1
+          cachedVisualHint.modeId = '8'; // Mode 8: Meja Bundar 1
         } else if (rightDarkRatio > 0.65 && leftBrightRatio > 0.45 && darkRatio < 0.56) {
-          cachedVisualHint.modeId = avgMotion < 3.5 ? '5' : '2'; // 5: Panel Tetap, 2: Panel Dinamis
+          cachedVisualHint.modeId = avgMotion < 3.5 ? '5' : '2'; // Mode 5: Panel Tetap, Mode 2: Panel Dinamis
         } else if (hasDarkTopAndBot && darkRatio >= 0.36 && midBrightRatio > 0.45 && lowerBrightRatio > 0.25 && lowerBrightRatio < 0.55) {
-          cachedVisualHint.modeId = '7'; // Sorotan
+          cachedVisualHint.modeId = '7'; // Mode 7: Sorotan
         } else if (hasDarkTopAndBot && darkRatio >= 0.38 && midBrightRatio > 0.30) {
-          cachedVisualHint.modeId = '4'; // Tampilan 2/3/4/5/8 Kotak
+          cachedVisualHint.modeId = '4'; // Mode 4: 2/3/4/5/8 Kotak
         } else if (hasDarkTopAndBot && darkRatio >= 0.26 && (liveDetectedHints.hasGuest || liveDetectedHints.guestCount > 0)) {
-          cachedVisualHint.modeId = '3'; // Kisi Dinamis
+          cachedVisualHint.modeId = '3'; // Mode 3: Kisi Dinamis
         } else {
-          cachedVisualHint.modeId = '1'; // Layar Penuh (Solo)
+          cachedVisualHint.modeId = '1'; // Mode 1: Layar Penuh
         }
       } catch {
         // CORS tainted canvas: biarkan null dan pakai dimensi + event
@@ -5306,14 +5311,28 @@ void main() {
     function detectTikTokLiveMode(vw, vh) {
       const aspect = vw / vh;
       const title = String(currentLiveMeta?.title || currentLiveMeta?.roomTitle || '').toLowerCase();
+      const isGameTitle = /\b(ml|mlbb|ff|free\s*fire|pubg|roblox|valorant|genshin|gta|efootball|pes|fifa|game|mabar|rank|push|booyah|mythic|honor of kings|hok)\b/.test(title);
+      const isObrolanTitle = /\b(obrolan|audio|voice|podcast|radio)\b/.test(title);
+
+      // Kategori 3: Live Game (Landscape > 1.15 atau judul game)
+      if (aspect >= 1.15 || (isGameTitle && !liveDetectedHints.hasPK)) {
+        return aspect >= 0.85 ? TIKTOK_LIVE_MODES['game_l'] : TIKTOK_LIVE_MODES['game_p'];
+      }
+
       const visualMode = probeVisualLayoutLightweight();
 
+      // Kategori 1: Live Obrolan (1 mode)
+      if (visualMode === 'obrolan' || (isObrolanTitle && !liveDetectedHints.hasPK && aspect < 0.88)) {
+        return TIKTOK_LIVE_MODES['obrolan'];
+      }
+
+      // Kategori 2: Live Kamera (9 Mode + PK)
       if (liveDetectedHints.hasPK || aspect >= 0.88) {
         if (/bersebelahan|duet|cohost/.test(title) || visualMode === '6') return TIKTOK_LIVE_MODES['6'];
         if (/meja bundar 2/.test(title)) return TIKTOK_LIVE_MODES['9'];
         if (/meja bundar/.test(title)) return TIKTOK_LIVE_MODES['8'];
         if (/kotak|kisi|komal/.test(title) && !liveDetectedHints.hasPK) return TIKTOK_LIVE_MODES['4'];
-        return TIKTOK_LIVE_MODES['11'];
+        return TIKTOK_LIVE_MODES['pk'];
       }
 
       if (aspect >= 0.66 || liveDetectedHints.hasGuest) {
@@ -5325,7 +5344,6 @@ void main() {
         if (/sorotan|spotlight/.test(title)) return TIKTOK_LIVE_MODES['7'];
         if (/panel tetap/.test(title)) return TIKTOK_LIVE_MODES['5'];
         if (/kisi/.test(title)) return TIKTOK_LIVE_MODES['3'];
-        if (/obrolan|audio|voice/.test(title)) return TIKTOK_LIVE_MODES['10'];
         if (liveDetectedHints.guestCount >= 2 || aspect >= 0.74) return TIKTOK_LIVE_MODES['4'];
         return TIKTOK_LIVE_MODES['2'];
       }
@@ -5333,7 +5351,6 @@ void main() {
       if (visualMode && TIKTOK_LIVE_MODES[visualMode]) {
         return TIKTOK_LIVE_MODES[visualMode];
       }
-      if (/obrolan|audio|voice/.test(title)) return TIKTOK_LIVE_MODES['10'];
       return TIKTOK_LIVE_MODES['1'];
     }
 
@@ -5419,13 +5436,14 @@ void main() {
         els.hostVideo.style.objectPosition = modeInfo.pos || 'center 20%';
       }
 
+      const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
       if (liveEls.liveStreamStatus && currentLiveUsername) {
-        liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • Mode ${modeInfo.id}: ${modeInfo.name}`;
+        liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • ${labelText}`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
       }
       if (lastNotifiedModeId !== modeInfo.id && els.hostVideo.readyState >= 2) {
         lastNotifiedModeId = modeInfo.id;
-        showToast(`Terdeteksi Mode ${modeInfo.id}: ${modeInfo.name}`);
+        showToast(labelText);
       }
     }
 
