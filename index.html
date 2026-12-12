@@ -928,28 +928,6 @@
                 ⏹
               </button>
             </div>
-            <div class="pt-0.5">
-              <label for="selectLiveLayoutMode" class="block text-[11px] text-white/80 font-semibold mb-1">
-                Mode Layar Live TikTok (Otomatis / Manual)
-              </label>
-              <select
-                id="selectLiveLayoutMode"
-                class="w-full bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
-              >
-                <option value="auto">Otomatis (Deteksi 11 Mode Live)</option>
-                <option value="1">1. Layar Penuh (Solo)</option>
-                <option value="2">2. Panel Dinamis</option>
-                <option value="3">3. Kisi Dinamis</option>
-                <option value="4">4. Tampilan 2, 3, 4, 5, 8 Kotak</option>
-                <option value="5">5. Panel Tetap</option>
-                <option value="6">6. Bersebelahan</option>
-                <option value="7">7. Sorotan</option>
-                <option value="8">8. Meja Bundar 1</option>
-                <option value="9">9. Meja Bundar 2</option>
-                <option value="10">10. Live Obrolan</option>
-                <option value="11">11. Live PK</option>
-              </select>
-            </div>
             <label class="flex items-center gap-2 text-[11px] text-white/85 cursor-pointer select-none pt-0.5">
               <input id="toggleCleanLiveMode" type="checkbox" class="accent-[#FE2C55] w-3.5 h-3.5" />
               <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
@@ -5196,7 +5174,7 @@ void main() {
       '11': { id: '11', name: 'Live PK',                  group: 'pk',    fit: 'contain', pos: 'center 20%' }
     };
 
-    let selectedLiveLayoutMode = localStorage.getItem('tiktok_live_layout_mode') || 'auto';
+
     let liveFitWatchTimer = null;
     let currentLiveLayoutMode = 'solo';
     let currentTikTokModeInfo = TIKTOK_LIVE_MODES['1'];
@@ -5326,9 +5304,6 @@ void main() {
     }
 
     function detectTikTokLiveMode(vw, vh) {
-      if (selectedLiveLayoutMode !== 'auto' && TIKTOK_LIVE_MODES[selectedLiveLayoutMode]) {
-        return TIKTOK_LIVE_MODES[selectedLiveLayoutMode];
-      }
       const aspect = vw / vh;
       const title = String(currentLiveMeta?.title || currentLiveMeta?.roomTitle || '').toLowerCase();
       const visualMode = probeVisualLayoutLightweight();
@@ -5435,7 +5410,7 @@ void main() {
       // Aturan penyesuaian murni berdasarkan rasio stream agar tidak pernah memotong kotak tamu/PK:
       // - Potret (aspect < 0.85): penuh 100% atas-bawah & kiri-kanan
       // - Kotak/PK/Landscape (aspect >= 0.85): contain penuh lebar agar tidak gepeng & tidak terpotong samping
-      const useContain = aspect >= 0.85 || (selectedLiveLayoutMode !== 'auto' && modeInfo.fit === 'contain');
+      const useContain = aspect >= 0.85;
       if (!useContain) {
         els.hostVideo.style.objectFit = 'fill';
         els.hostVideo.style.objectPosition = 'center center';
@@ -5847,16 +5822,6 @@ void main() {
     }
 
     const liveSoundToggleBtn = document.getElementById('liveSoundToggleBtn');
-    const selectLiveLayoutMode = document.getElementById('selectLiveLayoutMode');
-    if (selectLiveLayoutMode) {
-      selectLiveLayoutMode.value = selectedLiveLayoutMode;
-      selectLiveLayoutMode.addEventListener('change', (e) => {
-        selectedLiveLayoutMode = e.target.value || 'auto';
-        localStorage.setItem('tiktok_live_layout_mode', selectedLiveLayoutMode);
-        lastLiveFitSignature = '';
-        applyAutoLiveVideoFit();
-      });
-    }
     if (liveSoundToggleBtn) {
       liveSoundToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5896,6 +5861,7 @@ void main() {
     }
 
     function initLiveStreamSettings() {
+      localStorage.removeItem('tiktok_live_layout_mode');
       
       const savedUser = localStorage.getItem('tiktok_live_last_username') || '';
       const cleanMode = localStorage.getItem('tiktok_live_clean_mode') === '1';
