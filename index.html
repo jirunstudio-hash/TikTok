@@ -735,12 +735,7 @@
     }
 
     .pk-gifters-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 2px 8px;
-      background: transparent;
-      min-height: 28px;
+      display: none !important;
     }
 
     .pk-gifters-side {
@@ -5608,8 +5603,9 @@ void main() {
       } catch {}
 
       wrap.classList.add('active');
-      if (!pkState.timerInterval) {
-        startPkCountdown(300, Date.now());
+      if (!pkState.endTimeMs) {
+        const timerTextEl = document.getElementById('pkTimerText');
+        if (timerTextEl && !timerTextEl.textContent) timerTextEl.textContent = '--:--';
       }
       leftNum.textContent = formatPkScore(displayLeft);
       rightNum.textContent = formatPkScore(displayRight);
@@ -5629,7 +5625,6 @@ void main() {
 
       if (bottomHud) {
         const hasOpp = Boolean(pkState.opponentName);
-        const hasGifters = (pkState.leftGifters.length > 0 || pkState.rightGifters.length > 0);
         const oppRow = document.getElementById('pkOpponentRow');
         const oppText = document.getElementById('pkOpponentNameText');
         const strip = document.getElementById('pkGiftersStrip');
@@ -5642,16 +5637,8 @@ void main() {
             oppRow.classList.add('hidden');
           }
         }
-        if (strip) {
-          if (hasGifters) {
-            renderPkGiftersSide(document.getElementById('pkGiftersLeft'), pkState.leftGifters, 'left');
-            renderPkGiftersSide(document.getElementById('pkGiftersRight'), pkState.rightGifters, 'right');
-            strip.classList.remove('hidden');
-          } else {
-            strip.classList.add('hidden');
-          }
-        }
-        if (hasOpp || hasGifters) {
+        if (strip) strip.classList.add('hidden');
+        if (hasOpp) {
           bottomHud.classList.add('active');
         } else {
           bottomHud.classList.remove('active');
@@ -5726,10 +5713,13 @@ void main() {
       if (pkState.sessionLeftGiftersMap) pkState.sessionLeftGiftersMap.clear();
       pkState.hostUserId = '';
       pkState.opponentUserId = '';
+      pkState.endTimeMs = 0;
       if (pkState.timerInterval) {
         clearInterval(pkState.timerInterval);
         pkState.timerInterval = null;
       }
+      const timerTextEl = document.getElementById('pkTimerText');
+      if (timerTextEl) timerTextEl.textContent = '--:--';
       updatePkBarUI();
     }
 
@@ -5913,10 +5903,15 @@ void main() {
               if (rightWinEntry !== undefined) pkState.rightWinStreak = Number(rightWinEntry) || 0;
 
               const remTimeSec = Number(d?.leftTime || d?.remainingTime || d?.battleSetting?.leftTime || 0);
+              const directEndRaw = Number(d?.battleSetting?.endTimeMs || d?.battleSetting?.endTime || d?.endTimeMs || 0);
               if (remTimeSec > 0) {
                 startPkCountdown(remTimeSec, Date.now());
-              } else if (d?.battleSetting?.duration && d?.battleSetting?.startTimeMs && !pkState.timerInterval) {
-                startPkCountdown(d.battleSetting.duration, d.battleSetting.startTimeMs);
+              } else if (directEndRaw > 0) {
+                const normEndMs = directEndRaw > 1e12 ? directEndRaw : directEndRaw * 1000;
+                const leftSecFromEnd = Math.max(0, Math.ceil((normEndMs - Date.now()) / 1000));
+                if (leftSecFromEnd > 0) startPkCountdown(leftSecFromEnd, Date.now());
+              } else if (d?.battleSetting?.duration && (d?.battleSetting?.startTimeMs || d?.battleSetting?.startTime)) {
+                startPkCountdown(d.battleSetting.duration, d.battleSetting.startTimeMs || d.battleSetting.startTime);
               }
               liveDetectedHints.hasPK = true;
               liveDetectedHints.lastUpdated = Date.now();
@@ -6664,7 +6659,7 @@ void main() {
           bottomHud.style.top = `${Math.round(Math.max(headerBottomPx + 80, hostBoxBottomPx - offsetAboveBox))}px`;
         }
         if (els.joinFeedContainer) {
-          const extraForGifters = (isPkMode && (pkState.leftGifters.length > 0 || pkState.rightGifters.length > 0)) ? 34 : 0;
+          const extraForGifters = 0;
           const minTopFor30Pct = frameH - 24 - (frameH * 0.30);
           const safeFeedTopPx = Math.min(frameH * 0.78, Math.max(hostBoxBottomPx + 8 + extraForGifters, minTopFor30Pct, frameH * 0.66));
           els.joinFeedContainer.style.top = `${Math.round(safeFeedTopPx)}px`;
