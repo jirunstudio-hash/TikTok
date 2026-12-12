@@ -2623,7 +2623,8 @@ void main() {
           console.warn('Autoplay video host tertahan browser:', err);
         });
       } else {
-        els.hostVideo.pause();
+        els.hostVideo.playbackRate = 1.0;
+      els.hostVideo.pause();
         els.hostVideo.removeAttribute('src');
         els.hostVideo.load();
         els.hostVideo.classList.remove('live-stream-pos');
@@ -5198,11 +5199,11 @@ void main() {
 
     function probeVisualLayoutLightweight() {
       const now = Date.now();
-      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 3000)) {
+      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 8000)) {
         return cachedVisualHint.modeId;
       }
       try {
-        if (!liveFitProbeCtx || els.hostVideo.readyState < 2 || !els.hostVideo.videoWidth) {
+        if (!liveFitProbeCtx || els.hostVideo.readyState < 3 || !els.hostVideo.videoWidth) {
           return cachedVisualHint.modeId;
         }
         const W = 24, H = 40;
@@ -5380,6 +5381,19 @@ void main() {
           return;
         }
         applyAutoLiveVideoFit();
+        // Kejar delay secara halus (ubah speed 1.04x tanpa lompat frame / tanpa suara putus)
+        try {
+          const v = els.hostVideo;
+          if (v && !v.paused && v.buffered && v.buffered.length > 0) {
+            const bufEnd = v.buffered.end(v.buffered.length - 1);
+            const lag = bufEnd - v.currentTime;
+            if (lag > 2.0) {
+              v.playbackRate = 1.05;
+            } else if (lag < 0.85 && v.playbackRate !== 1.0) {
+              v.playbackRate = 1.0;
+            }
+          }
+        } catch {}
       }, 1000);
     }
 
@@ -5615,12 +5629,14 @@ void main() {
         }
 
         const attempts = [];
+        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 12000 });
+        }
         if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          attempts.push({ type: 'hls', url: data.hlsUrl, timeoutMs: 5000 });
+          attempts.push({ type: 'hls', url: data.hlsUrl, timeoutMs: 6000 });
         }
         if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 15000 });
-          attempts.push({ type: 'flv', url: data.flvUrl, timeoutMs: 5000 });
+          attempts.push({ type: 'flv', url: data.flvUrl, timeoutMs: 6000 });
         }
         if (data.hlsUrl && window.Hls && Hls.isSupported()) {
           attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`, timeoutMs: 12000 });
@@ -5736,12 +5752,12 @@ void main() {
 
           if (step.type === 'hls') {
             activeHls = new Hls({
-              lowLatencyMode: false,
+              lowLatencyMode: true,
               enableWorker: true,
-              maxBufferLength: 6,
-              maxMaxBufferLength: 14,
-              liveSyncDurationCount: 2,
-              liveMaxLatencyDurationCount: 5
+              maxBufferLength: 4,
+              maxMaxBufferLength: 10,
+              liveSyncDurationCount: 1,
+              liveMaxLatencyDurationCount: 3
             });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
@@ -5767,12 +5783,12 @@ void main() {
               enableWorker: false,
               lazyLoad: false,
               enableStashBuffer: true,
-              stashInitialSize: 256,
+              stashInitialSize: 96,
               fixAudioTimestampGap: true,
               liveBufferLatencyChasing: false,
               autoCleanupSourceBuffer: true,
-              autoCleanupMaxBackwardDuration: 12,
-              autoCleanupMinBackwardDuration: 6
+              autoCleanupMaxBackwardDuration: 8,
+              autoCleanupMinBackwardDuration: 4
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
