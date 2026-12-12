@@ -535,6 +535,89 @@
       display: flex;
     }
 
+    /* BAR POIN PK (PINK VS BIRU + EMOJI TENGAH + TIMER) */
+    #pkScoreBarWrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      z-index: 32;
+      pointer-events: none;
+      display: none;
+    }
+
+    #pkScoreBarWrap.active {
+      display: block;
+    }
+
+    .pk-bar-track {
+      position: relative;
+      width: 100%;
+      height: 18px;
+      display: flex;
+      overflow: visible;
+      background: #000000;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .pk-bar-left {
+      height: 100%;
+      background: linear-gradient(90deg, #ff2e63 0%, #ff1483 100%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 10px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .pk-bar-right {
+      height: 100%;
+      flex: 1;
+      background: linear-gradient(90deg, #00b8ff 0%, #26c6ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+      overflow: hidden;
+    }
+
+    .pk-score-num {
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pk-divider-emoji {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+      transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 3;
+    }
+
+    .pk-timer-pill {
+      margin: 4px auto 0;
+      width: fit-content;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      font-variant-numeric: tabular-nums;
+    }
+
     input, textarea, select {
       user-select: text;
       -webkit-user-select: text;
