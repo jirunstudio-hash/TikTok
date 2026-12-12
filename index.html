@@ -525,6 +525,10 @@
       background: transparent !important;
     }
 
+    #phoneFrame.real-live-active #hostVideo {
+      transition: top 0.25s cubic-bezier(0.22, 1, 0.36, 1), height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     #phoneFrame.real-live-active #liveTopHeader * {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -5909,19 +5913,34 @@ void main() {
               } else if (d?.battleSetting?.duration && (d?.battleSetting?.startTimeMs || d?.battleSetting?.startTime)) {
                 startPkCountdown(d.battleSetting.duration, d.battleSetting.startTimeMs || d.battleSetting.startTime);
               }
+              const wasPk = liveDetectedHints.hasPK;
               liveDetectedHints.hasPK = true;
               liveDetectedHints.lastUpdated = Date.now();
               updatePkBarUI();
+              if (!wasPk) {
+                cachedVisualHint.lastCheck = 0;
+                lastLiveFitSignature = '';
+                applyAutoLiveVideoFit();
+              }
             }
           } else if (type.includes('linkmicbattle') || type.includes('battle')) {
             const battleStatus = Number(d?.battleSetting?.status ?? d?.status ?? -1);
             if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
               liveDetectedHints.hasPK = false;
               resetPkState();
+              cachedVisualHint.lastCheck = 0;
+              lastLiveFitSignature = '';
+              applyAutoLiveVideoFit();
             } else {
+              const wasPk = liveDetectedHints.hasPK;
               liveDetectedHints.hasPK = true;
               pkState.active = true;
               pkState.simBonusLeft = 0;
+              if (!wasPk) {
+                cachedVisualHint.lastCheck = 0;
+                lastLiveFitSignature = '';
+                applyAutoLiveVideoFit();
+              }
 
               const users = Array.isArray(d?.battleUsers) ? d.battleUsers : [];
               const matchedHost = users.find(
@@ -5968,6 +5987,8 @@ void main() {
             }
             liveDetectedHints.lastUpdated = Date.now();
           } else if (type.includes('linkmic') || type.includes('cohost')) {
+            const prevHasGuest = liveDetectedHints.hasGuest;
+            const prevGuestCount = liveDetectedHints.guestCount;
             const linked = d?.userList || d?.linkedUsers || d?.battleUsers || null;
             if (Array.isArray(linked)) {
               liveDetectedHints.guestCount = Math.max(0, linked.length - 1);
@@ -5979,6 +6000,11 @@ void main() {
               liveDetectedHints.hasGuest = true;
             }
             liveDetectedHints.lastUpdated = Date.now();
+            if (prevHasGuest !== liveDetectedHints.hasGuest || prevGuestCount !== liveDetectedHints.guestCount) {
+              cachedVisualHint.lastCheck = 0;
+              lastLiveFitSignature = '';
+              applyAutoLiveVideoFit();
+            }
           }
 
           const rawCommentText =
@@ -6305,7 +6331,7 @@ void main() {
 
     function probeVisualLayoutLightweight() {
       const now = Date.now();
-      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 15000)) {
+      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 2500)) {
         return cachedVisualHint.modeId;
       }
       if (els.hostVideo.readyState < 3 || els.hostVideo.paused) {
@@ -6467,12 +6493,15 @@ void main() {
       }
 
       // Kategori 2: Live Kamera (9 Mode + PK)
-      if (liveDetectedHints.hasPK || aspect >= 0.88) {
-        if (/bersebelahan|duet|cohost/.test(title) || visualMode === '6') return TIKTOK_LIVE_MODES['6'];
+      if (liveDetectedHints.hasPK) {
+        return TIKTOK_LIVE_MODES['pk'];
+      }
+      if (aspect >= 0.88) {
         if (/meja bundar 2/.test(title)) return TIKTOK_LIVE_MODES['9'];
         if (/meja bundar/.test(title)) return TIKTOK_LIVE_MODES['8'];
-        if (/kotak|kisi|komal/.test(title) && !liveDetectedHints.hasPK) return TIKTOK_LIVE_MODES['4'];
-        return TIKTOK_LIVE_MODES['pk'];
+        if (/kotak|kisi|komal/.test(title)) return TIKTOK_LIVE_MODES['4'];
+        if (visualMode === 'pk') return TIKTOK_LIVE_MODES['pk'];
+        return TIKTOK_LIVE_MODES['6'];
       }
 
       if (aspect >= 0.66 || liveDetectedHints.hasGuest) {
