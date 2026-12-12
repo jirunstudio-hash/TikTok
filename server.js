@@ -507,18 +507,25 @@ app.get('/api/ws-token', async (req, res) => {
           allowedCreators: [username],
           maxWebSockets: 2
         }
+      },
+      {
+        expireAfter: 300,
+        limits: { minute: 10, hour: 100, day: 1000 }
       }
     ];
 
     const jwtEndpoints = [
       `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt`,
+      `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt/create`,
       `https://api.eulerstream.com/accounts/${accountId}/jwts`,
-      `https://api.eulerstream.com/authentication/jwt`
+      `https://api.eulerstream.com/accounts/${accountId}/jwt`
     ];
 
-    let lastErr = '';
+    const jwtErrors = [];
     for (const url of jwtEndpoints) {
+      let skipRemainingPayloads = false;
       for (const payload of jwtPayloads) {
+        if (skipRemainingPayloads) break;
         try {
           const jr = await fetch(url, {
             method: 'POST',
@@ -531,22 +538,24 @@ app.get('/api/ws-token', async (req, res) => {
           });
           const jText = await jr.text();
           if (!jr.ok) {
-            lastErr = `HTTP ${jr.status}: ${jText.slice(0, 120)}`;
+            jwtErrors.push(`${new URL(url).pathname} -> HTTP ${jr.status}: ${jText.slice(0, 140)}`);
+            if (jr.status === 404) skipRemainingPayloads = true;
             continue;
           }
           const jData = JSON.parse(jText);
-          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token;
+          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token || jData?.data?.jwt;
           if (jwtKey) {
             const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
             return res.json({ ok: true, jwtKey, wsUrl });
           }
+          jwtErrors.push(`${new URL(url).pathname} -> no token in: ${jText.slice(0, 120)}`);
         } catch (e) {
-          lastErr = e?.message || 'fetch error';
+          jwtErrors.push(`${new URL(url).pathname} -> err=${e?.message || 'fetch error'}`);
         }
       }
     }
 
-    return res.status(502).json({ ok: false, error: `Endpoint JWT EulerStream gagal (${lastErr || 'no response'})` });
+    return res.status(502).json({ ok: false, error: `Endpoint JWT EulerStream gagal: ${jwtErrors.join(' | ')}` });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat token WS' });
   }
