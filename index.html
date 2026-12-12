@@ -5479,9 +5479,9 @@ void main() {
       } else {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         // Pertahankan rasio 1:1 asli (height: auto) agar kotak penonton sama sisi (tidak lonjong!)
-        // dan posisikan tepi atas kotak host/tamu pas di bawah kotak nama host (+10px ruang napas)
+        // dan posisikan tepi atas kotak host/tamu sedikit lebih turun di bawah kotak nama host (+28px ruang napas)
         const renderedH = frameW / aspect;
-        const targetTopPx = headerBottomPx + 10;
+        const targetTopPx = headerBottomPx + 28;
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
