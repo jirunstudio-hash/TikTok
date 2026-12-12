@@ -443,13 +443,52 @@ app.get('/api/ws-token', async (req, res) => {
   }
 
   try {
-    const selfRes = await fetch('https://api.eulerstream.com/accounts/self', {
-      headers: { Accept: 'application/json', 'x-api-key': apiKey }
-    });
-    const selfJson = await selfRes.json();
-    const accountId = selfJson?.account?.id || selfJson?.data?.id || selfJson?.id;
+    let accountId = (process.env.EULER_ACCOUNT_ID || '').trim();
+    let selfDebug = '';
+
     if (!accountId) {
-      return res.status(502).json({ ok: false, error: 'Gagal membaca ID akun EulerStream' });
+      const selfUrls = [
+        'https://api.eulerstream.com/accounts/self',
+        'https://tiktok.eulerstream.com/accounts/self'
+      ];
+      for (const sUrl of selfUrls) {
+        try {
+          const selfRes = await fetch(sUrl, {
+            headers: {
+              Accept: 'application/json',
+              'x-api-key': apiKey
+            }
+          });
+          const selfText = await selfRes.text();
+          if (!selfRes.ok) {
+            selfDebug = `${new URL(sUrl).hostname} HTTP ${selfRes.status}: ${selfText.slice(0, 140)}`;
+            continue;
+          }
+          const selfJson = JSON.parse(selfText);
+          accountId = String(
+            selfJson?.account?.id ||
+            selfJson?.account_id ||
+            selfJson?.accountId ||
+            selfJson?.data?.account?.id ||
+            selfJson?.data?.account_id ||
+            selfJson?.data?.id ||
+            selfJson?.user?.id ||
+            selfJson?.id ||
+            ''
+          ).trim();
+          if (accountId) break;
+          selfDebug = `${new URL(sUrl).hostname} keys=${Object.keys(selfJson || {}).join(',')}: ${selfText.slice(0, 140)}`;
+        } catch (e) {
+          selfDebug = e?.message || 'self fetch error';
+        }
+      }
+    }
+
+    if (!accountId) {
+      return res.status(502).json({
+        ok: false,
+        error: `Gagal membaca ID akun EulerStream (${selfDebug || 'tidak ada respons'})`
+      });
     }
 
     const jwtPayloads = [
