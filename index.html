@@ -85,12 +85,13 @@
     #phoneFrame.bottom-photo-active #hostVideo,
     #phoneFrame.bottom-photo-active #hostPhoto { background: transparent !important; }
 
-    /* Feed Penonton Bergabung (50% Tengah ke Bawah, Muncul Bawah -> Atas) */
+    /* Feed Komentar/Follow/Join Bot (Maksimal 30% Bawah, Tidak Melebihi Kotak Host) */
     .join-feed-container {
       position: absolute;
       left: 12px;
       right: 72px;
-      top: 52%;
+      top: 68%;
+      max-height: 30%;
       bottom: 72px;
       z-index: 19;
       pointer-events: none;
@@ -5194,7 +5195,7 @@ void main() {
     liveFitProbeCanvas.height = 80;
     const liveFitProbeCtx = liveFitProbeCanvas.getContext('2d', { willReadFrequently: true });
 
-    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0 };
+    let cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1 };
     let lastNotifiedModeId = null;
 
     function probeVisualLayoutLightweight() {
@@ -5297,7 +5298,21 @@ void main() {
             }
           }
         }
+        let lastContentRow = H;
+        if (hasDarkTopAndBot) {
+          for (let y = H - 2; y >= Math.floor(H * 0.45); y--) {
+            let brightCols = 0;
+            for (let x = 1; x < W - 1; x++) {
+              if (lumaAt(x, y) > 22) brightCols++;
+            }
+            if (brightCols >= 3) {
+              lastContentRow = y + 1;
+              break;
+            }
+          }
+        }
         cachedVisualHint.topContentFrac = firstContentRow / H;
+        cachedVisualHint.bottomContentFrac = lastContentRow / H;
 
         // Klasifikasi otomatis 3 kategori utama: Obrolan (1 mode), Kamera (9 mode + PK), Game
         if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
@@ -5383,7 +5398,7 @@ void main() {
       liveDetectedHints.hasPK = false;
       liveDetectedHints.hasGuest = false;
       liveDetectedHints.guestCount = 0;
-      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0 };
+      cachedVisualHint = { modeId: null, lastCheck: 0, prevLuma: null, topContentFrac: 0, bottomContentFrac: 1 };
       lastNotifiedModeId = null;
     }
 
@@ -5423,6 +5438,10 @@ void main() {
       els.hostVideo.style.objectPosition = '';
       els.hostVideo.style.transform = '';
       els.hostVideo.style.transformOrigin = '';
+      if (els.joinFeedContainer) {
+        els.joinFeedContainer.style.top = '';
+        els.joinFeedContainer.style.maxHeight = '';
+      }
     }
 
     function applyAutoLiveVideoFit() {
@@ -5461,7 +5480,8 @@ void main() {
 
       const isSoloFullscreen = modeInfo.id === '1' && aspect < 0.65;
       const topContentFrac = cachedVisualHint.topContentFrac || 0;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}`;
+      const bottomContentFrac = cachedVisualHint.bottomContentFrac || 1;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -5476,6 +5496,10 @@ void main() {
         els.hostVideo.style.objectFit = 'cover';
         els.hostVideo.style.objectPosition = 'center center';
         els.hostVideo.style.transform = 'translateZ(0)';
+        if (els.joinFeedContainer) {
+          els.joinFeedContainer.style.top = `${Math.round(frameH * 0.68)}px`;
+          els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
+        }
       } else {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         // Pertahankan rasio 1:1 asli (height: auto) agar kotak penonton sama sisi (tidak lonjong!)
@@ -5494,6 +5518,14 @@ void main() {
         els.hostVideo.style.objectFit = 'contain';
         els.hostVideo.style.objectPosition = 'center top';
         els.hostVideo.style.transform = 'translateZ(0)';
+
+        if (els.joinFeedContainer) {
+          const hostBoxBottomPx = videoTopPx + (bottomContentFrac * renderedH);
+          const minTopFor30Pct = frameH - 24 - (frameH * 0.30);
+          const safeFeedTopPx = Math.min(frameH * 0.76, Math.max(hostBoxBottomPx + 8, minTopFor30Pct, frameH * 0.66));
+          els.joinFeedContainer.style.top = `${Math.round(safeFeedTopPx)}px`;
+          els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
+        }
       }
 
       const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
