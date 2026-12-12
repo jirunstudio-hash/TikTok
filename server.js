@@ -511,14 +511,20 @@ app.get('/api/ws-token', async (req, res) => {
       {
         expireAfter: 300,
         limits: { minute: 10, hour: 100, day: 1000 }
+      },
+      {
+        expireAfter: 300
       }
     ];
 
     const jwtEndpoints = [
-      `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt`,
-      `https://api.eulerstream.com/accounts/${accountId}/authentication/jwt/create`,
-      `https://api.eulerstream.com/accounts/${accountId}/jwts`,
-      `https://api.eulerstream.com/accounts/${accountId}/jwt`
+      `https://api.eulerstream.com/accounts/${accountId}/jwt/create`,
+      `https://api.eulerstream.com/accounts/${accountId}/jwts/create`,
+      `https://api.eulerstream.com/authentication/jwt/create`,
+      `https://api.eulerstream.com/authentication/jwt`,
+      `https://api.eulerstream.com/accounts/${accountId}/authentication/create_jwt`,
+      `https://api.eulerstream.com/accounts/${accountId}/tokens/create`,
+      `https://api.eulerstream.com/accounts/${accountId}/api_keys/jwt/create`
     ];
 
     const jwtErrors = [];
@@ -543,7 +549,7 @@ app.get('/api/ws-token', async (req, res) => {
             continue;
           }
           const jData = JSON.parse(jText);
-          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token || jData?.data?.jwt;
+          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token || jData?.data?.jwt || jData?.response?.token;
           if (jwtKey) {
             const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
             return res.json({ ok: true, jwtKey, wsUrl });
