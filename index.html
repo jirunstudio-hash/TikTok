@@ -641,11 +641,11 @@
 
     <!-- LAYER 3.35: Overlay Poin PK (Skor Merah vs Biru + Ikon Pembatas + Timer Putaran Kemenangan) -->
     <div id="pkScoreBarOverlay" class="absolute left-0 right-0 z-30 pointer-events-none hidden flex-col items-center" style="top: 96px;">
-      <div class="relative w-full h-[22px] flex items-center overflow-visible shadow-md">
-        <div id="pkLeftFill" class="h-full flex items-center justify-start px-3 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #fe2c55 0%, #ff4f7a 100%);">
+      <div class="relative w-full h-[22px] flex items-center overflow-visible shadow-md pointer-events-auto">
+        <div id="pkLeftFill" title="Ketuk untuk target kirim ke Host Kiri" class="h-full flex items-center justify-start px-3 transition-all duration-300 cursor-pointer" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #fe2c55 0%, #ff4f7a 100%);">
           <span id="pkLeftScore" class="text-[12.5px] font-extrabold text-white tabular-nums drop-shadow">0</span>
         </div>
-        <div id="pkRightFill" class="h-full flex items-center justify-end px-3 transition-all duration-300" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #1b9dff 0%, #00c2ff 100%);">
+        <div id="pkRightFill" title="Ketuk untuk target kirim ke Lawan Kanan" class="h-full flex items-center justify-end px-3 transition-all duration-300 cursor-pointer" style="width: 50%; min-width: 18%; background: linear-gradient(90deg, #1b9dff 0%, #00c2ff 100%);">
           <span id="pkRightScore" class="text-[12.5px] font-extrabold text-white tabular-nums drop-shadow">0</span>
         </div>
         <div id="pkDividerIcon" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[19px] leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-all duration-300" style="left: 50%;">
@@ -1593,6 +1593,7 @@
       const cost = Math.max(0, parseInt(gift.coins, 10) || 0);
       giftCoinBalance = Math.max(0, giftCoinBalance - cost);
       refreshGiftCoinBalance();
+      addPkGiftPoints(Math.max(1, cost), pkState.targetSide);
       const isContinuingCombo =
         activeComboGift && activeComboGift.id === gift.id && comboTimeRemaining > 0;
 
@@ -4461,6 +4462,7 @@ void main() {
 
     let botFollowTimer = null;
     let botTapTimer = null;
+    let botGiftTimer = null;
     let botTapNoticeCounter = 0;
     let currentLiveMeta = null;
     let liveRecentChatTopics = [];
@@ -4648,10 +4650,12 @@ void main() {
       clearInterval(commentFeedInterval);
       clearInterval(botFollowTimer);
       clearInterval(botTapTimer);
+      clearInterval(botGiftTimer);
       joinFeedInterval = null;
       commentFeedInterval = null;
       botFollowTimer = null;
       botTapTimer = null;
+      botGiftTimer = null;
     }
 
     function startLiveBots(meta) {
@@ -4699,6 +4703,26 @@ void main() {
           appendTapLikeNotification(getNextUniqueJoinName(), getNextUniquePinterestAvatar());
         }
       }, 2400);
+
+      // 5. Bot Kirim Gift Mawar / Hadiah (otomatis tambah poin PK kiri atau kanan)
+      const roseGiftObj = GIFTS_CATALOG.find((g) => g.id === 'mawar') || GIFTS_CATALOG[2];
+      const smallGifts = GIFTS_CATALOG.filter((g) => Number(g.coins) <= 100);
+      botGiftTimer = setInterval(() => {
+        if (!els.phoneFrame.classList.contains('real-live-active')) return;
+        const useRose = Math.random() < 0.72;
+        const pickedGift = useRose
+          ? roseGiftObj
+          : (smallGifts[Math.floor(Math.random() * smallGifts.length)] || roseGiftObj);
+        const combo = useRose ? Math.floor(1 + Math.random() * 5) : 1;
+        const sender = getNextUniqueJoinName();
+        const senderAv = getNextUniquePinterestAvatar();
+        const side = Math.random() < 0.55 ? 'left' : 'right';
+        const pts = Math.max(1, (Number(pickedGift.coins) || 1) * combo);
+
+        showRealGiftBanner(sender, senderAv, pickedGift.name, pickedGift.icon, combo);
+        appendRealGift(sender, pickedGift.name, combo, pickedGift.icon);
+        addPkGiftPoints(pts, side);
+      }, 9500);
     }
 
     function formatCompactNumber(num) {
@@ -5012,10 +5036,25 @@ void main() {
       hasRealScores: false,
       leftScore: 0,
       rightScore: 0,
+      simLeftBonus: 0,
+      simRightBonus: 0,
+      targetSide: 'left',
       leftHostId: '',
       endTimeMs: 0,
       statusText: 'Putaran kemenangan'
     };
+
+    function addPkGiftPoints(points, side = pkState.targetSide) {
+      const pts = Math.max(1, Math.round(Number(points) || 1));
+      const isPk = pkState.active || liveDetectedHints.hasPK || currentTikTokModeInfo?.id === 'pk';
+      if (!isPk) return;
+      if (side === 'right') {
+        pkState.simRightBonus += pts;
+      } else {
+        pkState.simLeftBonus += pts;
+      }
+      updatePkScoreOverlayUI();
+    }
 
     function extractArmiesPoints(entry) {
       if (typeof entry === 'number') return entry;
@@ -5053,8 +5092,8 @@ void main() {
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
 
-      const l = Math.max(0, Number(pkState.leftScore) || 0);
-      const r = Math.max(0, Number(pkState.rightScore) || 0);
+      const l = Math.max(0, (Number(pkState.leftScore) || 0) + (Number(pkState.simLeftBonus) || 0));
+      const r = Math.max(0, (Number(pkState.rightScore) || 0) + (Number(pkState.simRightBonus) || 0));
       const total = l + r;
       let leftPct = 50;
       if (total > 0) {
@@ -5105,6 +5144,8 @@ void main() {
       pkState.hasRealScores = false;
       pkState.leftScore = 0;
       pkState.rightScore = 0;
+      pkState.simLeftBonus = 0;
+      pkState.simRightBonus = 0;
       pkState.leftHostId = '';
       pkState.endTimeMs = 0;
       pkState.statusText = 'Putaran kemenangan';
@@ -6344,6 +6385,23 @@ void main() {
       
       if (liveEls.inputLiveUsername) liveEls.inputLiveUsername.value = savedUser;
       applyCleanLiveMode(cleanMode);
+    }
+
+    const pkLeftFillBtn = document.getElementById('pkLeftFill');
+    const pkRightFillBtn = document.getElementById('pkRightFill');
+    if (pkLeftFillBtn) {
+      pkLeftFillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pkState.targetSide = 'left';
+        showToast('Target Gift PK: Host Kiri (Merah)');
+      });
+    }
+    if (pkRightFillBtn) {
+      pkRightFillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pkState.targetSide = 'right';
+        showToast('Target Gift PK: Lawan Kanan (Biru)');
+      });
     }
 
     window.addEventListener('DOMContentLoaded', () => {
