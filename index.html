@@ -725,6 +725,31 @@
         </div>
       </div>
 
+      <div id="hostOfflineOverlay" class="hidden absolute inset-0 z-15 flex flex-col items-center justify-center pointer-events-auto bg-black/85 backdrop-blur-sm px-6 text-center">
+        <div class="w-14 h-14 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-3">
+          <svg class="w-7 h-7 text-white/80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+          </svg>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-zinc-800 border border-white/15 text-[10px] font-extrabold tracking-widest uppercase text-white/75 mb-2">
+          OFFLINE
+        </span>
+        <h3 id="hostOfflineTitle" class="text-base font-extrabold text-white tracking-tight">
+          Host Sedang Offline
+        </h3>
+        <p id="hostOfflineSubtitle" class="mt-1 text-xs text-white/70 max-w-[240px] leading-relaxed">
+          Host sedang tidak live saat ini.
+        </p>
+        <div class="mt-4 flex items-center gap-2">
+          <button id="retryOfflineLiveBtn" type="button" class="px-4 py-2 rounded-full bg-[#FE2C55] hover:bg-[#e4244a] text-white text-xs font-bold transition shadow-lg">
+            Coba Lagi
+          </button>
+          <button id="changeOfflineHostBtn" type="button" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
+            Ganti Host
+          </button>
+        </div>
+      </div>
+
       <div id="emptyScreenHint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-25 hint-off transition-opacity duration-300">
         <div class="w-12 h-12 rounded-full border border-white/30 flex items-center justify-center mb-2">
           <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -5056,8 +5081,14 @@ void main() {
         }
         try {
           const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
-          if (!res.ok) return;
-          const d = await res.json();
+          let d = null;
+          try { d = await res.json(); } catch {}
+          if (!res.ok || !d || d.ok === false || d.isLive === false || d.offline === true) {
+            if (res.status === 404 || (d && (d.ok === false || d.isLive === false || d.offline === true))) {
+              handleHostWentOffline(username, 'Host baru saja mengakhiri siaran LIVE.');
+            }
+            return;
+          }
           const newLikes = Number(d?.likeCount ?? d?.totalLikeCount ?? d?.likes ?? d?.stats?.likeCount ?? 0);
           const newViewers = Number(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? 0);
           if (newLikes > liveLikeTotal) {
@@ -5226,6 +5257,18 @@ void main() {
           const type = String(item?.type || item?.event || item?.method || item?.messageType || item?.name || '').toLowerCase();
           const d = item?.data || item?.payload || item;
           if (!d) continue;
+
+          if (
+            type.includes('room_end') ||
+            type.includes('stream_end') ||
+            type.includes('live_end') ||
+            type.includes('liveend') ||
+            type === 'offline' ||
+            (type.includes('control') && (Number(d?.action) === 3 || Number(d?.action) === 4))
+          ) {
+            handleHostWentOffline(currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
+            return;
+          }
 
           if (type.includes('linkmicarmies') || type.includes('armies')) {
             const rawItems = d?.battleItems || d?.battleArmies || d?.armies || [];
@@ -5492,7 +5535,10 @@ void main() {
 
     function probeVisualLayoutLightweight() {
       const now = Date.now();
-      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 8000)) {
+      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 15000)) {
+        return cachedVisualHint.modeId;
+      }
+      if (els.hostVideo.readyState < 3 || els.hostVideo.paused) {
         return cachedVisualHint.modeId;
       }
       try {
@@ -5704,15 +5750,20 @@ void main() {
           return;
         }
         applyAutoLiveVideoFit();
-        // Kejar delay secara halus (ubah speed 1.04x tanpa lompat frame / tanpa suara putus)
+        // Kejar delay real-time tanpa patah-patah
         try {
           const v = els.hostVideo;
           if (v && !v.paused && v.buffered && v.buffered.length > 0) {
             const bufEnd = v.buffered.end(v.buffered.length - 1);
             const lag = bufEnd - v.currentTime;
-            if (lag > 2.0) {
+            if (lag > 4.5) {
+              v.currentTime = Math.max(v.currentTime, bufEnd - 0.5);
+              v.playbackRate = 1.0;
+            } else if (lag > 1.8) {
+              v.playbackRate = 1.12;
+            } else if (lag > 1.0) {
               v.playbackRate = 1.05;
-            } else if (lag < 0.85 && v.playbackRate !== 1.0) {
+            } else if (lag <= 0.7 && v.playbackRate !== 1.0) {
               v.playbackRate = 1.0;
             }
           }
@@ -5863,6 +5914,76 @@ void main() {
       localStorage.setItem('tiktok_live_clean_mode', enabled ? '1' : '0');
     }
 
+    /*************************************************************************
+     * WAKE LOCK (JAGA LAYAR TETAP MENYALA SAAT WEBSITE DIBUKA)
+     *************************************************************************/
+    let screenWakeLock = null;
+
+    async function requestScreenWakeLock() {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      if (screenWakeLock && !screenWakeLock.released) return;
+      try {
+        screenWakeLock = await navigator.wakeLock.request('screen');
+        screenWakeLock.addEventListener('release', () => {
+          screenWakeLock = null;
+        });
+      } catch (err) {
+        // Browser mungkin butuh interaksi user terlebih dahulu
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        requestScreenWakeLock();
+      }
+    });
+    window.addEventListener('focus', requestScreenWakeLock);
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, requestScreenWakeLock, { passive: true });
+    });
+
+    /*************************************************************************
+     * OVERLAY HOST OFFLINE (TAMPIL SAAT HOST OFF / LIVE BERAKHIR)
+     *************************************************************************/
+    function showHostOfflineOverlay(username, reasonText = '', endedMidStream = false) {
+      const ov = document.getElementById('hostOfflineOverlay');
+      const titleEl = document.getElementById('hostOfflineTitle');
+      const subEl = document.getElementById('hostOfflineSubtitle');
+      const loadOv = document.getElementById('liveVideoLoadingOverlay');
+      if (loadOv) loadOv.classList.add('hidden');
+      if (restoreLocalVideo) hideHostOfflineOverlay();
+      if (!ov) return;
+
+      const cleanUser = String(username || currentLiveUsername || '').replace(/^@+/, '').trim();
+      if (titleEl) {
+        titleEl.textContent = endedMidStream ? 'LIVE Telah Berakhir (Host OFF)' : 'Host Sedang Offline';
+      }
+      if (subEl) {
+        subEl.textContent = reasonText
+          || (cleanUser ? `@${cleanUser} sedang tidak live saat ini.` : 'Host sedang tidak live saat ini.');
+      }
+      if (liveEls.liveStreamStatus) {
+        liveEls.liveStreamStatus.textContent = cleanUser
+          ? `⚫ Host @${cleanUser} sedang OFFLINE`
+          : '⚫ Host sedang OFFLINE';
+        liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+      }
+      ov.classList.remove('hidden');
+      els.emptyScreenHint.classList.add('hint-off');
+    }
+
+    function hideHostOfflineOverlay() {
+      const ov = document.getElementById('hostOfflineOverlay');
+      if (ov) ov.classList.add('hidden');
+    }
+
+    function handleHostWentOffline(username, reasonText = 'Host baru saja mengakhiri siaran LIVE.') {
+      const targetUser = username || currentLiveUsername;
+      stopLiveStream(false);
+      closeRealLiveEventConnections();
+      showHostOfflineOverlay(targetUser, reasonText, true);
+    }
+
     function stopLiveStream(restoreLocalVideo = true) {
       if (liveWatchdogTimer) {
         clearTimeout(liveWatchdogTimer);
@@ -5951,13 +6072,32 @@ void main() {
         liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
       }
 
+      hideHostOfflineOverlay();
+
       try {
         const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
           cache: 'no-store'
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || `HTTP ${res.status}`);
+        let data = null;
+        try { data = await res.json(); } catch {}
+        const isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+        if (isHostOffline) {
+          const errMsg = data?.error || '';
+          const looksOffline = res.status === 404
+            || data?.isLive === false
+            || data?.offline === true
+            || /offline|not\s*live|tidak\s*live|ended|berakhir|no\s*stream|room\s*not\s*found/i.test(errMsg)
+            || (!data?.hlsUrl && !data?.flvUrl && res.ok);
+          if (looksOffline) {
+            stopLiveStream(false);
+            closeRealLiveEventConnections();
+            currentLiveUsername = rawUser;
+            showHostOfflineOverlay(rawUser, errMsg || `@${rawUser} sedang tidak live (OFF) saat ini.`, false);
+            closeSettingsModal();
+            showToast(`Host @${rawUser} sedang OFF`);
+            return;
+          }
+          throw new Error(errMsg || `HTTP ${res.status}`);
         }
 
         stopLiveStream(false);
@@ -6088,6 +6228,13 @@ void main() {
         function tryAttempt(idx, lastErr = '') {
           destroyActivePlayers();
           if (idx >= attempts.length) {
+            fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, { cache: 'no-store' })
+              .then((r) => r.json().then((d) => ({ ok: r.ok, d })).catch(() => ({ ok: r.ok, d: null })))
+              .then(({ ok, d }) => {
+                if (!ok || !d || !d.ok || d.isLive === false || d.offline === true) {
+                  handleHostWentOffline(rawUser, 'Host sedang offline atau siaran LIVE telah berakhir.');
+                }
+              }).catch(() => {});
             allAttemptsFailed = true;
             const msg = lastErr
               ? `Gagal putar (${lastErr}) — ketuk untuk coba lagi`
@@ -6138,10 +6285,14 @@ void main() {
             activeHls = new Hls({
               lowLatencyMode: true,
               enableWorker: true,
-              maxBufferLength: 4,
-              maxMaxBufferLength: 10,
+              backBufferLength: 0,
+              maxBufferLength: 3,
+              maxMaxBufferLength: 6,
               liveSyncDurationCount: 1,
-              liveMaxLatencyDurationCount: 3
+              liveMaxLatencyDurationCount: 2,
+              maxLiveSyncPlaybackRate: 1.2,
+              highBufferWatchdogPeriod: 1,
+              nudgeMaxRetry: 5
             });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
@@ -6166,13 +6317,14 @@ void main() {
             }, {
               enableWorker: false,
               lazyLoad: false,
-              enableStashBuffer: true,
-              stashInitialSize: 96,
+              enableStashBuffer: false,
               fixAudioTimestampGap: true,
-              liveBufferLatencyChasing: false,
+              liveBufferLatencyChasing: true,
+              liveBufferLatencyMaxLatency: 1.8,
+              liveBufferLatencyMinRemain: 0.4,
               autoCleanupSourceBuffer: true,
-              autoCleanupMaxBackwardDuration: 8,
-              autoCleanupMinBackwardDuration: 4
+              autoCleanupMaxBackwardDuration: 4,
+              autoCleanupMinBackwardDuration: 2
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
@@ -6288,12 +6440,36 @@ void main() {
       applyCleanLiveMode(cleanMode);
     }
 
+    els.hostVideo.addEventListener('ended', () => {
+      if (els.phoneFrame.classList.contains('real-live-active')) {
+        handleHostWentOffline(currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
+      }
+    });
+
+    els.hostVideo.addEventListener('playing', requestScreenWakeLock);
+
+    const retryOfflineLiveBtn = document.getElementById('retryOfflineLiveBtn');
+    const changeOfflineHostBtn = document.getElementById('changeOfflineHostBtn');
+    if (retryOfflineLiveBtn) {
+      retryOfflineLiveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        connectLiveStream();
+      });
+    }
+    if (changeOfflineHostBtn) {
+      changeOfflineHostBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettingsModal();
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       renderGiftGrid();
       loadAllPersistedData();
       // Bot join dimatikan
       // Bot komentar dimatikan
       initLiveStreamSettings();
+      requestScreenWakeLock();
     });
   </script>
 </body>
