@@ -5195,6 +5195,7 @@ void main() {
     let activeLiveEventSource = null;
     let liveWsRetryCount = 0;
     let liveWsRetryTimer = null;
+    let liveEventWarningMsg = '';
 
     const pkState = {
       active: false,
@@ -5495,24 +5496,39 @@ void main() {
 
       async function startWsOrSse() {
         if (!els.phoneFrame.classList.contains('real-live-active')) return;
+        liveEventWarningMsg = '';
         let wsUrl = liveData?.wsUrl || '';
         let jwtOrToken = liveData?.jwtKey || liveData?.wsToken || liveData?.token || '';
+        let tokenErrMsg = '';
 
         if (!wsUrl && !jwtOrToken) {
           try {
             const tokenRes = await fetch(`${backendUrl}/api/ws-token?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
-            if (tokenRes.ok) {
-              const tokenData = await tokenRes.json();
-              wsUrl = tokenData?.wsUrl || '';
-              jwtOrToken = tokenData?.jwtKey || tokenData?.wsToken || tokenData?.token || '';
+            const tokenData = await tokenRes.json().catch(() => null);
+            if (tokenRes.ok && tokenData) {
+              wsUrl = tokenData.wsUrl || '';
+              jwtOrToken = tokenData.jwtKey || tokenData.wsToken || tokenData.token || '';
+            } else {
+              tokenErrMsg = tokenData?.error || `HTTP ${tokenRes.status}`;
             }
           } catch (e) {
+            tokenErrMsg = e?.message || 'Gagal menghubungi /api/ws-token';
             console.warn('Gagal fetch /api/ws-token:', e);
           }
         }
 
+        if (tokenErrMsg && /EULER_API_KEY/i.test(tokenErrMsg)) {
+          liveEventWarningMsg = '⚠️ Event chat/join/gift belum aktif: EULER_API_KEY belum diisi di Vercel';
+          if (liveEls.liveStreamStatus) {
+            liveEls.liveStreamStatus.textContent = liveEventWarningMsg;
+            liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+          }
+          showToast('Event chat/gift butuh EULER_API_KEY di Vercel');
+          return;
+        }
+
         if (!wsUrl && jwtOrToken) {
-          wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}`;
+          wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtOrToken)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
         }
         if (!wsUrl && backendUrl.startsWith('http')) {
           const wsProto = backendUrl.startsWith('https') ? 'wss' : 'ws';
@@ -6007,7 +6023,7 @@ void main() {
         }
       }
       const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
-      if (liveEls.liveStreamStatus && currentLiveUsername) {
+      if (liveEls.liveStreamStatus && currentLiveUsername && !liveEventWarningMsg) {
         liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • ${labelText}`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
       }
