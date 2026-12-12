@@ -4091,7 +4091,7 @@ void main() {
 
       const circle = document.createElement('div');
       circle.className = 'w-6 h-6 rounded-full overflow-hidden bg-white/20 flex items-center justify-center';
-      const finalAvatar = avatarUrl || (isHost ? (currentLiveMeta?.hostAvatar || '') : '');
+      const finalAvatar = avatarUrl || '';
       if (finalAvatar) {
         const img = document.createElement('img');
         img.src = finalAvatar;
@@ -5411,7 +5411,7 @@ void main() {
           } else if (type.includes('follow') || type.includes('share') || type.includes('social')) {
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
-            const desc = String(d.displayType || d.label || d.common?.describe || '').toLowerCase();
+            const desc = String(d.displayType || d.label || d.common?.displayText?.key || d.common?.displayText?.defaultPattern || d.common?.describe || '').toLowerCase();
             const act = Number(d.action || d.shareType || 0);
             if (type.includes('share') || act === 3 || /share|bagikan/.test(desc)) {
               appendShareNotification(u, av);
@@ -6101,7 +6101,6 @@ void main() {
       const subEl = document.getElementById('hostOfflineSubtitle');
       const loadOv = document.getElementById('liveVideoLoadingOverlay');
       if (loadOv) loadOv.classList.add('hidden');
-      if (restoreLocalVideo) hideHostOfflineOverlay();
       if (!ov) return;
 
       const cleanUser = String(username || currentLiveUsername || '').replace(/^@+/, '').trim();
@@ -6135,6 +6134,7 @@ void main() {
     }
 
     function stopLiveStream(restoreLocalVideo = true) {
+      if (restoreLocalVideo) hideHostOfflineOverlay();
       if (liveWatchdogTimer) {
         clearTimeout(liveWatchdogTimer);
         liveWatchdogTimer = null;
