@@ -5285,6 +5285,61 @@ void main() {
       updatePkBarUI();
     }
 
+    const liveGiftCatalogById = new Map();
+    const liveGiftCatalogByName = new Map();
+    let liveGiftCatalogLoaded = false;
+
+    const BUILTIN_COMMON_TIKTOK_GIFTS = [
+      { id: '5655', name: 'Rose', aliases: ['mawar'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp' },
+      { id: '5269', name: 'TikTok', aliases: ['tiktok'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/79a02148079526539f7599150da9fd28.png~tplv-obj.webp' },
+      { id: '5487', name: 'Finger Heart', aliases: ['hati jari', 'love jari'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/a4c4dc437fd3a6632ab149769491f337.png~tplv-obj.webp' },
+      { id: '6064', name: 'GG', aliases: ['gg'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp' },
+      { id: '5827', name: 'Ice Cream Cone', aliases: ['es krim', 'ice cream'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/968820bc85e274713c795a6aef3f7c67~tplv-obj.webp' },
+      { id: '5879', name: 'Doughnut', aliases: ['donat', 'donut'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp' },
+      { id: '5658', name: 'Perfume', aliases: ['parfum'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/20b8f61246c7b6032777bb81bf4ee055~tplv-obj.webp' },
+      { id: '5760', name: 'Hat and Mustache', aliases: ['topi dan kumis'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/2f1a854020f5f7f3e4f93e696f7b0a17~tplv-obj.webp' },
+      { id: '5585', name: 'Cap', aliases: ['topi'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/8c6a6d0d5e6d2a5c3a8d8e6f4f7f8a12~tplv-obj.webp' },
+      { id: '6104', name: 'Corgi', aliases: ['corgi'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp' },
+      { id: '7122', name: 'Galaxy', aliases: ['galaksi'], icon: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/e033c3f28632e233bebac1668ff66a2f.png~tplv-obj.webp' }
+    ];
+
+    function registerGiftCatalogEntry(entry) {
+      if (!entry || !entry.icon) return;
+      if (entry.id) liveGiftCatalogById.set(String(entry.id), entry);
+      if (entry.name) liveGiftCatalogByName.set(String(entry.name).trim().toLowerCase(), entry);
+      if (Array.isArray(entry.aliases)) {
+        entry.aliases.forEach((al) => {
+          if (al) liveGiftCatalogByName.set(String(al).trim().toLowerCase(), entry);
+        });
+      }
+    }
+
+    [ROSE_GIFT_OBJ, ...GIFTS_CATALOG, ...BUILTIN_COMMON_TIKTOK_GIFTS].forEach(registerGiftCatalogEntry);
+
+    function lookupLiveGiftCatalog(giftId, giftName) {
+      if (giftId && liveGiftCatalogById.has(String(giftId))) {
+        return liveGiftCatalogById.get(String(giftId));
+      }
+      const key = String(giftName || '').trim().toLowerCase();
+      if (key && liveGiftCatalogByName.has(key)) {
+        return liveGiftCatalogByName.get(key);
+      }
+      return null;
+    }
+
+    async function ensureLiveGiftCatalogLoaded(backendUrl) {
+      if (liveGiftCatalogLoaded || !backendUrl) return;
+      liveGiftCatalogLoaded = true;
+      try {
+        const r = await fetch(`${backendUrl}/api/gifts`, { cache: 'default' });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (Array.isArray(j?.gifts)) {
+          j.gifts.forEach(registerGiftCatalogEntry);
+        }
+      } catch {}
+    }
+
     function handleLiveEventPayload(rawData) {
       try {
         const payload = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
@@ -6258,11 +6313,13 @@ void main() {
         const isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
         if (isHostOffline) {
           const errMsg = data?.error || '';
-          const looksOffline = res.status === 404
-            || data?.isLive === false
+          const isBlockedErr = /memblokir|blocked|timeout|rate\s*limit|econn|fetch/i.test(errMsg);
+          const looksOffline = !isBlockedErr && (
+            data?.isLive === false
             || data?.offline === true
-            || /offline|not\s*live|tidak\s*live|ended|berakhir|no\s*stream|room\s*not\s*found/i.test(errMsg)
-            || (!data?.hlsUrl && !data?.flvUrl && res.ok);
+            || /offline|not\s*live|tidak\s*live|tidak\s*terdeteksi\s*live|ended|berakhir|no\s*stream|room\s*not\s*found/i.test(errMsg)
+            || (!data?.hlsUrl && !data?.flvUrl && res.ok)
+          );
           if (looksOffline) {
             stopLiveStream(false);
             closeRealLiveEventConnections();
