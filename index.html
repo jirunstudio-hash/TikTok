@@ -383,10 +383,12 @@
       mix-blend-mode: screen;
     }
     #giftDrawerPanel.custom-popup-active {
+      display: block !important;
       overflow-y: auto !important;
       overflow-x: hidden !important;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
+      overscroll-behavior: contain;
     }
     #giftDrawerPanel.custom-popup-active #giftDrawerHeader,
     #giftDrawerPanel.custom-popup-active #giftGridContainer,
@@ -792,21 +794,24 @@
       <div id="giftDrawerDismissArea" class="flex-1 w-full"></div>
 
       <div id="giftDrawerPanel" class="relative w-full h-[40%] bg-[#14141B] rounded-t-2xl border-t border-white/10 flex flex-col overflow-hidden custom-scroll shadow-[0_-12px_40px_rgba(0,0,0,0.85)]">
-        <div id="customGiftPopupScrollWrap" class="relative w-full">
+        <div id="customGiftPopupScrollWrap" class="relative w-full touch-pan-y">
           <img id="customGiftPopupPhoto" alt="Popup hadiah dari galeri" class="relative z-10 hidden w-full h-auto block select-none" />
-          <div id="customGiftPopupHotspots" class="absolute inset-0 z-20 hidden grid grid-cols-4 grid-rows-3 px-[2%] pt-[14%] pb-[14%]" aria-label="Pilih hadiah dari gambar popup">
-            <button type="button" data-popup-gift="0" aria-label="Hadiah 1" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="1" aria-label="Hadiah 2" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="2" aria-label="Hadiah 3" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="3" aria-label="Hadiah 4" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="4" aria-label="Hadiah 5" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="5" aria-label="Hadiah 6" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="6" aria-label="Hadiah 7" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="7" aria-label="Hadiah 8" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="8" aria-label="Hadiah 9" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="9" aria-label="Hadiah 10" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="10" aria-label="Hadiah 11" class="bg-transparent"></button>
-            <button type="button" data-popup-gift="11" aria-label="Hadiah 12" class="bg-transparent"></button>
+          <div id="customGiftPopupHotspots" class="absolute inset-0 z-20 hidden grid grid-cols-4 grid-rows-4 px-[2%] pt-[8%] pb-[8%] touch-pan-y" aria-label="Pilih hadiah dari gambar popup">
+            <button type="button" data-popup-gift="0" aria-label="Hadiah 1" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="1" aria-label="Hadiah 2" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="2" aria-label="Hadiah 3" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="3" aria-label="Hadiah 4" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="4" aria-label="Hadiah 5" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="5" aria-label="Hadiah 6" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="6" aria-label="Hadiah 7" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="7" aria-label="Hadiah 8" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="8" aria-label="Hadiah 9" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="9" aria-label="Hadiah 10" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="10" aria-label="Hadiah 11" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="11" aria-label="Hadiah 12" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="12" aria-label="Hadiah 13" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="13" aria-label="Hadiah 14" class="bg-transparent touch-pan-y"></button>
+            <button type="button" data-popup-gift="14" aria-label="Hadiah 15" class="bg-transparent touch-pan-y"></button>
           </div>
           <button id="customPopupSendHotspot" type="button" class="hidden" aria-label="Kirim hadiah yang dipilih" title="Kirim"></button>
         </div>
@@ -1497,7 +1502,7 @@
       GIFTS_CATALOG.forEach((gift) => {
         const isSelected = gift.id === selectedGiftId;
         const card = document.createElement('div');
-        card.className = `relative flex flex-col items-center justify-between rounded-xl transition cursor-pointer overflow-hidden ${
+        card.className = `relative min-h-[84px] flex flex-col items-center justify-between rounded-xl transition cursor-pointer overflow-hidden ${
           isSelected
             ? 'bg-[#252530] ring-1 ring-white/15'
             : 'hover:bg-white/[0.04]'
