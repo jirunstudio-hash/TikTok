@@ -4918,8 +4918,25 @@ void main() {
             const viewEl = document.getElementById('liveViewerPill');
             if (viewEl) viewEl.textContent = formatCompactNumber(newViewers);
           }
-          if (d?.battle || d?.pk || d?.battleSetting || d?.armies || d?.battleItems || d?.leftScore !== undefined) {
-            parsePkBattleData('linkmicarmies', d.battle || d.pk || d);
+          if (d?.battle || d?.pk || d?.link_mic || d?.linkMic || d?.battleSetting || d?.battle_settings || d?.armies || d?.battleItems || d?.battle_scores || d?.leftScore !== undefined) {
+            parsePkBattleData('linkmicarmies', d.battle || d.pk || d.link_mic || d.linkMic || d);
+          } else if ((currentTikTokModeInfo?.id === 'pk' || liveDetectedHints.hasPK) && currentLiveMeta?.roomId) {
+            const infoUrl = `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${encodeURIComponent(currentLiveMeta.roomId)}`;
+            for (const pxUrl of [
+              `https://corsproxy.io/?url=${encodeURIComponent(infoUrl)}`,
+              `https://api.allorigins.win/raw?url=${encodeURIComponent(infoUrl)}`
+            ]) {
+              try {
+                const rInfo = await fetch(pxUrl, { cache: 'no-store' });
+                if (!rInfo.ok) continue;
+                const jInfo = await rInfo.json();
+                const lm = jInfo?.data?.link_mic || jInfo?.link_mic;
+                if (lm && (lm.battle_scores || lm.battle_settings || lm.armies)) {
+                  parsePkBattleData('linkmicarmies', lm);
+                  break;
+                }
+              } catch {}
+            }
           }
         } catch {}
       }, 5000);
@@ -5094,12 +5111,13 @@ void main() {
       updatePkScoreOverlayUI();
     }
 
-    function parsePkBattleData(type, d) {
-      if (!d || typeof d !== 'object') return;
-      const battleStatus = Number(d?.battleSetting?.status ?? d?.battleStatus ?? d?.status ?? -1);
+    function parsePkBattleData(type, rawD) {
+      if (!rawD || typeof rawD !== 'object') return;
+      const d = rawD.link_mic || rawD.linkMic || rawD;
+      const setting = d?.battleSetting || d?.battle_settings || d?.battleSettings || {};
+      const battleStatus = Number(setting?.status ?? d?.battleStatus ?? d?.status ?? -1);
       if (type.includes('finish') || type.includes('end') || battleStatus === 3 || battleStatus === 4) {
         liveDetectedHints.hasPK = false;
-      stopPkTimerLoop();
         pkState.active = false;
         pkState.statusText = 'PK Selesai';
         updatePkScoreOverlayUI();
@@ -5110,9 +5128,9 @@ void main() {
       pkState.active = true;
       pkState.statusText = 'Putaran kemenangan';
 
-      const durationSec = Number(d?.battleSetting?.duration || d?.duration || 0);
-      const startMs = Number(d?.battleSetting?.startTimeMs || d?.startTimeMs || 0);
-      const endMs = Number(d?.battleSetting?.endTimeMs || d?.endTimeMs || 0);
+      const durationSec = Number(setting?.duration || d?.duration || 0);
+      const startMs = Number(setting?.startTimeMs || setting?.start_time_ms || d?.startTimeMs || d?.start_time_ms || 0);
+      const endMs = Number(setting?.endTimeMs || setting?.end_time_ms || d?.endTimeMs || d?.end_time_ms || 0);
       if (endMs > Date.now()) {
         pkState.endTimeMs = endMs;
       } else if (durationSec > 0) {
@@ -5132,11 +5150,11 @@ void main() {
         if (hid) pkState.leftHostId = hid;
       }
 
-      const rawArmies = d?.battleItems || d?.armies || d?.battleArmies || d?.scores || null;
+      const rawArmies = d?.battleItems || d?.armies || d?.battleArmies || d?.battle_scores || d?.battleScores || d?.scores || null;
       let entries = [];
       if (Array.isArray(rawArmies)) {
         entries = rawArmies.map((item) => ({
-          hostUserId: item?.hostUserId || item?.userId || item?.id || '',
+          hostUserId: item?.hostUserId || item?.userId || item?.user_id || item?.id || '',
           points: extractArmiesPoints(item)
         }));
       } else if (rawArmies && typeof rawArmies === 'object') {
@@ -5871,7 +5889,8 @@ void main() {
         viewerCount: Number(room.user_count || room.stats?.total_user || 0),
         likeCount: Number(room.like_count || room.stats?.like_count || 0),
         flvUrl,
-        hlsUrl
+        hlsUrl,
+        linkMic: room.link_mic || room.linkMic || null
       };
     }
 
@@ -6014,8 +6033,8 @@ void main() {
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
         connectRealLiveEvents(backendUrl, rawUser, data);
         startLiveStatsPolling(backendUrl, rawUser);
-        if (data?.battle || data?.pk || data?.battleSetting || data?.armies || data?.battleItems) {
-          parsePkBattleData('linkmicbattle', data.battle || data.pk || data);
+        if (data?.battle || data?.pk || data?.link_mic || data?.linkMic || data?.battleSetting || data?.battle_settings || data?.armies || data?.battleItems || data?.battle_scores) {
+          parsePkBattleData('linkmicbattle', data.battle || data.pk || data.link_mic || data.linkMic || data);
         }
         startLiveBots(data);
         startLiveFitWatcher();
