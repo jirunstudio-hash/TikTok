@@ -5483,9 +5483,24 @@ void main() {
         cachedVisualHint.topContentFrac = firstContentRow / H;
         cachedVisualHint.bottomContentFrac = lastContentRow / H;
 
+        // Deteksi bar skor PK merah/pink & biru/cyan tepat di tepi atas konten (berlaku baik ada/tidak bar hitam)
+        let pkPinkTop = 0, pkBlueTop = 0;
+        const pkScanEndY = Math.min(H - 1, firstContentRow + 5);
+        for (let y = Math.max(0, firstContentRow); y <= pkScanEndY; y++) {
+          for (let x = 1; x < W - 1; x++) {
+            const pi = (y * W + x) * 4;
+            const pr = px[pi], pg = px[pi + 1], pb = px[pi + 2];
+            if (pr > 155 && pg < 105 && (pr - pg) > 55) pkPinkTop++;
+            if (pb > 155 && pr < 115 && (pb - pr) > 40) pkBlueTop++;
+          }
+        }
+        const hasPkBarVisual = (pkPinkTop >= 2 && pkBlueTop >= 1) || (pkPinkTop + pkBlueTop + pkBarAccent >= 4);
+
         // Klasifikasi otomatis 3 kategori utama: Obrolan (1 mode), Kamera (9 mode + PK), Game
-        if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
-          cachedVisualHint.modeId = pkBarAccent >= 4 ? 'pk' : '6'; // Live PK vs Bersebelahan
+        if (hasPkBarVisual) {
+          cachedVisualHint.modeId = 'pk';
+        } else if (hasDarkTopAndBot && darkRatio < 0.76 && midBrightRatio > 0.45) {
+          cachedVisualHint.modeId = '6'; // Bersebelahan (tanpa bar PK)
         } else if (hasDarkTopAndBot && darkRatio >= 0.60 && avgMotion < 2.8 && avgLuma < 48) {
           cachedVisualHint.modeId = 'obrolan'; // Kategori 1: Live Obrolan (audio/kursi statis)
         } else if (hasDarkTopAndBot && darkRatio >= 0.72) {
@@ -5528,11 +5543,14 @@ void main() {
       }
 
       // Kategori 2: Live Kamera (9 Mode + PK)
-      if (liveDetectedHints.hasPK || aspect >= 0.88) {
-        if (/bersebelahan|duet|cohost/.test(title) || visualMode === '6') return TIKTOK_LIVE_MODES['6'];
+      if (liveDetectedHints.hasPK || visualMode === 'pk') {
+        return TIKTOK_LIVE_MODES['pk'];
+      }
+      if (aspect >= 0.88) {
+        if (/bersebelahan|duet|cohost/.test(title)) return TIKTOK_LIVE_MODES['6'];
         if (/meja bundar 2/.test(title)) return TIKTOK_LIVE_MODES['9'];
         if (/meja bundar/.test(title)) return TIKTOK_LIVE_MODES['8'];
-        if (/kotak|kisi|komal/.test(title) && !liveDetectedHints.hasPK) return TIKTOK_LIVE_MODES['4'];
+        if (/kotak|kisi|komal/.test(title)) return TIKTOK_LIVE_MODES['4'];
         return TIKTOK_LIVE_MODES['pk'];
       }
 
@@ -5650,8 +5668,11 @@ void main() {
       const isSoloFullscreen = modeInfo.id === '1' && aspect < 0.65;
       const topContentFrac = cachedVisualHint.topContentFrac || 0;
       const bottomContentFrac = cachedVisualHint.bottomContentFrac || 1;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}`;
-      if (sig === lastLiveFitSignature) return;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${modeInfo.id}|${liveDetectedHints.hasPK ? 1 : 0}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}`;
+      if (sig === lastLiveFitSignature) {
+        updatePkScoreOverlayUI();
+        return;
+      }
       lastLiveFitSignature = sig;
 
       els.hostVideo.style.left = '0';
