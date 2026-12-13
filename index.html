@@ -5360,9 +5360,49 @@ void main() {
       }
     }
 
+    function isHostVideoActivelyPlaying() {
+      return Boolean(
+        els.phoneFrame.classList.contains('real-live-active') &&
+        els.hostVideo &&
+        !els.hostVideo.paused &&
+        !els.hostVideo.ended &&
+        els.hostVideo.readyState >= 2 &&
+        (activeHls || activeMpegts || els.hostVideo.currentSrc || els.hostVideo.src)
+      );
+    }
+
+    function isExplicitOfflinePayload(res, d) {
+      const errMsg = String(d?.error || d?.message || '');
+      const isTransientErr = /memblokir|blocked|timeout|timed?\s*out|rate\s*limit|too\s*many|econn|fetch|network|502|503|504|500|cloudflare|captcha|challenge/i.test(errMsg);
+      if (isTransientErr) return false;
+      if (res && res.status >= 500) return false;
+      if (d && (d.isLive === false || d.offline === true)) return true;
+      const hasOfflineText = /offline|not\s*live|tidak\s*live|tidak\s*terdeteksi\s*live|ended|berakhir|no\s*stream|room\s*not\s*found/i.test(errMsg);
+      if (res && res.status === 404 && hasOfflineText) return true;
+      if (d && d.ok === false && hasOfflineText) return true;
+      return false;
+    }
+
+    async function verifyAndHandleHostOffline(backendUrl, username, reasonText) {
+      if (!els.phoneFrame.classList.contains('real-live-active')) return;
+      if (isHostVideoActivelyPlaying()) return;
+      try {
+        const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
+        let d = null;
+        try { d = await res.json(); } catch {}
+        if (d && d.ok && (d.hlsUrl || d.flvUrl) && d.isLive !== false && d.offline !== true) {
+          return;
+        }
+        if (isExplicitOfflinePayload(res, d) && !isHostVideoActivelyPlaying()) {
+          handleHostWentOffline(username, reasonText);
+        }
+      } catch {}
+    }
+
     function startLiveStatsPolling(backendUrl, username) {
       stopLiveStatsPolling();
       stopLiveBots();
+      let consecutiveOfflineCount = 0;
       liveStatsPollTimer = setInterval(async () => {
         if (!els.phoneFrame.classList.contains('real-live-active')) {
           stopLiveStatsPolling();
@@ -5372,12 +5412,21 @@ void main() {
           const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
           let d = null;
           try { d = await res.json(); } catch {}
-          if (!res.ok || !d || d.ok === false || d.isLive === false || d.offline === true) {
-            if (res.status === 404 || (d && (d.ok === false || d.isLive === false || d.offline === true))) {
+          if (isExplicitOfflinePayload(res, d)) {
+            if (isHostVideoActivelyPlaying()) {
+              consecutiveOfflineCount = 0;
+              return;
+            }
+            consecutiveOfflineCount += 1;
+            if (consecutiveOfflineCount >= 3) {
               handleHostWentOffline(username, 'Host baru saja mengakhiri siaran LIVE.');
             }
             return;
           }
+          if (!res.ok || !d || d.ok === false) {
+            return;
+          }
+          consecutiveOfflineCount = 0;
           const newLikes = Number(d?.likeCount ?? d?.totalLikeCount ?? d?.likes ?? d?.stats?.likeCount ?? 0);
           const newViewers = Number(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? 0);
           if (newLikes > liveLikeTotal) {
@@ -5672,9 +5721,12 @@ void main() {
             type.includes('live_end') ||
             type.includes('liveend') ||
             type === 'offline' ||
-            (type.includes('control') && (Number(d?.action) === 3 || Number(d?.action) === 4))
+            (type.includes('control') && Number(d?.action) === 3)
           ) {
-            handleHostWentOffline(currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
+            if (!isHostVideoActivelyPlaying()) {
+              const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
+              verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
+            }
             return;
           }
 
@@ -6080,7 +6132,9 @@ void main() {
           ws.onclose = (ev) => {
             if (activeLiveWs === ws && els.phoneFrame.classList.contains('real-live-active')) {
               if (ev && (ev.code === 4404 || ev.code === 4005)) {
-                handleHostWentOffline(username, 'Host sedang offline atau siaran LIVE telah berakhir.');
+                if (!isHostVideoActivelyPlaying()) {
+                  verifyAndHandleHostOffline(backendUrl, username, 'Host sedang offline atau siaran LIVE telah berakhir.');
+                }
                 return;
               }
               if (ev && (ev.code === 4401 || ev.code === 4403)) {
@@ -6728,21 +6782,28 @@ void main() {
       hideHostOfflineOverlay();
 
       try {
-        const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
+        let res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
           cache: 'no-store'
         });
         let data = null;
         try { data = await res.json(); } catch {}
-        const isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+        let isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+        if (isHostOffline) {
+          // Retry sekali setelah 1 detik untuk menghindari false-negative sementara saat baru konek
+          await new Promise((r) => setTimeout(r, 1000));
+          try {
+            res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
+              cache: 'no-store'
+            });
+            data = null;
+            try { data = await res.json(); } catch {}
+            isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+          } catch {}
+        }
         if (isHostOffline) {
           const errMsg = data?.error || '';
-          const isBlockedErr = /memblokir|blocked|timeout|rate\s*limit|econn|fetch/i.test(errMsg);
-          const looksOffline = !isBlockedErr && (
-            data?.isLive === false
-            || data?.offline === true
-            || /offline|not\s*live|tidak\s*live|tidak\s*terdeteksi\s*live|ended|berakhir|no\s*stream|room\s*not\s*found/i.test(errMsg)
-            || (!data?.hlsUrl && !data?.flvUrl && res.ok)
-          );
+          const looksOffline = isExplicitOfflinePayload(res, data)
+            || (!data?.hlsUrl && !data?.flvUrl && res.ok && data?.ok === true);
           if (looksOffline) {
             stopLiveStream(false);
             closeRealLiveEventConnections();
@@ -6890,7 +6951,7 @@ void main() {
             fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, { cache: 'no-store' })
               .then((r) => r.json().then((d) => ({ ok: r.ok, d })).catch(() => ({ ok: r.ok, d: null })))
               .then(({ ok, d }) => {
-                if (!ok || !d || !d.ok || d.isLive === false || d.offline === true) {
+                if (isExplicitOfflinePayload({ ok, status: ok ? 200 : 500 }, d)) {
                   handleHostWentOffline(rawUser, 'Host sedang offline atau siaran LIVE telah berakhir.');
                 }
               }).catch(() => {});
@@ -7101,7 +7162,8 @@ void main() {
 
     els.hostVideo.addEventListener('ended', () => {
       if (els.phoneFrame.classList.contains('real-live-active')) {
-        handleHostWentOffline(currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
+        const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
+        verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
       }
     });
 
