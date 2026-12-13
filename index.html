@@ -832,14 +832,6 @@
             </span>
             <span id="liveViewerPill" class="text-white text-[11px] font-bold tabular-nums">0</span>
           </div>
-          <button id="liveSoundToggleBtn" type="button" title="Suara Live" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center text-xs">
-            🔊
-          </button>
-          <button id="liveHeaderSettingsBtn" type="button" title="Pengaturan" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
           <button id="liveHeaderCloseBtn" type="button" title="Putuskan Live" class="w-7 h-7 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white flex items-center justify-center text-xs font-bold">
             ✕
           </button>
@@ -4124,11 +4116,7 @@ void main() {
           ? '🔇 Suara Host: Mati'
           : '🔊 Suara Host: Aktif';
       }
-      const hdrSoundBtn = document.getElementById('liveSoundToggleBtn');
-      if (hdrSoundBtn) {
-        hdrSoundBtn.textContent = isMuted ? '🔇' : '🔊';
-        hdrSoundBtn.title = isMuted ? 'Suara Live Mati (Ketuk untuk nyalakan)' : 'Suara Live Aktif';
-      }
+
     }
 
     els.toggleHostSoundBtn.addEventListener('click', () => {
@@ -6540,14 +6528,14 @@ void main() {
       const frameW = fRect.width || 360;
       const frameH = fRect.height || 640;
 
-      // Hitung batas bawah kotak nama host (#liveTopHeader) dalam piksel
-      let headerBottomPx = 70;
+      // Hitung batas bawah kotak nama host + Peringkat Harian (#liveTopHeader) dalam piksel
+      let headerBottomPx = 100;
       try {
         const hdr = document.getElementById('liveTopHeader');
         if (hdr && !hdr.classList.contains('hidden')) {
           const hRect = hdr.getBoundingClientRect();
           if (hRect.height > 0) {
-            headerBottomPx = Math.max(48, Math.min(frameH * 0.16, hRect.bottom - fRect.top));
+            headerBottomPx = Math.max(48, Math.min(frameH * 0.28, hRect.bottom - fRect.top));
           }
         }
       } catch {}
@@ -6582,7 +6570,7 @@ void main() {
       } else {
         // Mode Komal / Kotak Penonton / Panel / Meja Bundar / Obrolan / PK / Game:
         const renderedH = frameW / aspect;
-        const targetTopPx = headerBottomPx + 4;
+        const targetTopPx = headerBottomPx + 6;
         const contentStartPx = topContentFrac * renderedH;
         let videoTopPx = targetTopPx - contentStartPx;
 
@@ -7125,28 +7113,8 @@ void main() {
       });
     }
 
-    const liveSoundToggleBtn = document.getElementById('liveSoundToggleBtn');
-    if (liveSoundToggleBtn) {
-      liveSoundToggleBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        els.hostVideo.muted = !els.hostVideo.muted;
-        if (!els.hostVideo.muted) {
-          els.hostVideo.volume = 1;
-          els.hostVideo.play().catch(() => {});
-        }
-        userManuallyMutedLive = els.hostVideo.muted;
-        syncLiveSoundUI();
-      });
-    }
-    const liveHeaderSettingsBtn = document.getElementById('liveHeaderSettingsBtn');
     const liveHeaderCloseBtn = document.getElementById('liveHeaderCloseBtn');
     const liveFollowPillBtn = document.getElementById('liveFollowPillBtn');
-    if (liveHeaderSettingsBtn) {
-      liveHeaderSettingsBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openSettingsModal();
-      });
-    }
     if (liveHeaderCloseBtn) {
       liveHeaderCloseBtn.addEventListener('click', (e) => {
         e.stopPropagation();
