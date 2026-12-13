@@ -5369,13 +5369,6 @@ void main() {
     function animateLiveLikeTo(targetTotal, burstCount = 1) {
       const parsedTarget = parseCompactOrNumber(targetTotal);
       liveLikeTarget = Math.max(Number(liveLikeTarget) || 0, Number(liveLikeTotal) || 0, parsedTarget);
-      if (liveLikeTarget <= liveLikeTotal && burstCount <= 0) return;
-      if (burstCount > 0) {
-        const hearts = Math.min(5, Math.max(1, Number(burstCount) || 1));
-        for (let i = 0; i < hearts; i++) {
-          setTimeout(spawnRightSideLikeHeart, i * 110);
-        }
-      }
       if (liveLikeTarget <= liveLikeTotal) return;
       clearInterval(liveLikeAnimTimer);
       const start = Number(liveLikeTotal) || 0;
