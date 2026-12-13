@@ -4739,7 +4739,7 @@ void main() {
       appendJoinNotification(getNextUniqueJoinName());
       joinFeedInterval = setInterval(() => {
         appendJoinNotification(getNextUniqueJoinName());
-      }, 5000);
+      }, 3000);
     }
 
     function startActiveComments() {
@@ -4758,6 +4758,7 @@ void main() {
     let activeLiveWs = null;
     let liveWatchdogTimer = null;
     let liveLikeTotal = 0;
+    let liveLikeTarget = 0;
     let currentLiveUsername = "";
 
     const PINTEREST_BOARD_URL = 'https://id.pinterest.com/alfinna2/foto-profil/';
@@ -5323,24 +5324,70 @@ void main() {
     let liveLikeAnimTimer = null;
     let liveStatsPollTimer = null;
 
-    function animateLiveLikeTo(targetTotal, burstCount = 1) {
-      const target = Math.max(Number(liveLikeTotal) || 0, Number(targetTotal) || 0);
-      if (target <= liveLikeTotal && burstCount <= 0) return;
-      const hearts = Math.min(5, Math.max(1, Number(burstCount) || 1));
-      for (let i = 0; i < hearts; i++) {
-        setTimeout(spawnRightSideLikeHeart, i * 110);
+    function parseCompactOrNumber(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      if (typeof val !== 'string') return 0;
+      const s = val.trim().replace(/,/g, '');
+      if (!s) return 0;
+      const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*([kmb])?$/i);
+      if (m) {
+        const num = parseFloat(m[1]);
+        const mult = m[2] ? ({ k: 1e3, m: 1e6, b: 1e9 }[m[2].toLowerCase()] || 1) : 1;
+        return Math.round(num * mult);
       }
-      if (target <= liveLikeTotal) return;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function extractLiveLikeCount(obj) {
+      if (!obj || typeof obj !== 'object') return 0;
+      const candidates = [
+        obj.totalLikeCount,
+        obj.total_like_count,
+        obj.likeCount,
+        obj.like_count,
+        obj.likes,
+        obj.totalLikes,
+        obj.likeTotal,
+        obj.stats?.likeCount,
+        obj.stats?.totalLikeCount,
+        obj.stats?.diggCount,
+        obj.roomInfo?.likeCount,
+        obj.roomInfo?.stats?.likeCount,
+        obj.room?.stats?.likeCount,
+        obj.data?.likeCount,
+        obj.data?.totalLikeCount,
+        obj.data?.stats?.likeCount
+      ];
+      for (const c of candidates) {
+        const n = parseCompactOrNumber(c);
+        if (n > 0) return n;
+      }
+      return 0;
+    }
+
+    function animateLiveLikeTo(targetTotal, burstCount = 1) {
+      const parsedTarget = parseCompactOrNumber(targetTotal);
+      liveLikeTarget = Math.max(Number(liveLikeTarget) || 0, Number(liveLikeTotal) || 0, parsedTarget);
+      if (liveLikeTarget <= liveLikeTotal && burstCount <= 0) return;
+      if (burstCount > 0) {
+        const hearts = Math.min(5, Math.max(1, Number(burstCount) || 1));
+        for (let i = 0; i < hearts; i++) {
+          setTimeout(spawnRightSideLikeHeart, i * 110);
+        }
+      }
+      if (liveLikeTarget <= liveLikeTotal) return;
       clearInterval(liveLikeAnimTimer);
       const start = Number(liveLikeTotal) || 0;
-      const diff = target - start;
-      const steps = Math.min(20, Math.max(1, diff));
+      const dest = liveLikeTarget;
+      const diff = dest - start;
+      const steps = Math.min(10, Math.max(1, diff));
       let stepIdx = 0;
       liveLikeAnimTimer = setInterval(() => {
         stepIdx += 1;
         const current = stepIdx >= steps
-          ? target
-          : Math.round(start + (diff * stepIdx) / steps);
+          ? liveLikeTarget
+          : Math.round(start + ((liveLikeTarget - start) * stepIdx) / steps);
         liveLikeTotal = current;
         const likeEl = document.getElementById('liveLikeCount');
         if (likeEl) likeEl.textContent = formatCompactNumber(current);
@@ -5348,7 +5395,7 @@ void main() {
           clearInterval(liveLikeAnimTimer);
           liveLikeAnimTimer = null;
         }
-      }, 90);
+      }, 50);
     }
 
     function stopLiveStatsPolling() {
@@ -5429,10 +5476,10 @@ void main() {
             return;
           }
           consecutiveOfflineCount = 0;
-          const newLikes = Number(d?.likeCount ?? d?.totalLikeCount ?? d?.likes ?? d?.stats?.likeCount ?? 0);
-          const newViewers = Number(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? 0);
-          if (newLikes > liveLikeTotal) {
-            animateLiveLikeTo(newLikes);
+          const newLikes = extractLiveLikeCount(d);
+          const newViewers = parseCompactOrNumber(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? d?.stats?.viewerCount ?? 0);
+          if (newLikes > liveLikeTarget) {
+            animateLiveLikeTo(newLikes, 0);
           }
           if (newViewers > 0) {
             const viewEl = document.getElementById('liveViewerPill');
@@ -5453,7 +5500,9 @@ void main() {
 
       const name = meta.hostName || meta.username || 'Host';
       if (nameEl) nameEl.textContent = name;
-      liveLikeTotal = Number(meta.likeCount) || 0;
+      const initialLikes = extractLiveLikeCount(meta);
+      liveLikeTotal = initialLikes;
+      liveLikeTarget = initialLikes;
       if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
       if (viewEl) viewEl.textContent = formatCompactNumber(meta.viewerCount || 0);
 
@@ -5977,8 +6026,9 @@ void main() {
             const viewEl = document.getElementById('liveViewerPill');
             if (viewEl && vc) viewEl.textContent = formatCompactNumber(vc);
           } else if (type.includes('like')) {
-            const delta = Number(d.likeCount || d.count || 1);
-            const total = Number(d.totalLikeCount || d.total_like_count || d.total || 0) || (liveLikeTotal + delta);
+            const delta = parseCompactOrNumber(d.likeCount || d.count || 1) || 1;
+            const explicitTotal = parseCompactOrNumber(d.totalLikeCount || d.total_like_count || d.total || d.likeTotal || d.stats?.totalLikeCount || 0);
+            const total = explicitTotal > 0 ? explicitTotal : (Math.max(liveLikeTarget, liveLikeTotal) + delta);
             animateLiveLikeTo(total, Math.ceil(delta / 3));
             const u = extractLiveUserName(d);
             const av = extractLiveUserAvatar(d);
