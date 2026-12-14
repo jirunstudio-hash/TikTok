@@ -208,13 +208,16 @@ function extractStreamsFromHtmlRegex(html) {
 
   const hlsMatch =
     html.match(/"hls_pull_url"\s*:\s*"([^"]+)"/) ||
-    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/);
+    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/) ||
+    html.match(/\\"hls\\"\s*:\s*\\"(https?:[^"\\]+\.m3u8[^"\\]*)\\"/);
   if (hlsMatch) hlsUrl = unescapeJsonUrl(hlsMatch[1]);
 
   const flvMatch =
     html.match(/"FULL_HD1"\s*:\s*"([^"]+)"/) ||
     html.match(/"HD1"\s*:\s*"([^"]+)"/) ||
-    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/);
+    html.match(/"SD1"\s*:\s*"([^"]+)"/) ||
+    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/) ||
+    html.match(/\\"flv\\"\s*:\s*\\"(https?:[^"\\]+\.flv[^"\\]*)\\"/);
   if (flvMatch) flvUrl = unescapeJsonUrl(flvMatch[1]);
 
   return { hlsUrl, flvUrl };
@@ -289,6 +292,11 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   const attempts = [
     {
+      url: `https://m.tiktok.com/api/live/detail/?aid=1988&roomID=${roomId}`,
+      ua: MOBILE_UA,
+      cookie: true
+    },
+    {
       url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
       ua: APP_UA,
       cookie: false
@@ -325,8 +333,8 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
         continue;
       }
       const json = JSON.parse(text);
-      const rawData = json?.data;
-      const room = rawData?.room || rawData;
+      const rawData = json?.data || json?.LiveRoomInfo;
+      const room = rawData?.room || rawData?.liveRoom || rawData;
       if (room && typeof room === 'object') {
         if (room.status !== undefined && Number(room.status) !== 2) {
           return {
