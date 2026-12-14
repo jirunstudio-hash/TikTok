@@ -799,7 +799,7 @@
 
     <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like Putih, + Ikuti, Peringkat Harian, Penonton, Tutup) -->
     <header id="liveTopHeader" class="absolute top-[26px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
-      <div class="flex items-center justify-between gap-2">
+      <div id="liveHostTopRow" class="flex items-center justify-between gap-2">
         <div class="flex items-center bg-black/50 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
           <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
           <div id="liveHostAvatarFallback" class="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-white shrink-0">TT</div>
@@ -6645,28 +6645,22 @@ void main() {
       const frameW = fRect.width || 360;
       const frameH = fRect.height || 640;
 
-      // Hitung batas bawah pasti dari kotak nama host & Peringkat Harian (#liveTopHeader / #liveDailyRankPill)
-      let headerBottomPx = 92;
+      // Hitung batas bawah pasti dari baris kotak nama host (#liveHostTopRow)
+      let hostRowBottomPx = 68;
       try {
+        const hostRow = document.getElementById('liveHostTopRow');
         const hdr = document.getElementById('liveTopHeader');
-        const rankPill = document.getElementById('liveDailyRankPill');
-        let maxBottom = 0;
-        if (hdr && !hdr.classList.contains('hidden')) {
-          const hRect = hdr.getBoundingClientRect();
-          if (hRect.height > 0) maxBottom = Math.max(maxBottom, hRect.bottom - fRect.top);
-        }
-        if (rankPill && !rankPill.classList.contains('hidden')) {
-          const pRect = rankPill.getBoundingClientRect();
-          if (pRect.height > 0) maxBottom = Math.max(maxBottom, pRect.bottom - fRect.top);
-        }
-        if (maxBottom > 0) {
-          headerBottomPx = Math.max(44, Math.min(frameH * 0.30, maxBottom));
+        if (hostRow && hdr && !hdr.classList.contains('hidden')) {
+          const rRect = hostRow.getBoundingClientRect();
+          if (rRect.height > 0) {
+            hostRowBottomPx = Math.max(40, Math.min(frameH * 0.24, rRect.bottom - fRect.top));
+          }
         }
       } catch {}
 
       const topContentFrac = cachedVisualHint.topContentFrac || 0;
       const bottomContentFrac = cachedVisualHint.bottomContentFrac || 1;
-      const targetTopPx = Math.round(headerBottomPx + 6);
+      const targetTopPx = Math.round(hostRowBottomPx + 4);
       const availH = Math.max(120, Math.floor(frameH - targetTopPx));
 
       const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${targetTopPx}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}|${pkState.active?1:0}`;
