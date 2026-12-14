@@ -511,7 +511,8 @@
       backface-visibility: hidden;
     }
 
-    #phoneFrame.real-live-active #bottomBarBlackBase {
+    #phoneFrame.real-live-active #bottomBarBlackBase,
+    #phoneFrame.real-live-active #hostPhoto {
       display: none !important;
     }
 
@@ -6993,22 +6994,21 @@ void main() {
         function buildStreamAttempts(streamData) {
           const list = [];
           if (streamData.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-            list.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 12000 });
+            list.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 9000 });
           }
           if (streamData.hlsUrl && window.Hls && Hls.isSupported()) {
+            list.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.hlsUrl)}`, timeoutMs: 9000 });
             list.push({ type: 'hls', url: streamData.hlsUrl, timeoutMs: 7000 });
           }
           if (streamData.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
             list.push({ type: 'flv', url: streamData.flvUrl, timeoutMs: 7000 });
           }
-          if (streamData.hlsUrl && window.Hls && Hls.isSupported()) {
-            list.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.hlsUrl)}`, timeoutMs: 12000 });
-          }
           if (streamData.hlsUrl) {
-            list.push({ type: 'native', url: streamData.hlsUrl, timeoutMs: 10000 });
+            list.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.hlsUrl)}`, timeoutMs: 10000 });
+            list.push({ type: 'native', url: streamData.hlsUrl, timeoutMs: 9000 });
           }
           if (list.length === 0 && streamData.flvUrl) {
-            list.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 15000 });
+            list.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 12000 });
           }
           return list;
         }
@@ -7118,11 +7118,26 @@ void main() {
           attemptAbortController = new AbortController();
           const sig = attemptAbortController.signal;
 
+          let blackScreenCheckTimer = null;
           const onPlaying = () => {
-            if (els.hostVideo.readyState >= 2 || els.hostVideo.videoWidth > 0) {
+            if (els.hostVideo.videoWidth > 0) {
+              if (blackScreenCheckTimer) { clearTimeout(blackScreenCheckTimer); blackScreenCheckTimer = null; }
               hideLoadingOverlay();
+              applyAutoLiveVideoFit();
+            } else if (els.hostVideo.readyState >= 2) {
+              hideLoadingOverlay();
+              if (!blackScreenCheckTimer && idx + 1 < attempts.length) {
+                blackScreenCheckTimer = setTimeout(() => {
+                  if (!advanced && els.phoneFrame.classList.contains('real-live-active') && els.hostVideo.videoWidth === 0) {
+                    nextStep(`${step.type} no video frame`);
+                  }
+                }, 3200);
+              }
             }
           };
+          sig.addEventListener('abort', () => {
+            if (blackScreenCheckTimer) { clearTimeout(blackScreenCheckTimer); blackScreenCheckTimer = null; }
+          }, { once: true });
           els.hostVideo.addEventListener('playing', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('timeupdate', onPlaying, { once: true, signal: sig });
