@@ -6984,22 +6984,47 @@ void main() {
 
         function buildStreamAttempts(streamData) {
           const list = [];
-          if (streamData.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-            list.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 9000 });
+          const seen = new Set();
+          const addAttempt = (type, url, timeoutMs) => {
+            if (!url) return;
+            const k = `${type}|${url}`;
+            if (seen.has(k)) return;
+            seen.add(k);
+            list.push({ type, url, timeoutMs });
+          };
+          const flvPool = Array.isArray(streamData.flvUrls) && streamData.flvUrls.length
+            ? streamData.flvUrls
+            : (streamData.flvUrl ? [streamData.flvUrl] : []);
+          const hlsPool = Array.isArray(streamData.hlsUrls) && streamData.hlsUrls.length
+            ? streamData.hlsUrls
+            : (streamData.hlsUrl ? [streamData.hlsUrl] : []);
+
+          const canMseFlv = Boolean(window.mpegts && mpegts.getFeatureList().mseLivePlayback);
+          const canHlsJs = Boolean(window.Hls && Hls.isSupported());
+
+          if (canMseFlv && flvPool[0]) {
+            addAttempt('flv', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[0])}`, 9000);
           }
-          if (streamData.hlsUrl && window.Hls && Hls.isSupported()) {
-            list.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.hlsUrl)}`, timeoutMs: 9000 });
-            list.push({ type: 'hls', url: streamData.hlsUrl, timeoutMs: 7000 });
+          if (canHlsJs && hlsPool[0]) {
+            addAttempt('hls', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[0])}`, 9000);
+            addAttempt('hls', hlsPool[0], 7000);
           }
-          if (streamData.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-            list.push({ type: 'flv', url: streamData.flvUrl, timeoutMs: 7000 });
+          // Kualitas cadangan (misal SD/H.264 jika kualitas utama memakai HEVC/ByteVC1)
+          for (let i = 1; i < flvPool.length; i++) {
+            if (canMseFlv) addAttempt('flv', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[i])}`, 8000);
           }
-          if (streamData.hlsUrl) {
-            list.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.hlsUrl)}`, timeoutMs: 10000 });
-            list.push({ type: 'native', url: streamData.hlsUrl, timeoutMs: 9000 });
+          for (let i = 1; i < hlsPool.length; i++) {
+            if (canHlsJs) addAttempt('hls', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[i])}`, 8000);
           }
-          if (list.length === 0 && streamData.flvUrl) {
-            list.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(streamData.flvUrl)}`, timeoutMs: 12000 });
+          if (canMseFlv && flvPool[0]) {
+            addAttempt('flv', flvPool[0], 7000);
+          }
+          if (hlsPool[0]) {
+            addAttempt('native', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[0])}`, 10000);
+            addAttempt('native', hlsPool[0], 9000);
+          }
+          if (list.length === 0 && flvPool[0]) {
+            addAttempt('native', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[0])}`, 12000);
           }
           return list;
         }
@@ -7117,7 +7142,8 @@ void main() {
               applyAutoLiveVideoFit();
             } else if (els.hostVideo.readyState >= 2) {
               hideLoadingOverlay();
-              if (!blackScreenCheckTimer && idx + 1 < attempts.length) {
+              const hasFallbackHls = attempts.slice(idx + 1).some((a) => a.type === 'hls' || a.type === 'native');
+              if (!blackScreenCheckTimer && hasFallbackHls && idx < 2) {
                 blackScreenCheckTimer = setTimeout(() => {
                   if (!advanced && els.phoneFrame.classList.contains('real-live-active') && els.hostVideo.videoWidth === 0) {
                     nextStep(`${step.type} no video frame`);
