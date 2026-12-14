@@ -92,43 +92,28 @@ function unescapeJsonUrl(raw) {
     .replace(/\\\//g, '/');
 }
 
+function isHevcBranch(branch) {
+  try {
+    const raw = branch?.sdk_params;
+    if (!raw) return false;
+    const p = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const vc = String(p?.VCodec || p?.vcodec || p?.codec || '').toLowerCase();
+    return vc.includes('265') || vc.includes('hevc') || vc.includes('bytevc');
+  } catch {
+    return false;
+  }
+}
+
 function extractStreamsFromPullData(liveRoom) {
-  let hlsUrl =
-    liveRoom?.stream_url?.hls_pull_url ||
-    liveRoom?.hls_pull_url ||
-    '';
-  if (!hlsUrl) {
-    const hlsMap = liveRoom?.stream_url?.hls_pull_url_map || liveRoom?.hls_pull_url_map;
-    if (hlsMap && typeof hlsMap === 'object') {
-      hlsUrl =
-        hlsMap.FULL_HD1 ||
-        hlsMap.HD1 ||
-        hlsMap.SD2 ||
-        hlsMap.SD1 ||
-        hlsMap.LD1 ||
-        hlsMap.ORIGION ||
-        hlsMap.ORIGIN ||
-        Object.values(hlsMap).find((v) => typeof v === 'string' && v) ||
-        '';
+  const hlsList = [];
+  const flvList = [];
+  const pushUnique = (arr, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url.trim()) && !arr.includes(url.trim())) {
+      arr.push(url.trim());
     }
-  }
+  };
 
-  let flvUrl = '';
-  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
-  if (flvMap && typeof flvMap === 'object') {
-    flvUrl =
-      flvMap.FULL_HD1 ||
-      flvMap.HD1 ||
-      flvMap.SD2 ||
-      flvMap.SD1 ||
-      flvMap.LD1 ||
-      flvMap.ORIGION ||
-      flvMap.ORIGIN ||
-      flvMap.UHD ||
-      Object.values(flvMap).find((v) => typeof v === 'string' && v) ||
-      '';
-  }
-
+  // 1. Parse live_core_sdk_data / streamData first so we can prioritize H.264 over HEVC/ByteVC1
   const streamDataCandidates = [
     liveRoom?.streamData?.pull_data?.stream_data,
     liveRoom?.stream_url?.live_core_sdk_data?.pull_data?.stream_data,
@@ -136,33 +121,60 @@ function extractStreamsFromPullData(liveRoom) {
     liveRoom?.stream_url?.pull_data?.stream_data
   ].filter(Boolean);
 
+  const h264Hls = [];
+  const h264Flv = [];
+  const otherHls = [];
+  const otherFlv = [];
+
   for (const rawStreamData of streamDataCandidates) {
-    if (hlsUrl && flvUrl) break;
     try {
       const parsed = typeof rawStreamData === 'string' ? JSON.parse(rawStreamData) : rawStreamData;
       const qualities = parsed?.data || {};
-      for (const q of ['hd', 'sd', 'origin', 'uhd', 'ld', 'md']) {
+      const orderedKeys = ['hd', 'sd', 'origin', 'uhd', 'ld', 'md', 'ao', ...Object.keys(qualities)];
+      const seenKeys = new Set();
+      for (const q of orderedKeys) {
+        if (seenKeys.has(q)) continue;
+        seenKeys.add(q);
         const entry = qualities[q];
         if (!entry) continue;
         for (const branch of [entry.main, entry.backup]) {
           if (!branch) continue;
-          if (!hlsUrl && branch.hls) hlsUrl = branch.hls;
-          if (!flvUrl && branch.flv) flvUrl = branch.flv;
-        }
-      }
-      if (!hlsUrl || !flvUrl) {
-        for (const val of Object.values(qualities)) {
-          for (const branch of [val?.main, val?.backup]) {
-            if (!branch) continue;
-            if (!hlsUrl && branch.hls) hlsUrl = branch.hls;
-            if (!flvUrl && branch.flv) flvUrl = branch.flv;
-          }
+          const hevc = isHevcBranch(branch);
+          if (branch.hls) pushUnique(hevc ? otherHls : h264Hls, branch.hls);
+          if (branch.flv) pushUnique(hevc ? otherFlv : h264Flv, branch.flv);
         }
       }
     } catch {}
   }
 
-  return { hlsUrl, flvUrl };
+  h264Hls.forEach((u) => pushUnique(hlsList, u));
+  h264Flv.forEach((u) => pushUnique(flvList, u));
+
+  // 2. Standard hls_pull_url / flv_pull_url maps
+  pushUnique(hlsList, liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '');
+  const hlsMap = liveRoom?.stream_url?.hls_pull_url_map || liveRoom?.hls_pull_url_map;
+  if (hlsMap && typeof hlsMap === 'object') {
+    for (const k of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'LD1', 'ORIGION', 'ORIGIN', ...Object.keys(hlsMap)]) {
+      pushUnique(hlsList, hlsMap[k]);
+    }
+  }
+
+  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
+  if (flvMap && typeof flvMap === 'object') {
+    for (const k of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'LD1', 'ORIGION', 'ORIGIN', 'UHD', ...Object.keys(flvMap)]) {
+      pushUnique(flvList, flvMap[k]);
+    }
+  }
+
+  otherHls.forEach((u) => pushUnique(hlsList, u));
+  otherFlv.forEach((u) => pushUnique(flvList, u));
+
+  return {
+    hlsUrl: hlsList[0] || '',
+    flvUrl: flvList[0] || '',
+    hlsUrls: hlsList.slice(0, 4),
+    flvUrls: flvList.slice(0, 4)
+  };
 }
 
 function extractHostMeta(room, fallbackUser) {
@@ -593,7 +605,9 @@ app.get('/api/live', async (req, res) => {
       likeCount: result.likeCount || 0,
       hasEulerKey: Boolean(process.env.EULER_API_KEY),
       hlsUrl: (result.hlsUrl || '').replace(/^http:\/\//i, 'https://'),
-      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://')
+      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://'),
+      hlsUrls: (result.hlsUrls || (result.hlsUrl ? [result.hlsUrl] : [])).map((u) => u.replace(/^http:\/\//i, 'https://')),
+      flvUrls: (result.flvUrls || (result.flvUrl ? [result.flvUrl] : [])).map((u) => u.replace(/^http:\/\//i, 'https://'))
     });
   } catch (err) {
     return res.status(503).json({
