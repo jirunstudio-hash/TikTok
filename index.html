@@ -1910,8 +1910,8 @@
           entry.hasAvatar = true;
         }
       } else {
-        // Maksimal 3 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
-        while (activeGiftBanners.size >= 3) {
+        // Maksimal 2 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
+        while (activeGiftBanners.size >= 2) {
           let oldestKey = null;
           let oldestTime = Infinity;
           for (const [k, v] of activeGiftBanners.entries()) {
@@ -6668,22 +6668,13 @@ void main() {
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
-      // Semua jenis live (Solo, Komal, PK, Panel, Meja Bundar, Obrolan, Game) ditempatkan
-      // persis di bawah Peringkat Harian dan diskalakan dengan object-fit: contain agar
-      // seluruh layar live tampil utuh sesuai layar perangkat tanpa ada bagian yang terpotong.
+      // Semua jenis live (Solo, Komal, PK, Panel, Meja Bundar, Obrolan, Game) selalu ditempatkan
+      // pas di bawah kotak nama host (#liveHostTopRow) dan diskalakan dengan object-fit: contain
+      // agar seluruh layar live tampil utuh sesuai layar perangkat tanpa ada bagian yang terpotong.
       const naturalH = frameW / aspect;
       const renderedH = Math.min(availH, naturalH);
-      let videoTopPx = targetTopPx;
-      let boxHeightPx = availH;
-
-      // Jika stream asli punya bar hitam letterbox di bagian atas (misal PK/Komal), naikkan sedikit sebatas bar hitamnya saja
-      if (topContentFrac > 0.05 && bottomContentFrac <= 0.96) {
-        const maxBlackShift = Math.min(topContentFrac * renderedH, Math.max(0, targetTopPx - 8));
-        if (maxBlackShift > 4) {
-          videoTopPx = Math.round(targetTopPx - maxBlackShift);
-          boxHeightPx = Math.max(availH, Math.floor(frameH - videoTopPx));
-        }
-      }
+      const videoTopPx = targetTopPx;
+      const boxHeightPx = availH;
 
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
