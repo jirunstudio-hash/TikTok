@@ -20,11 +20,23 @@ const ALLOWED_HOST_SUFFIXES = [
   'tiktokcdn-eu.com',
   'tiktokcdn-id.com',
   'tiktokcdn-in.com',
+  'tiktokcdn-live.com',
   'tiktokv.com',
   'byteoversea.com',
+  'bytefcdn-oversea.com',
+  'bytefcdn.com',
   'ibytedtos.com',
   'akamaized.net',
-  'ttwstatic.com'
+  'ttwstatic.com',
+  'volces.com',
+  'pstatp.com',
+  'snssdk.com',
+  'amemv.com',
+  'footprint.net',
+  'lldns.net',
+  'edgesuite.net',
+  'fastly.net',
+  'cloudfront.net'
 ];
 
 function isAllowedStreamHost(rawUrl) {
@@ -81,9 +93,27 @@ function unescapeJsonUrl(raw) {
 }
 
 function extractStreamsFromPullData(liveRoom) {
-  let hlsUrl = liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '';
-  let flvUrl = '';
+  let hlsUrl =
+    liveRoom?.stream_url?.hls_pull_url ||
+    liveRoom?.hls_pull_url ||
+    '';
+  if (!hlsUrl) {
+    const hlsMap = liveRoom?.stream_url?.hls_pull_url_map || liveRoom?.hls_pull_url_map;
+    if (hlsMap && typeof hlsMap === 'object') {
+      hlsUrl =
+        hlsMap.FULL_HD1 ||
+        hlsMap.HD1 ||
+        hlsMap.SD2 ||
+        hlsMap.SD1 ||
+        hlsMap.LD1 ||
+        hlsMap.ORIGION ||
+        hlsMap.ORIGIN ||
+        Object.values(hlsMap).find((v) => typeof v === 'string' && v) ||
+        '';
+    }
+  }
 
+  let flvUrl = '';
   const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
   if (flvMap && typeof flvMap === 'object') {
     flvUrl =
@@ -91,26 +121,42 @@ function extractStreamsFromPullData(liveRoom) {
       flvMap.HD1 ||
       flvMap.SD2 ||
       flvMap.SD1 ||
+      flvMap.LD1 ||
       flvMap.ORIGION ||
-      Object.values(flvMap)[0] ||
+      flvMap.ORIGIN ||
+      flvMap.UHD ||
+      Object.values(flvMap).find((v) => typeof v === 'string' && v) ||
       '';
   }
 
-  const rawStreamData = liveRoom?.streamData?.pull_data?.stream_data;
-  if (rawStreamData) {
+  const streamDataCandidates = [
+    liveRoom?.streamData?.pull_data?.stream_data,
+    liveRoom?.stream_url?.live_core_sdk_data?.pull_data?.stream_data,
+    liveRoom?.live_core_sdk_data?.pull_data?.stream_data,
+    liveRoom?.stream_url?.pull_data?.stream_data
+  ].filter(Boolean);
+
+  for (const rawStreamData of streamDataCandidates) {
+    if (hlsUrl && flvUrl) break;
     try {
       const parsed = typeof rawStreamData === 'string' ? JSON.parse(rawStreamData) : rawStreamData;
       const qualities = parsed?.data || {};
-      for (const q of ['origin', 'uhd', 'hd', 'sd', 'ld']) {
-        const main = qualities[q]?.main;
-        if (!main) continue;
-        if (!hlsUrl && main.hls) hlsUrl = main.hls;
-        if (!flvUrl && main.flv) flvUrl = main.flv;
+      for (const q of ['hd', 'sd', 'origin', 'uhd', 'ld', 'md']) {
+        const entry = qualities[q];
+        if (!entry) continue;
+        for (const branch of [entry.main, entry.backup]) {
+          if (!branch) continue;
+          if (!hlsUrl && branch.hls) hlsUrl = branch.hls;
+          if (!flvUrl && branch.flv) flvUrl = branch.flv;
+        }
       }
       if (!hlsUrl || !flvUrl) {
         for (const val of Object.values(qualities)) {
-          if (!hlsUrl && val?.main?.hls) hlsUrl = val.main.hls;
-          if (!flvUrl && val?.main?.flv) flvUrl = val.main.flv;
+          for (const branch of [val?.main, val?.backup]) {
+            if (!branch) continue;
+            if (!hlsUrl && branch.hls) hlsUrl = branch.hls;
+            if (!flvUrl && branch.flv) flvUrl = branch.flv;
+          }
         }
       }
     } catch {}
