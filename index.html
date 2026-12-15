@@ -32,34 +32,40 @@
       justify-content: center;
     }
 
-    /* Frame Utama: Selalu pas layar perangkat tanpa terpotong di Desktop, Tablet, maupun HP */
+    /* Frame Utama: 9:16 di Desktop/Landscape */
     .phone-frame {
       position: relative;
-      width: min(100vw, calc(100vh * 9 / 16));
-      width: min(100dvw, calc(100dvh * 9 / 16));
-      height: min(100vh, calc(100vw * 16 / 9));
-      height: min(100dvh, calc(100dvw * 16 / 9));
-      max-width: 100vw;
+      height: 100vh;
+      height: 100dvh;
       max-height: 100dvh;
+      aspect-ratio: 9 / 16;
+      max-width: 100vw;
       background-color: #000000;
       overflow: hidden;
       box-shadow: 0 25px 75px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
 
+    @media (max-aspect-ratio: 9/16) {
+      .phone-frame {
+        width: 100vw;
+        height: auto;
+        aspect-ratio: 9 / 16;
+        max-height: 100dvh;
+      }
+    }
+
     /* Mode Potret HP: Menyesuaikan penuh layar & rasio asli perangkat HP */
-    @media (orientation: portrait) and (max-width: 767px),
-           (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
+    @media (orientation: portrait) and (max-width: 600px),
+           (orientation: portrait) and (pointer: coarse) and (max-width: 767px) {
       body {
         background-color: #000000;
       }
 
       .phone-frame {
-        width: 100vw;
-        width: 100dvw;
-        height: 100vh;
-        height: 100dvh;
-        max-width: 100vw;
-        max-height: 100dvh;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
         aspect-ratio: auto;
         box-shadow: none;
       }
@@ -507,12 +513,11 @@
       object-fit: contain;
       object-position: center top;
       transform: translateZ(0);
-      will-change: top, height;
+      will-change: transform;
       backface-visibility: hidden;
     }
 
-    #phoneFrame.real-live-active #bottomBarBlackBase,
-    #phoneFrame.real-live-active #hostPhoto {
+    #phoneFrame.real-live-active #bottomBarBlackBase {
       display: none !important;
     }
 
@@ -800,7 +805,7 @@
 
     <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like Putih, + Ikuti, Peringkat Harian, Penonton, Tutup) -->
     <header id="liveTopHeader" class="absolute top-[26px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
-      <div id="liveHostTopRow" class="flex items-center justify-between gap-2">
+      <div class="flex items-center justify-between gap-2">
         <div class="flex items-center bg-black/50 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
           <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
           <div id="liveHostAvatarFallback" class="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-white shrink-0">TT</div>
@@ -1910,8 +1915,8 @@
           entry.hasAvatar = true;
         }
       } else {
-        // Maksimal 2 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
-        while (activeGiftBanners.size >= 2) {
+        // Maksimal 3 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
+        while (activeGiftBanners.size >= 3) {
           let oldestKey = null;
           let oldestTime = Infinity;
           for (const [k, v] of activeGiftBanners.entries()) {
@@ -5397,36 +5402,15 @@ void main() {
       }
     }
 
-    function getLiveBackendUrl() {
-      return (window.location.protocol.startsWith('http')) ? window.location.origin : '';
-    }
-
-    let lastVideoProgressAt = 0;
-    let lastVideoProgressTime = -1;
-    let lastStreamRecoveryAt = 0;
-    let isReconnectingStreamInPlace = false;
-    let activeStreamReloadFn = null;
-
-    function markVideoProgress() {
-      lastVideoProgressAt = Date.now();
-      if (els.hostVideo) {
-        lastVideoProgressTime = Number(els.hostVideo.currentTime || 0);
-      }
-    }
-
     function isHostVideoActivelyPlaying() {
-      const hasActiveSource = Boolean(activeHls || activeMpegts || els.hostVideo?.currentSrc || els.hostVideo?.src);
-      if (!els.phoneFrame.classList.contains('real-live-active') || !els.hostVideo || !hasActiveSource) {
-        return false;
-      }
-      if (!els.hostVideo.paused && !els.hostVideo.ended && els.hostVideo.readyState >= 2) {
-        return true;
-      }
-      // Saat buffering singkat/reconnect, jangan langsung anggap host offline
-      if (!els.hostVideo.ended && (Date.now() - lastVideoProgressAt) < 12000) {
-        return true;
-      }
-      return false;
+      return Boolean(
+        els.phoneFrame.classList.contains('real-live-active') &&
+        els.hostVideo &&
+        !els.hostVideo.paused &&
+        !els.hostVideo.ended &&
+        els.hostVideo.readyState >= 2 &&
+        (activeHls || activeMpegts || els.hostVideo.currentSrc || els.hostVideo.src)
+      );
     }
 
     function isExplicitOfflinePayload(res, d) {
@@ -5443,17 +5427,12 @@ void main() {
 
     async function verifyAndHandleHostOffline(backendUrl, username, reasonText) {
       if (!els.phoneFrame.classList.contains('real-live-active')) return;
-      const bUrl = (backendUrl || getLiveBackendUrl()).replace(/\/+$/, '');
-      if (!bUrl || !username) return;
+      if (isHostVideoActivelyPlaying()) return;
       try {
-        const res = await fetch(`${bUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
+        const res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(username)}`, { cache: 'no-store' });
         let d = null;
         try { d = await res.json(); } catch {}
         if (d && d.ok && (d.hlsUrl || d.flvUrl) && d.isLive !== false && d.offline !== true) {
-          // Host masih live! Pulihkan stream secara otomatis agar layar tidak terjeda
-          if (typeof activeStreamReloadFn === 'function') {
-            activeStreamReloadFn(d);
-          }
           return;
         }
         if (isExplicitOfflinePayload(res, d) && !isHostVideoActivelyPlaying()) {
@@ -5490,27 +5469,17 @@ void main() {
             return;
           }
           consecutiveOfflineCount = 0;
-          if (currentLiveMeta) {
-            if (d.title) currentLiveMeta.title = d.title;
-            if (d.hostName) currentLiveMeta.hostName = d.hostName;
-            if (d.hlsUrl) currentLiveMeta.hlsUrl = d.hlsUrl;
-            if (d.flvUrl) currentLiveMeta.flvUrl = d.flvUrl;
-          }
-          const nameEl = document.getElementById('liveHostName');
-          if (nameEl && d.hostName) nameEl.textContent = d.hostName;
           const newLikes = extractLiveLikeCount(d);
-          const rawViewers = d?.viewerCount ?? d?.userCount ?? d?.viewers ?? d?.stats?.viewerCount;
-          const newViewers = parseCompactOrNumber(rawViewers ?? 0);
+          const newViewers = parseCompactOrNumber(d?.viewerCount ?? d?.userCount ?? d?.viewers ?? d?.stats?.viewerCount ?? 0);
           if (newLikes > liveLikeTarget) {
             animateLiveLikeTo(newLikes, 0);
           }
-          if (rawViewers !== undefined && rawViewers !== null && Number.isFinite(newViewers)) {
+          if (newViewers > 0) {
             const viewEl = document.getElementById('liveViewerPill');
-            if (viewEl) viewEl.textContent = formatCompactNumber(Math.max(0, newViewers));
+            if (viewEl) viewEl.textContent = formatCompactNumber(newViewers);
           }
-          applyAutoLiveVideoFit();
         } catch {}
-      }, 3000);
+      }, 5000);
     }
 
     function showLiveTopHeader(meta) {
@@ -5799,7 +5768,7 @@ void main() {
             (type.includes('control') && Number(d?.action) === 3)
           ) {
             if (!isHostVideoActivelyPlaying()) {
-              const bUrl = getLiveBackendUrl();
+              const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
               verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
             }
             return;
@@ -6221,10 +6190,9 @@ void main() {
                 }
                 return;
               }
-              if (wsOpened && liveWsRetryCount < 3) {
+              if (wsOpened && liveWsRetryCount < 2) {
                 liveWsRetryCount += 1;
-                const delayMs = Math.min(5000, 1500 * liveWsRetryCount);
-                liveWsRetryTimer = setTimeout(startWsOrSse, delayMs);
+                liveWsRetryTimer = setTimeout(startWsOrSse, 2000);
               } else {
                 startSseFallback();
               }
@@ -6265,14 +6233,9 @@ void main() {
           sse.onerror = () => {
             try { sse.close(); } catch {}
             activeLiveEventSource = null;
-            if (els.phoneFrame.classList.contains('real-live-active')) {
-              if (liveEls.liveStreamStatus) {
-                liveEls.liveStreamStatus.textContent = `🔴 Live @${username} (Menyambung ulang event realtime...)`;
-                liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
-              }
-              if (liveWsRetryTimer) clearTimeout(liveWsRetryTimer);
-              liveWsRetryCount = 0;
-              liveWsRetryTimer = setTimeout(startWsOrSse, 4000);
+            if (liveEls.liveStreamStatus && els.phoneFrame.classList.contains('real-live-active')) {
+              liveEls.liveStreamStatus.textContent = `🔴 Live @${username} (Server tidak mengirim event chat/gift)`;
+              liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
             }
           };
         } catch (e) {
@@ -6331,7 +6294,7 @@ void main() {
 
     function probeVisualLayoutLightweight() {
       const now = Date.now();
-      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 900)) {
+      if (cachedVisualHint.modeId !== null && (now - cachedVisualHint.lastCheck < 2500)) {
         return cachedVisualHint.modeId;
       }
       if (els.hostVideo.readyState < 3 || els.hostVideo.paused) {
@@ -6541,71 +6504,33 @@ void main() {
 
     function startLiveFitWatcher() {
       stopLiveFitWatcher();
-      markVideoProgress();
       applyAutoLiveVideoFit();
+      // Cek ringan dimensi video tanpa getImageData agar dekoder audio+video 100% bebas lag
       liveFitWatchTimer = setInterval(() => {
         if (!els.phoneFrame.classList.contains('real-live-active')) {
           stopLiveFitWatcher();
           return;
         }
         applyAutoLiveVideoFit();
+        // Kejar delay real-time tanpa patah-patah
         try {
           const v = els.hostVideo;
-          if (!v) return;
-          const now = Date.now();
-          const curTime = Number(v.currentTime || 0);
-
-          if (!v.paused && !v.ended && curTime > lastVideoProgressTime + 0.05) {
-            markVideoProgress();
-          }
-
-          // Anti-terjeda: jika video terhenti padahal live masih aktif, paksa lanjut putar
-          if (v.paused && !v.ended && (v.currentSrc || v.src || activeHls || activeMpegts)) {
-            v.play().catch(() => {
-              v.muted = true;
-              syncLiveSoundUI();
-              v.play().catch(() => {});
-            });
-          }
-
-          // Kejar delay real-time tanpa patah-patah
-          if (!v.paused && v.buffered && v.buffered.length > 0) {
+          if (v && !v.paused && v.buffered && v.buffered.length > 0) {
             const bufEnd = v.buffered.end(v.buffered.length - 1);
-            const lag = bufEnd - curTime;
+            const lag = bufEnd - v.currentTime;
             if (lag > 4.5) {
-              v.currentTime = Math.max(curTime, bufEnd - 0.6);
+              v.currentTime = Math.max(v.currentTime, bufEnd - 0.5);
               v.playbackRate = 1.0;
-            } else if (lag > 2.2) {
+            } else if (lag > 1.8) {
               v.playbackRate = 1.12;
-            } else if (lag > 1.2) {
+            } else if (lag > 1.0) {
               v.playbackRate = 1.05;
             } else if (lag <= 0.7 && v.playbackRate !== 1.0) {
               v.playbackRate = 1.0;
             }
           }
-
-          // Deteksi macet/freeze (> 5 detik tidak ada progres frame)
-          const stallMs = now - lastVideoProgressAt;
-          if (stallMs > 5000 && (now - lastStreamRecoveryAt) > 4500 && !isReconnectingStreamInPlace) {
-            lastStreamRecoveryAt = now;
-            if (v.buffered && v.buffered.length > 0) {
-              const bufEnd = v.buffered.end(v.buffered.length - 1);
-              if (bufEnd - curTime > 0.3) {
-                v.currentTime = Math.max(curTime, bufEnd - 0.5);
-              }
-            }
-            if (activeHls) {
-              try { activeHls.startLoad(); } catch {}
-            }
-            v.play().catch(() => {});
-
-            // Jika masih macet > 10 detik, verifikasi ke backend & muat ulang URL stream terbaru
-            if (stallMs > 10000 && currentLiveUsername) {
-              verifyAndHandleHostOffline(getLiveBackendUrl(), currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
-            }
-          }
         } catch {}
-      }, 800);
+      }, 1000);
     }
 
     function resetLiveVideoFit() {
@@ -6629,84 +6554,55 @@ void main() {
         resetLiveVideoFit();
         return;
       }
+
       const vw = els.hostVideo.videoWidth;
       const vh = els.hostVideo.videoHeight;
       if (!vw || !vh) return;
 
-      const aspect = vw / vh;
-      const modeInfo = detectTikTokLiveMode(vw, vh);
-      currentTikTokModeInfo = modeInfo;
-      currentLiveLayoutMode = modeInfo.group;
-      if (currentLiveMeta) {
-        currentLiveMeta.detectedLayoutMode = modeInfo.group;
-        currentLiveMeta.detectedTikTokMode = modeInfo;
-      }
-
+      // Tampilan universal: tidak memilih/mengunci mode Komal, PK, Game,
+      // Obrolan, Sorotan, atau mode kamera. Seluruh frame stream dipertahankan.
       const fRect = els.phoneFrame.getBoundingClientRect();
       const frameW = fRect.width || 360;
       const frameH = fRect.height || 640;
-
-      // Hitung batas bawah pasti dari baris kotak nama host (#liveHostTopRow)
-      let hostRowBottomPx = 68;
-      try {
-        const hostRow = document.getElementById('liveHostTopRow');
-        const hdr = document.getElementById('liveTopHeader');
-        if (hostRow && hdr && !hdr.classList.contains('hidden')) {
-          const rRect = hostRow.getBoundingClientRect();
-          if (rRect.height > 0) {
-            hostRowBottomPx = Math.max(40, Math.min(frameH * 0.24, rRect.bottom - fRect.top));
-          }
-        }
-      } catch {}
-
-      const topContentFrac = cachedVisualHint.topContentFrac || 0;
-      const bottomContentFrac = cachedVisualHint.bottomContentFrac || 1;
-      const targetTopPx = Math.round(hostRowBottomPx + 4);
-      const availH = Math.max(120, Math.floor(frameH - targetTopPx));
-
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${targetTopPx}|${modeInfo.id}|${topContentFrac.toFixed(2)}|${bottomContentFrac.toFixed(2)}|${pkState.active?1:0}`;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|universal`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
-      // Semua jenis live (Solo, Komal, PK, Panel, Meja Bundar, Obrolan, Game) selalu ditempatkan
-      // pas di bawah kotak nama host (#liveHostTopRow) dan diskalakan dengan object-fit: contain
-      // agar seluruh layar live tampil utuh sesuai layar perangkat tanpa ada bagian yang terpotong.
-      const naturalH = frameW / aspect;
-      const renderedH = Math.min(availH, naturalH);
-      const videoTopPx = targetTopPx;
-      const boxHeightPx = availH;
+      currentLiveLayoutMode = 'auto';
+      currentTikTokModeInfo = {
+        id: 'auto',
+        category: 'TikTok LIVE',
+        name: 'Tampilan otomatis semua jenis LIVE',
+        group: 'auto',
+        fit: 'contain',
+        pos: 'center center'
+      };
 
-      els.hostVideo.style.left = '0';
-      els.hostVideo.style.width = '100%';
-      els.hostVideo.style.top = `${videoTopPx}px`;
-      els.hostVideo.style.height = `${boxHeightPx}px`;
-      els.hostVideo.style.maxHeight = `${boxHeightPx}px`;
-      els.hostVideo.style.objectFit = 'contain';
-      els.hostVideo.style.objectPosition = 'center top';
-      els.hostVideo.style.transform = 'translateZ(0)';
-
-      if (pkState.active && !liveDetectedHints.hasPK) {
-        resetPkState();
-      } else {
-        updatePkBarUI();
+      if (currentLiveMeta) {
+        currentLiveMeta.detectedLayoutMode = 'auto';
+        currentLiveMeta.detectedTikTokMode = currentTikTokModeInfo;
       }
 
-      const contentBottomPx = Math.min(frameH, videoTopPx + (bottomContentFrac * renderedH));
+      // Seluruh gambar LIVE ditampilkan utuh agar panel tamu, PK, game,
+      // live obrolan, dan layout multi-kotak tidak terpotong.
+      els.hostVideo.style.top = '0';
+      els.hostVideo.style.left = '0';
+      els.hostVideo.style.width = '100%';
+      els.hostVideo.style.height = '100%';
+      els.hostVideo.style.maxHeight = 'none';
+      els.hostVideo.style.objectFit = 'contain';
+      els.hostVideo.style.objectPosition = 'center center';
+      els.hostVideo.style.transform = 'translateZ(0)';
+      els.hostVideo.style.transformOrigin = 'center center';
+
       if (els.joinFeedContainer) {
-        const minTopFor30Pct = frameH - 24 - (frameH * 0.30);
-        const safeFeedTopPx = Math.min(frameH * 0.78, Math.max(contentBottomPx + 8, minTopFor30Pct, frameH * 0.66));
-        els.joinFeedContainer.style.top = `${Math.round(safeFeedTopPx)}px`;
+        els.joinFeedContainer.style.top = `${Math.round(frameH * 0.68)}px`;
         els.joinFeedContainer.style.maxHeight = `${Math.round(frameH * 0.30)}px`;
       }
 
-      const labelText = modeInfo.category ? `${modeInfo.category} • ${modeInfo.name}` : modeInfo.name;
       if (liveEls.liveStreamStatus && currentLiveUsername && !liveEventWarningMsg) {
-        liveEls.liveStreamStatus.textContent = `🔴 Live @${currentLiveUsername} • ${labelText}`;
+        liveEls.liveStreamStatus.textContent = `🔴 LIVE @${currentLiveUsername} • Tampilan otomatis`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
-      }
-      if (lastNotifiedModeId !== modeInfo.id && els.hostVideo.readyState >= 2) {
-        lastNotifiedModeId = modeInfo.id;
-        showToast(labelText);
       }
     }
 
@@ -6821,8 +6717,6 @@ void main() {
         try { activeLiveWs.close(); } catch (e) {}
         activeLiveWs = null;
       }
-      activeStreamReloadFn = null;
-      isReconnectingStreamInPlace = false;
       stopLiveFitWatcher();
       resetPkState();
       els.phoneFrame.classList.remove('real-live-active');
@@ -6982,53 +6876,25 @@ void main() {
           } catch (e) {}
         }
 
-        function buildStreamAttempts(streamData) {
-          const list = [];
-          const seen = new Set();
-          const addAttempt = (type, url, timeoutMs) => {
-            if (!url) return;
-            const k = `${type}|${url}`;
-            if (seen.has(k)) return;
-            seen.add(k);
-            list.push({ type, url, timeoutMs });
-          };
-          const flvPool = Array.isArray(streamData.flvUrls) && streamData.flvUrls.length
-            ? streamData.flvUrls
-            : (streamData.flvUrl ? [streamData.flvUrl] : []);
-          const hlsPool = Array.isArray(streamData.hlsUrls) && streamData.hlsUrls.length
-            ? streamData.hlsUrls
-            : (streamData.hlsUrl ? [streamData.hlsUrl] : []);
-
-          const canMseFlv = Boolean(window.mpegts && mpegts.getFeatureList().mseLivePlayback);
-          const canHlsJs = Boolean(window.Hls && Hls.isSupported());
-
-          if (canMseFlv && flvPool[0]) {
-            addAttempt('flv', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[0])}`, 9000);
-          }
-          if (canHlsJs && hlsPool[0]) {
-            addAttempt('hls', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[0])}`, 9000);
-            addAttempt('hls', hlsPool[0], 7000);
-          }
-          // Kualitas cadangan (misal SD/H.264 jika kualitas utama memakai HEVC/ByteVC1)
-          for (let i = 1; i < flvPool.length; i++) {
-            if (canMseFlv) addAttempt('flv', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[i])}`, 8000);
-          }
-          for (let i = 1; i < hlsPool.length; i++) {
-            if (canHlsJs) addAttempt('hls', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[i])}`, 8000);
-          }
-          if (canMseFlv && flvPool[0]) {
-            addAttempt('flv', flvPool[0], 7000);
-          }
-          if (hlsPool[0]) {
-            addAttempt('native', `${backendUrl}/api/stream?url=${encodeURIComponent(hlsPool[0])}`, 10000);
-            addAttempt('native', hlsPool[0], 9000);
-          }
-          if (list.length === 0 && flvPool[0]) {
-            addAttempt('native', `${backendUrl}/api/stream?url=${encodeURIComponent(flvPool[0])}`, 12000);
-          }
-          return list;
+        const attempts = [];
+        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 12000 });
         }
-        let attempts = buildStreamAttempts(data);
+        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          attempts.push({ type: 'hls', url: data.hlsUrl, timeoutMs: 6000 });
+        }
+        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          attempts.push({ type: 'flv', url: data.flvUrl, timeoutMs: 6000 });
+        }
+        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
+          attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`, timeoutMs: 12000 });
+        }
+        if (data.hlsUrl) {
+          attempts.push({ type: 'native', url: data.hlsUrl, timeoutMs: 10000 });
+        }
+        if (attempts.length === 0 && data.flvUrl) {
+          attempts.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 15000 });
+        }
 
         const loadOv = document.getElementById('liveVideoLoadingOverlay');
         const loadTxt = document.getElementById('liveVideoLoadingText');
@@ -7068,21 +6934,7 @@ void main() {
           loadOv.onclick = () => {
             if (allAttemptsFailed) {
               allAttemptsFailed = false;
-              activeStreamReloadFn = (freshData) => {
-          if (!els.phoneFrame.classList.contains('real-live-active') || isReconnectingStreamInPlace) return;
-          isReconnectingStreamInPlace = true;
-          try {
-            if (freshData && (freshData.hlsUrl || freshData.flvUrl)) {
-              attempts = buildStreamAttempts(freshData);
-            }
-            markVideoProgress();
-            tryAttempt(0);
-          } finally {
-            setTimeout(() => { isReconnectingStreamInPlace = false; }, 2500);
-          }
-        };
-
-        tryAttempt(0);
+              tryAttempt(0);
               return;
             }
             els.hostVideo.muted = false;
@@ -7134,27 +6986,11 @@ void main() {
           attemptAbortController = new AbortController();
           const sig = attemptAbortController.signal;
 
-          let blackScreenCheckTimer = null;
           const onPlaying = () => {
-            if (els.hostVideo.videoWidth > 0) {
-              if (blackScreenCheckTimer) { clearTimeout(blackScreenCheckTimer); blackScreenCheckTimer = null; }
+            if (els.hostVideo.readyState >= 2 || els.hostVideo.videoWidth > 0) {
               hideLoadingOverlay();
-              applyAutoLiveVideoFit();
-            } else if (els.hostVideo.readyState >= 2) {
-              hideLoadingOverlay();
-              const hasFallbackHls = attempts.slice(idx + 1).some((a) => a.type === 'hls' || a.type === 'native');
-              if (!blackScreenCheckTimer && hasFallbackHls && idx < 2) {
-                blackScreenCheckTimer = setTimeout(() => {
-                  if (!advanced && els.phoneFrame.classList.contains('real-live-active') && els.hostVideo.videoWidth === 0) {
-                    nextStep(`${step.type} no video frame`);
-                  }
-                }, 3200);
-              }
             }
           };
-          sig.addEventListener('abort', () => {
-            if (blackScreenCheckTimer) { clearTimeout(blackScreenCheckTimer); blackScreenCheckTimer = null; }
-          }, { once: true });
           els.hostVideo.addEventListener('playing', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('timeupdate', onPlaying, { once: true, signal: sig });
@@ -7170,37 +7006,27 @@ void main() {
           }, step.timeoutMs || 12000);
 
           if (step.type === 'hls') {
-            let hlsRecoverCount = 0;
             activeHls = new Hls({
               lowLatencyMode: true,
               enableWorker: true,
-              backBufferLength: 4,
-              maxBufferLength: 8,
-              maxMaxBufferLength: 16,
-              liveSyncDurationCount: 2,
-              liveMaxLatencyDurationCount: 4,
+              backBufferLength: 0,
+              maxBufferLength: 3,
+              maxMaxBufferLength: 6,
+              liveSyncDurationCount: 1,
+              liveMaxLatencyDurationCount: 2,
               maxLiveSyncPlaybackRate: 1.2,
               highBufferWatchdogPeriod: 1,
-              nudgeMaxRetry: 8
+              nudgeMaxRetry: 5
             });
             activeHls.loadSource(step.url);
             activeHls.attachMedia(els.hostVideo);
             activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
-              markVideoProgress();
               safeAutoPlay(() => {
                 if (loadTxt) loadTxt.textContent = 'Ketuk layar untuk memutar live ▶';
               });
             });
             activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
               if (errData && errData.fatal) {
-                if (hlsRecoverCount < 2) {
-                  hlsRecoverCount += 1;
-                  if (errData.type === Hls.ErrorTypes.NETWORK_ERROR) {
-                    try { activeHls.startLoad(); return; } catch {}
-                  } else if (errData.type === Hls.ErrorTypes.MEDIA_ERROR) {
-                    try { activeHls.recoverMediaError(); return; } catch {}
-                  }
-                }
                 nextStep(errData.details || errData.type || 'hls error');
               }
             });
@@ -7215,15 +7041,14 @@ void main() {
             }, {
               enableWorker: false,
               lazyLoad: false,
-              enableStashBuffer: true,
-              stashInitialSize: 128,
+              enableStashBuffer: false,
               fixAudioTimestampGap: true,
               liveBufferLatencyChasing: true,
-              liveBufferLatencyMaxLatency: 3.5,
-              liveBufferLatencyMinRemain: 0.8,
+              liveBufferLatencyMaxLatency: 1.8,
+              liveBufferLatencyMinRemain: 0.4,
               autoCleanupSourceBuffer: true,
-              autoCleanupMaxBackwardDuration: 8,
-              autoCleanupMinBackwardDuration: 4
+              autoCleanupMaxBackwardDuration: 4,
+              autoCleanupMinBackwardDuration: 2
             });
             activeMpegts.attachMediaElement(els.hostVideo);
             activeMpegts.on(mpegts.Events.ERROR, (errType, errDetail) => {
@@ -7319,29 +7144,14 @@ void main() {
       applyCleanLiveMode(cleanMode);
     }
 
-    els.hostVideo.addEventListener('timeupdate', markVideoProgress);
-    els.hostVideo.addEventListener('playing', () => {
-      markVideoProgress();
-      requestScreenWakeLock();
-    });
-    els.hostVideo.addEventListener('pause', () => {
-      if (els.phoneFrame.classList.contains('real-live-active') && !els.hostVideo.ended) {
-        setTimeout(() => {
-          if (els.phoneFrame.classList.contains('real-live-active') && els.hostVideo.paused && !els.hostVideo.ended) {
-            els.hostVideo.play().catch(() => {
-              els.hostVideo.muted = true;
-              syncLiveSoundUI();
-              els.hostVideo.play().catch(() => {});
-            });
-          }
-        }, 250);
-      }
-    });
     els.hostVideo.addEventListener('ended', () => {
       if (els.phoneFrame.classList.contains('real-live-active')) {
-        verifyAndHandleHostOffline(getLiveBackendUrl(), currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
+        const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
+        verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
       }
     });
+
+    els.hostVideo.addEventListener('playing', requestScreenWakeLock);
 
     const retryOfflineLiveBtn = document.getElementById('retryOfflineLiveBtn');
     const changeOfflineHostBtn = document.getElementById('changeOfflineHostBtn');
