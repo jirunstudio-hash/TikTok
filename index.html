@@ -6607,7 +6607,7 @@ void main() {
       // PK landscape, dan game tetap memakai area layar penuh seperti semula.
       const streamAspect = vw / vh;
       const isKomalScreen = streamAspect >= 0.68 && streamAspect <= 1.05;
-      const komalTopGap = Math.round(Math.max(88, Math.min(104, frameH * 0.145)));
+      const komalTopGap = Math.round(Math.max(108, Math.min(116, frameH * 0.112)));
       const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${isKomalScreen ? 'komal-below-header' : 'universal'}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
@@ -6635,7 +6635,7 @@ void main() {
       els.hostVideo.style.height = isKomalScreen ? `calc(100% - ${komalTopGap}px)` : '100%';
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.objectFit = 'contain';
-      els.hostVideo.style.objectPosition = 'center center';
+      els.hostVideo.style.objectPosition = isKomalScreen ? 'center top' : 'center center';
       els.hostVideo.style.transform = 'translateZ(0)';
       els.hostVideo.style.transformOrigin = 'center center';
 
