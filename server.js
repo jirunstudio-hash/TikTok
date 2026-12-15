@@ -18,25 +18,11 @@ const ALLOWED_HOST_SUFFIXES = [
   'tiktokcdn.com',
   'tiktokcdn-us.com',
   'tiktokcdn-eu.com',
-  'tiktokcdn-id.com',
-  'tiktokcdn-in.com',
-  'tiktokcdn-live.com',
   'tiktokv.com',
   'byteoversea.com',
-  'bytefcdn-oversea.com',
-  'bytefcdn.com',
   'ibytedtos.com',
   'akamaized.net',
-  'ttwstatic.com',
-  'volces.com',
-  'pstatp.com',
-  'snssdk.com',
-  'amemv.com',
-  'footprint.net',
-  'lldns.net',
-  'edgesuite.net',
-  'fastly.net',
-  'cloudfront.net'
+  'ttwstatic.com'
 ];
 
 function isAllowedStreamHost(rawUrl) {
@@ -48,16 +34,6 @@ function isAllowedStreamHost(rawUrl) {
     );
   } catch {
     return false;
-  }
-}
-
-async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -92,89 +68,49 @@ function unescapeJsonUrl(raw) {
     .replace(/\\\//g, '/');
 }
 
-function isHevcBranch(branch) {
-  try {
-    const raw = branch?.sdk_params;
-    if (!raw) return false;
-    const p = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    const vc = String(p?.VCodec || p?.vcodec || p?.codec || '').toLowerCase();
-    return vc.includes('265') || vc.includes('hevc') || vc.includes('bytevc');
-  } catch {
-    return false;
-  }
-}
-
 function extractStreamsFromPullData(liveRoom) {
-  const hlsList = [];
-  const flvList = [];
-  const pushUnique = (arr, url) => {
-    if (typeof url === 'string' && /^https?:\/\//i.test(url.trim()) && !arr.includes(url.trim())) {
-      arr.push(url.trim());
-    }
-  };
+  let hlsUrl = liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '';
+  let flvUrl = '';
 
-  // 1. Parse live_core_sdk_data / streamData first so we can prioritize H.264 over HEVC/ByteVC1
-  const streamDataCandidates = [
-    liveRoom?.streamData?.pull_data?.stream_data,
-    liveRoom?.stream_url?.live_core_sdk_data?.pull_data?.stream_data,
-    liveRoom?.live_core_sdk_data?.pull_data?.stream_data,
-    liveRoom?.stream_url?.pull_data?.stream_data
-  ].filter(Boolean);
+  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
+  if (flvMap && typeof flvMap === 'object') {
+    flvUrl =
+      flvMap.FULL_HD1 ||
+      flvMap.HD1 ||
+      flvMap.SD2 ||
+      flvMap.SD1 ||
+      flvMap.ORIGION ||
+      Object.values(flvMap)[0] ||
+      '';
+  }
 
-  const h264Hls = [];
-  const h264Flv = [];
-  const otherHls = [];
-  const otherFlv = [];
-
-  for (const rawStreamData of streamDataCandidates) {
+  const rawStreamData =
+    liveRoom?.streamData?.pull_data?.stream_data ||
+    liveRoom?.stream_url?.live_core_sdk_data?.pull_data?.stream_data;
+  if (rawStreamData) {
     try {
       const parsed = typeof rawStreamData === 'string' ? JSON.parse(rawStreamData) : rawStreamData;
       const qualities = parsed?.data || {};
-      const orderedKeys = ['hd', 'sd', 'origin', 'uhd', 'ld', 'md', 'ao', ...Object.keys(qualities)];
-      const seenKeys = new Set();
-      for (const q of orderedKeys) {
-        if (seenKeys.has(q)) continue;
-        seenKeys.add(q);
-        const entry = qualities[q];
-        if (!entry) continue;
-        for (const branch of [entry.main, entry.backup]) {
-          if (!branch) continue;
-          const hevc = isHevcBranch(branch);
-          if (branch.hls) pushUnique(hevc ? otherHls : h264Hls, branch.hls);
-          if (branch.flv) pushUnique(hevc ? otherFlv : h264Flv, branch.flv);
+      for (const q of ['origin', 'uhd', 'hd', 'sd', 'ld']) {
+        const main = qualities[q]?.main;
+        if (!main) continue;
+        if (!hlsUrl && main.hls) hlsUrl = main.hls;
+        if (!flvUrl && main.flv) flvUrl = main.flv;
+      }
+      if (!hlsUrl || !flvUrl) {
+        for (const val of Object.values(qualities)) {
+          if (!hlsUrl && (val?.main?.hls || val?.backup?.hls)) {
+            hlsUrl = val?.main?.hls || val?.backup?.hls;
+          }
+          if (!flvUrl && (val?.main?.flv || val?.backup?.flv)) {
+            flvUrl = val?.main?.flv || val?.backup?.flv;
+          }
         }
       }
     } catch {}
   }
 
-  h264Hls.forEach((u) => pushUnique(hlsList, u));
-  h264Flv.forEach((u) => pushUnique(flvList, u));
-
-  // 2. Standard hls_pull_url / flv_pull_url maps
-  pushUnique(hlsList, liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '');
-  const hlsMap = liveRoom?.stream_url?.hls_pull_url_map || liveRoom?.hls_pull_url_map;
-  if (hlsMap && typeof hlsMap === 'object') {
-    for (const k of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'LD1', 'ORIGION', 'ORIGIN', ...Object.keys(hlsMap)]) {
-      pushUnique(hlsList, hlsMap[k]);
-    }
-  }
-
-  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
-  if (flvMap && typeof flvMap === 'object') {
-    for (const k of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'LD1', 'ORIGION', 'ORIGIN', 'UHD', ...Object.keys(flvMap)]) {
-      pushUnique(flvList, flvMap[k]);
-    }
-  }
-
-  otherHls.forEach((u) => pushUnique(hlsList, u));
-  otherFlv.forEach((u) => pushUnique(flvList, u));
-
-  return {
-    hlsUrl: hlsList[0] || '',
-    flvUrl: flvList[0] || '',
-    hlsUrls: hlsList.slice(0, 4),
-    flvUrls: flvList.slice(0, 4)
-  };
+  return { hlsUrl, flvUrl };
 }
 
 function extractHostMeta(room, fallbackUser) {
@@ -220,16 +156,13 @@ function extractStreamsFromHtmlRegex(html) {
 
   const hlsMatch =
     html.match(/"hls_pull_url"\s*:\s*"([^"]+)"/) ||
-    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/) ||
-    html.match(/\\"hls\\"\s*:\s*\\"(https?:[^"\\]+\.m3u8[^"\\]*)\\"/);
+    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/);
   if (hlsMatch) hlsUrl = unescapeJsonUrl(hlsMatch[1]);
 
   const flvMatch =
     html.match(/"FULL_HD1"\s*:\s*"([^"]+)"/) ||
     html.match(/"HD1"\s*:\s*"([^"]+)"/) ||
-    html.match(/"SD1"\s*:\s*"([^"]+)"/) ||
-    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/) ||
-    html.match(/\\"flv\\"\s*:\s*\\"(https?:[^"\\]+\.flv[^"\\]*)\\"/);
+    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/);
   if (flvMatch) flvUrl = unescapeJsonUrl(flvMatch[1]);
 
   return { hlsUrl, flvUrl };
@@ -250,18 +183,12 @@ async function fetchFromEulerStream(roomId, username = '') {
 
   for (const url of endpoints) {
     try {
-      const r = await fetchWithTimeout(
-        url,
-        { headers: { Accept: 'application/json', 'x-api-key': apiKey } },
-        7500
-      );
+      const r = await fetch(url, {
+        headers: { Accept: 'application/json', 'x-api-key': apiKey }
+      });
       if (!r.ok) continue;
       const json = await r.json();
       const room = json?.data?.room || json?.data || json?.room || json?.response || json;
-      const roomStatus = room?.status !== undefined ? Number(room.status) : null;
-      if (roomStatus !== null && roomStatus !== 2 && roomStatus !== 0) {
-        return { ok: false, offline: true, reason: 'Siaran LIVE telah berakhir (offline).' };
-      }
       let { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
       if (!hlsUrl && !flvUrl && json) {
         const directHls = json?.hls_url || json?.hlsUrl || json?.data?.hls_url || json?.data?.hlsUrl || '';
@@ -288,7 +215,7 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   if (process.env.EULER_API_KEY) {
     const eulerRes = await fetchFromEulerStream(roomId, baseMeta?.username || '');
-    if (eulerRes && eulerRes.ok) {
+    if (eulerRes) {
       return {
         ...eulerRes,
         hostName: eulerRes.hostName || baseMeta.hostName || '',
@@ -297,17 +224,9 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
         likeCount: eulerRes.likeCount || baseMeta.likeCount || 0
       };
     }
-    if (eulerRes && eulerRes.offline) {
-      return { ok: false, offline: true, reason: eulerRes.reason };
-    }
   }
 
   const attempts = [
-    {
-      url: `https://m.tiktok.com/api/live/detail/?aid=1988&roomID=${roomId}`,
-      ua: MOBILE_UA,
-      cookie: true
-    },
     {
       url: `https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=${roomId}`,
       ua: APP_UA,
@@ -334,27 +253,16 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   for (const item of attempts) {
     try {
-      const r = await fetchWithTimeout(
-        item.url,
-        { headers: buildTikTokHeaders(item.cookie, item.ua) },
-        7000
-      );
+      const r = await fetch(item.url, { headers: buildTikTokHeaders(item.cookie, item.ua) });
       const text = await r.text();
       if (!r.ok || !text.trim().startsWith('{')) {
         debugNotes.push(`${new URL(item.url).hostname}:HTTP${r.status}`);
         continue;
       }
       const json = JSON.parse(text);
-      const rawData = json?.data || json?.LiveRoomInfo;
-      const room = rawData?.room || rawData?.liveRoom || rawData;
+      const rawData = json?.data;
+      const room = rawData?.room || rawData;
       if (room && typeof room === 'object') {
-        if (room.status !== undefined && Number(room.status) !== 2) {
-          return {
-            ok: false,
-            offline: true,
-            reason: 'Siaran LIVE telah berakhir (status offline).'
-          };
-        }
         const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
         if ((Number(room.status) === 2 || hlsUrl || flvUrl) && (hlsUrl || flvUrl)) {
           const meta = extractHostMeta(room);
@@ -378,7 +286,6 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   return {
     ok: false,
-    transient: true,
     reason: `TikTok memblokir IP server Vercel (${debugNotes.slice(0, 2).join(', ')})`
   };
 }
@@ -387,13 +294,12 @@ async function fetchLiveFromTikTok(username) {
   const headers = buildTikTokHeaders(true, DESKTOP_UA);
   let foundRoomId = '';
   let baseMeta = { hostName: '', hostAvatar: '', viewerCount: 0, likeCount: 0 };
-  let explicitOffline = false;
 
   try {
     const apiUrl = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(
       username
     )}&sourceType=54`;
-    const r = await fetchWithTimeout(apiUrl, { headers }, 7000);
+    const r = await fetch(apiUrl, { headers });
     if (r.ok) {
       const text = await r.text();
       if (text.trim().startsWith('{')) {
@@ -408,11 +314,6 @@ async function fetchLiveFromTikTok(username) {
           if (Number(liveRoom.status) === 2 && (hlsUrl || flvUrl)) {
             return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
           }
-          if (liveRoom.status !== undefined && Number(liveRoom.status) !== 2) {
-            explicitOffline = true;
-          }
-        } else if (json?.data?.user && !json.data.user.roomId) {
-          explicitOffline = true;
         }
       }
     }
@@ -425,11 +326,7 @@ async function fetchLiveFromTikTok(username) {
   ]) {
     try {
       const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-      const pageRes = await fetchWithTimeout(
-        pageUrl,
-        { headers: buildTikTokHeaders(withCookie, ua) },
-        7500
-      );
+      const pageRes = await fetch(pageUrl, { headers: buildTikTokHeaders(withCookie, ua) });
       if (!pageRes.ok) continue;
       const html = await pageRes.text();
 
@@ -446,8 +343,6 @@ async function fetchLiveFromTikTok(username) {
             if (hlsUrl || flvUrl) {
               return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
             }
-          } else if (liveRoom && liveRoom.status !== undefined && Number(liveRoom.status) !== 2) {
-            explicitOffline = true;
           }
         } catch {}
       }
@@ -471,9 +366,6 @@ async function fetchLiveFromTikTok(username) {
             if ((Number(liveRoom.status) === 2 || !liveRoom.status) && (hlsUrl || flvUrl)) {
               return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
             }
-            if (liveRoom.status !== undefined && Number(liveRoom.status) !== 2) {
-              explicitOffline = true;
-            }
           }
         } catch {}
       }
@@ -492,13 +384,11 @@ async function fetchLiveFromTikTok(username) {
     } catch {}
   }
 
-  if (!foundRoomId && !explicitOffline) {
+  if (!foundRoomId) {
     try {
-      const profRes = await fetchWithTimeout(
-        `https://www.tiktok.com/@${encodeURIComponent(username)}`,
-        { headers },
-        7000
-      );
+      const profRes = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}`, {
+        headers
+      });
       if (profRes.ok) {
         const profHtml = await profRes.text();
         const ridMatch = profHtml.match(/"roomId"\s*:\s*"(\d{10,25})"/);
@@ -511,17 +401,8 @@ async function fetchLiveFromTikTok(username) {
     baseMeta.username = username;
     const byId = await fetchRoomInfoById(foundRoomId, baseMeta);
     if (byId.ok) return byId;
-    if (byId.offline) {
-      return {
-        ok: false,
-        isLive: false,
-        offline: true,
-        error: `@${username} sedang offline atau siaran LIVE telah berakhir.`
-      };
-    }
     return {
       ok: false,
-      transient: true,
       error: `Room ditemukan (ID: ${foundRoomId}): ${byId.reason}`
     };
   }
@@ -529,28 +410,10 @@ async function fetchLiveFromTikTok(username) {
   if (process.env.EULER_API_KEY) {
     const eulerByUser = await fetchFromEulerStream('', username);
     if (eulerByUser && eulerByUser.ok) return eulerByUser;
-    if (eulerByUser && eulerByUser.offline) {
-      return {
-        ok: false,
-        isLive: false,
-        offline: true,
-        error: `@${username} sedang offline atau siaran LIVE telah berakhir.`
-      };
-    }
-  }
-
-  if (explicitOffline) {
-    return {
-      ok: false,
-      isLive: false,
-      offline: true,
-      error: `@${username} sedang tidak live (OFF) saat ini.`
-    };
   }
 
   return {
     ok: false,
-    transient: true,
     error: `@${username} tidak terdeteksi live oleh server Vercel`
   };
 }
@@ -565,10 +428,6 @@ app.get('/health', (_req, res) => {
 });
 
 app.get('/api/live', async (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-
   const username = String(req.query.username || '').trim().replace(/^@+/, '');
   if (!username) {
     return res.status(400).json({ ok: false, error: 'Username wajib diisi' });
@@ -577,24 +436,10 @@ app.get('/api/live', async (req, res) => {
   try {
     const result = await fetchLiveFromTikTok(username);
     if (!result.ok) {
-      if (result.offline) {
-        return res.status(404).json({
-          ok: false,
-          isLive: false,
-          offline: true,
-          error: result.error
-        });
-      }
-      return res.status(503).json({
-        ok: false,
-        transient: true,
-        error: result.error
-      });
+      return res.status(404).json(result);
     }
     return res.json({
       ok: true,
-      isLive: true,
-      offline: false,
       username,
       roomId: result.roomId || '',
       hostUserId: result.hostUserId || '',
@@ -605,14 +450,11 @@ app.get('/api/live', async (req, res) => {
       likeCount: result.likeCount || 0,
       hasEulerKey: Boolean(process.env.EULER_API_KEY),
       hlsUrl: (result.hlsUrl || '').replace(/^http:\/\//i, 'https://'),
-      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://'),
-      hlsUrls: (result.hlsUrls || (result.hlsUrl ? [result.hlsUrl] : [])).map((u) => u.replace(/^http:\/\//i, 'https://')),
-      flvUrls: (result.flvUrls || (result.flvUrl ? [result.flvUrl] : [])).map((u) => u.replace(/^http:\/\//i, 'https://'))
+      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://')
     });
   } catch (err) {
-    return res.status(503).json({
+    return res.status(500).json({
       ok: false,
-      transient: true,
       error: err?.message || 'Gagal mengambil info live TikTok'
     });
   }
@@ -620,7 +462,6 @@ app.get('/api/live', async (req, res) => {
 
 // Membuat JWT sementara untuk koneksi WebSocket komentar/join asli dari browser
 app.get('/api/ws-token', async (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const apiKey = (process.env.EULER_API_KEY || '').trim();
   const username = String(req.query.username || '').trim().replace(/^@+/, '');
   if (!apiKey) {
@@ -641,16 +482,12 @@ app.get('/api/ws-token', async (req, res) => {
       ];
       for (const sUrl of selfUrls) {
         try {
-          const selfRes = await fetchWithTimeout(
-            sUrl,
-            {
-              headers: {
-                Accept: 'application/json',
-                'x-api-key': apiKey
-              }
-            },
-            7000
-          );
+          const selfRes = await fetch(sUrl, {
+            headers: {
+              Accept: 'application/json',
+              'x-api-key': apiKey
+            }
+          });
           const selfText = await selfRes.text();
           if (!selfRes.ok) {
             selfErrors.push(`${sUrl} -> HTTP ${selfRes.status}: ${selfText.slice(0, 160)}`);
@@ -725,19 +562,15 @@ app.get('/api/ws-token', async (req, res) => {
       for (const payload of jwtPayloads) {
         if (skipRemainingPayloads) break;
         try {
-          const jr = await fetchWithTimeout(
-            url,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'x-api-key': apiKey
-              },
-              body: JSON.stringify(payload)
+          const jr = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'x-api-key': apiKey
             },
-            7000
-          );
+            body: JSON.stringify(payload)
+          });
           const jText = await jr.text();
           if (!jr.ok) {
             jwtErrors.push(`${new URL(url).pathname} -> HTTP ${jr.status}: ${jText.slice(0, 140)}`);
@@ -785,7 +618,7 @@ app.get('/api/gifts', async (_req, res) => {
 
   for (const url of urls) {
     try {
-      const r = await fetchWithTimeout(url, { headers }, 7000);
+      const r = await fetch(url, { headers });
       if (!r.ok) continue;
       const j = await r.json();
       const rawList =
@@ -838,27 +671,13 @@ app.get('/api/stream', async (req, res) => {
     return res.status(400).send('URL stream tidak valid');
   }
 
-  const upstreamAbort = new AbortController();
-  const connectTimer = setTimeout(() => upstreamAbort.abort(), 12000);
-  req.on('close', () => {
-    clearTimeout(connectTimer);
-    upstreamAbort.abort();
-  });
-
   try {
-    const upstreamHeaders = {
-      'User-Agent': DESKTOP_UA,
-      Referer: 'https://www.tiktok.com/'
-    };
-    if (req.headers.range) {
-      upstreamHeaders.Range = req.headers.range;
-    }
-
     const upstream = await fetch(targetUrl, {
-      headers: upstreamHeaders,
-      signal: upstreamAbort.signal
+      headers: {
+        'User-Agent': DESKTOP_UA,
+        Referer: 'https://www.tiktok.com/'
+      }
     });
-    clearTimeout(connectTimer);
 
     if (!upstream.ok || !upstream.body) {
       return res.status(upstream.status || 502).send('Gagal memuat stream dari CDN');
@@ -866,7 +685,6 @@ app.get('/api/stream', async (req, res) => {
 
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (contentType.includes('mpegurl') || targetUrl.split('?')[0].endsWith('.m3u8')) {
       const playlist = await upstream.text();
@@ -886,20 +704,10 @@ app.get('/api/stream', async (req, res) => {
     }
 
     res.setHeader('Content-Type', contentType);
-    const contentLength = upstream.headers.get('content-length');
-    if (contentLength) res.setHeader('Content-Length', contentLength);
-
     const nodeStream = Readable.fromWeb(upstream.body);
-    nodeStream.on('error', () => {
-      if (!res.writableEnded) res.end();
-    });
-    req.on('close', () => {
-      try { nodeStream.destroy(); } catch {}
-    });
+    nodeStream.on('error', () => res.end());
     return nodeStream.pipe(res);
   } catch (err) {
-    clearTimeout(connectTimer);
-    if (req.aborted || res.writableEnded) return;
     return res.status(502).send(err?.message || 'Stream proxy error');
   }
 });
