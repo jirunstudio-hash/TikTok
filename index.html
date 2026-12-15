@@ -6602,7 +6602,13 @@ void main() {
       const fRect = els.phoneFrame.getBoundingClientRect();
       const frameW = fRect.width || 360;
       const frameH = fRect.height || 640;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|universal`;
+      // LIVE Komal/box (rasio mendekati persegi): mulai area video tepat
+      // di bawah header host termasuk label Peringkat Harian. LIVE portrait,
+      // PK landscape, dan game tetap memakai area layar penuh seperti semula.
+      const streamAspect = vw / vh;
+      const isKomalScreen = streamAspect >= 0.68 && streamAspect <= 1.05;
+      const komalTopGap = Math.round(Math.max(88, Math.min(104, frameH * 0.145)));
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${isKomalScreen ? 'komal-below-header' : 'universal'}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -6623,10 +6629,10 @@ void main() {
 
       // Seluruh gambar LIVE ditampilkan utuh agar panel tamu, PK, game,
       // live obrolan, dan layout multi-kotak tidak terpotong.
-      els.hostVideo.style.top = '0';
+      els.hostVideo.style.top = isKomalScreen ? `${komalTopGap}px` : '0';
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
-      els.hostVideo.style.height = '100%';
+      els.hostVideo.style.height = isKomalScreen ? `calc(100% - ${komalTopGap}px)` : '100%';
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.objectFit = 'contain';
       els.hostVideo.style.objectPosition = 'center center';
