@@ -311,6 +311,35 @@
       animation: bannerSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* Banner gift dibuat ringkas dan berada tepat di atas riwayat komentar LIVE. */
+    #phoneFrame #giftBannerContainer {
+      top: 57% !important;
+      max-width: min(78%, 250px);
+      gap: 5px !important;
+    }
+    #phoneFrame #giftBannerContainer > div {
+      max-width: 100%;
+      min-width: 0;
+    }
+    #phoneFrame #giftBannerContainer .gift-banner-enter {
+      min-width: 0;
+      max-width: 205px;
+    }
+    #phoneFrame #giftBannerContainer .gift-banner-enter .leading-tight {
+      width: 78px;
+      max-width: 78px;
+      min-width: 0;
+      flex: 0 1 78px;
+      overflow: hidden;
+    }
+    #phoneFrame #giftBannerContainer .gift-banner-enter .leading-tight > div {
+      display: block;
+      max-width: 78px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     @keyframes bannerComboPop {
       0% { transform: scale(1.38) skewX(-6deg); }
       100% { transform: scale(1) skewX(-6deg); }
@@ -1923,8 +1952,8 @@
           entry.hasAvatar = true;
         }
       } else {
-        // Maksimal 3 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
-        while (activeGiftBanners.size >= 3) {
+        // Maksimal 2 banner gift sekaligus ke bawah; jika penuh, hapus yang paling lama
+        while (activeGiftBanners.size >= 2) {
           let oldestKey = null;
           let oldestTime = Infinity;
           for (const [k, v] of activeGiftBanners.entries()) {
@@ -1980,11 +2009,11 @@
         textCol.className = 'min-w-0 pr-0.5 leading-tight';
 
         const nameEl = document.createElement('div');
-        nameEl.className = 'text-[10.5px] font-bold text-white truncate max-w-[96px] tracking-tight';
+        nameEl.className = 'text-[10.5px] font-bold text-white truncate w-[78px] max-w-[78px] tracking-tight';
         nameEl.textContent = senderName || 'Penonton';
 
         const actionEl = document.createElement('div');
-        actionEl.className = 'text-[9px] font-medium text-white/85 truncate max-w-[100px]';
+        actionEl.className = 'text-[9px] font-medium text-white/85 truncate w-[78px] max-w-[78px]';
         actionEl.textContent = formatSentGiftText(giftName || 'Gift');
 
         textCol.appendChild(nameEl);
