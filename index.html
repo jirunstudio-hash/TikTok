@@ -73,9 +73,9 @@
     }
     /* Ruang aman perangkat: biarkan status bar sistem (jam, sinyal, baterai) terlihat di perangkat/PWA yang mendukung. */
     @supports (padding-top: env(safe-area-inset-top)) {
-      #liveTopHeader { top: calc(38px + env(safe-area-inset-top)); }
-      #defaultBottomBar { bottom: calc(10px + env(safe-area-inset-bottom)); }
-      #bottomBarPhotoWrap { padding-bottom: env(safe-area-inset-bottom); }
+      #liveTopHeader { top: calc(30px + env(safe-area-inset-top)); }
+      #defaultBottomBar { bottom: calc(22px + env(safe-area-inset-bottom)); }
+      #bottomBarPhotoWrap { bottom: calc(16px + env(safe-area-inset-bottom)); }
     }
 
     #tapCanvasArea {
@@ -841,7 +841,7 @@
   <main id="phoneFrame" class="phone-frame select-none">
 
     <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like Putih, + Ikuti, Peringkat Harian, Penonton, Tutup) -->
-    <header id="liveTopHeader" class="absolute top-[38px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
+    <header id="liveTopHeader" class="absolute top-[30px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center bg-black/50 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
           <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
@@ -1028,7 +1028,7 @@
     <!-- Area bawah selalu hitam saat belum ada foto galeri -->
     <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[74px] z-29 bg-black pointer-events-none"></div>
     <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
-    <div id="bottomBarPhotoWrap" class="absolute bottom-0 inset-x-0 z-30 hidden pointer-events-auto flex justify-center items-end bg-transparent">
+    <div id="bottomBarPhotoWrap" class="absolute bottom-[16px] inset-x-0 z-30 hidden pointer-events-auto flex justify-center items-end bg-transparent">
       <img id="bottomBarPhoto" alt="Foto bar bawah dari galeri" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none" />
       <div id="bottomBarHotspots" class="absolute inset-0" aria-label="Tombol interaktif pada foto bar bawah">
         <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" style="position:absolute;left:56%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
@@ -1036,7 +1036,7 @@
         <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" style="position:absolute;left:84%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
       </div>
     </div>
-    <footer id="defaultBottomBar" class="absolute bottom-[10px] inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
+    <footer id="defaultBottomBar" class="absolute bottom-[22px] inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
       <div class="px-2.5 pt-2 pb-2.5 flex items-center gap-2">
         <div class="flex-1 flex items-center bg-[#232329]/90 rounded-full px-3.5 py-2 border border-white/5">
           <input
