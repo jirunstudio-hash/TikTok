@@ -6606,9 +6606,30 @@ void main() {
       // di bawah header host termasuk label Peringkat Harian. LIVE portrait,
       // PK landscape, dan game tetap memakai area layar penuh seperti semula.
       const streamAspect = vw / vh;
-      const isKomalScreen = streamAspect >= 0.68 && streamAspect <= 1.05;
+      // Gunakan deteksi layout visual/event TikTok, bukan rasio video saja.
+      // Multi-host TikTok tetap memakai kanvas portrait, jadi rasio saja
+      // sering salah menganggapnya sebagai LIVE portrait biasa.
+      const detectedMode = detectTikTokLiveMode(vw, vh);
+      const isKomalScreen =
+        detectedMode?.group === 'komal' ||
+        liveDetectedHints.hasGuest ||
+        liveDetectedHints.guestCount > 0;
       const komalTopGap = Math.round(Math.max(54, Math.min(64, frameH * 0.075)));
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${isKomalScreen ? 'komal-below-header' : 'universal'}`;
+      const visualTop = Number(cachedVisualHint.topContentFrac || 0);
+      const visualBottom = Number(cachedVisualHint.bottomContentFrac || 1);
+      const hasUsableVisualCrop =
+        isKomalScreen &&
+        cachedVisualHint.modeId !== null &&
+        visualTop > 0.04 &&
+        visualBottom > visualTop + 0.18 &&
+        visualBottom < 0.98;
+      const cropScale = hasUsableVisualCrop
+        ? Math.max(0.85, Math.min(1.8, (0.78 - 0.11) / (visualBottom - visualTop)))
+        : 1;
+      const cropTranslateY = hasUsableVisualCrop
+        ? Math.round(frameH * (0.11 - visualTop * cropScale))
+        : 0;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode?.id || 'auto'}|${Math.round(visualTop * 100)}|${Math.round(visualBottom * 100)}|${isKomalScreen ? 'komal-below-header' : 'universal'}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -6636,8 +6657,12 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.objectFit = 'contain';
       els.hostVideo.style.objectPosition = isKomalScreen ? 'center top' : 'center center';
-      els.hostVideo.style.transform = 'translateZ(0)';
-      els.hostVideo.style.transformOrigin = 'center center';
+      // Jika stream memiliki bidang hitam kosong di atas/bawah, rapatkan
+      // area konten multi-host agar kotak tamu mulai dekat di bawah header.
+      els.hostVideo.style.transform = hasUsableVisualCrop
+        ? `translate3d(0, ${cropTranslateY}px, 0) scaleY(${cropScale})`
+        : 'translateZ(0)';
+      els.hostVideo.style.transformOrigin = 'center top';
 
       if (els.joinFeedContainer) {
         els.joinFeedContainer.style.top = `${Math.round(frameH * 0.68)}px`;
