@@ -84,9 +84,7 @@ function extractStreamsFromPullData(liveRoom) {
       '';
   }
 
-  const rawStreamData =
-    liveRoom?.streamData?.pull_data?.stream_data ||
-    liveRoom?.stream_url?.live_core_sdk_data?.pull_data?.stream_data;
+  const rawStreamData = liveRoom?.streamData?.pull_data?.stream_data;
   if (rawStreamData) {
     try {
       const parsed = typeof rawStreamData === 'string' ? JSON.parse(rawStreamData) : rawStreamData;
@@ -99,12 +97,8 @@ function extractStreamsFromPullData(liveRoom) {
       }
       if (!hlsUrl || !flvUrl) {
         for (const val of Object.values(qualities)) {
-          if (!hlsUrl && (val?.main?.hls || val?.backup?.hls)) {
-            hlsUrl = val?.main?.hls || val?.backup?.hls;
-          }
-          if (!flvUrl && (val?.main?.flv || val?.backup?.flv)) {
-            flvUrl = val?.main?.flv || val?.backup?.flv;
-          }
+          if (!hlsUrl && val?.main?.hls) hlsUrl = val.main.hls;
+          if (!flvUrl && val?.main?.flv) flvUrl = val.main.flv;
         }
       }
     } catch {}
@@ -595,6 +589,7 @@ app.get('/api/ws-token', async (req, res) => {
     return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat token WS' });
   }
 });
+
 
 let cachedGiftCatalog = null;
 let cachedGiftCatalogAt = 0;
