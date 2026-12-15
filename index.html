@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090d" />
   <title>TikTok Live Simulator 9:16</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
@@ -70,6 +71,13 @@
         box-shadow: none;
       }
     }
+    /* Ruang aman perangkat: biarkan status bar sistem (jam, sinyal, baterai) terlihat di perangkat/PWA yang mendukung. */
+    @supports (padding-top: env(safe-area-inset-top)) {
+      #liveTopHeader { top: calc(38px + env(safe-area-inset-top)); }
+      #defaultBottomBar { bottom: calc(10px + env(safe-area-inset-bottom)); }
+      #bottomBarPhotoWrap { padding-bottom: env(safe-area-inset-bottom); }
+    }
+
     #tapCanvasArea {
       clip-path: inset(0 0 0 0);
       transition: clip-path 0.5s cubic-bezier(0.33, 0, 0.2, 1);
@@ -804,7 +812,7 @@
   <main id="phoneFrame" class="phone-frame select-none">
 
     <!-- HEADER ATAS LIVE ASLI (Avatar, Nama, Like Putih, + Ikuti, Peringkat Harian, Penonton, Tutup) -->
-    <header id="liveTopHeader" class="absolute top-[26px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
+    <header id="liveTopHeader" class="absolute top-[38px] inset-x-3 z-40 hidden flex-col items-stretch gap-1.5 pointer-events-auto">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center bg-black/50 backdrop-blur-md rounded-full p-1 pr-1.5 gap-2 min-w-0 max-w-[66%] border border-white/10">
           <img id="liveHostAvatar" src="" alt="Host" class="w-8 h-8 rounded-full object-cover bg-zinc-800 shrink-0 hidden" />
@@ -999,7 +1007,7 @@
         <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" style="position:absolute;left:84%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
       </div>
     </div>
-    <footer id="defaultBottomBar" class="absolute bottom-0 inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
+    <footer id="defaultBottomBar" class="absolute bottom-[10px] inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
       <div class="px-2.5 pt-2 pb-2.5 flex items-center gap-2">
         <div class="flex-1 flex items-center bg-[#232329]/90 rounded-full px-3.5 py-2 border border-white/5">
           <input
