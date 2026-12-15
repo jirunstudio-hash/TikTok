@@ -6606,12 +6606,13 @@ void main() {
       // di bawah header host termasuk label Peringkat Harian. LIVE portrait,
       // PK landscape, dan game tetap memakai area layar penuh seperti semula.
       const streamAspect = vw / vh;
-      // Gunakan deteksi layout visual/event TikTok, bukan rasio video saja.
-      // Multi-host TikTok tetap memakai kanvas portrait, jadi rasio saja
-      // sering salah menganggapnya sebagai LIVE portrait biasa.
+      // Paksa probe visual berjalan sebelum membaca petunjuk layout.
+      // Layout multi-host/kisi sering tetap memakai kanvas portrait.
+      const visualModeNow = probeVisualLayoutLightweight();
       const detectedMode = detectTikTokLiveMode(vw, vh);
       const isKomalScreen =
-        detectedMode?.group === 'komal' ||
+        ['3', '4', '6', '8', '9'].includes(String(visualModeNow || cachedVisualHint.modeId || '')) ||
+        ['3', '4', '6', '8', '9'].includes(String(detectedMode?.id || '')) ||
         liveDetectedHints.hasGuest ||
         liveDetectedHints.guestCount > 0;
       const komalTopGap = Math.round(Math.max(54, Math.min(64, frameH * 0.075)));
@@ -6620,16 +6621,20 @@ void main() {
       const hasUsableVisualCrop =
         isKomalScreen &&
         cachedVisualHint.modeId !== null &&
-        visualTop > 0.04 &&
-        visualBottom > visualTop + 0.18 &&
-        visualBottom < 0.98;
+        visualTop > 0.025 &&
+        visualBottom > visualTop + 0.12 &&
+        visualBottom < 0.995;
+      // Posisikan baris kotak pertama pada sekitar 5% tinggi layar,
+      // sehingga tampil rapat tepat di bawah label Peringkat Harian.
+      const targetContentTop = 0.05;
+      const targetContentBottom = 0.84;
       const cropScale = hasUsableVisualCrop
-        ? Math.max(0.85, Math.min(1.8, (0.78 - 0.11) / (visualBottom - visualTop)))
+        ? Math.max(0.85, Math.min(2.4, (targetContentBottom - targetContentTop) / (visualBottom - visualTop)))
         : 1;
       const cropTranslateY = hasUsableVisualCrop
-        ? Math.round(frameH * (0.11 - visualTop * cropScale))
+        ? Math.round(frameH * (targetContentTop - visualTop * cropScale))
         : 0;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode?.id || 'auto'}|${Math.round(visualTop * 100)}|${Math.round(visualBottom * 100)}|${isKomalScreen ? 'komal-below-header' : 'universal'}`;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode?.id || 'auto'}|${Math.round(visualTop * 100)}|${Math.round(visualBottom * 100)}|${isKomalScreen ? 'komal-below-header' : 'universal'}|${hasUsableVisualCrop ? 'crop' : 'nocrop'}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
