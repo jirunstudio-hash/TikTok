@@ -18,22 +18,49 @@ const ALLOWED_HOST_SUFFIXES = [
   'tiktokcdn.com',
   'tiktokcdn-us.com',
   'tiktokcdn-eu.com',
+  'tiktokcdn-in.com',
   'tiktokv.com',
+  'tiktok.com',
+  'ttlivecdn.com',
+  'ttwstatic.com',
   'byteoversea.com',
+  'bytefcdn.com',
+  'bytefcdn-oversea.com',
+  'bytefcdn-ttpeu.com',
+  'bytefcdn-ttpus.com',
+  'byteimg.com',
   'ibytedtos.com',
-  'akamaized.net',
-  'ttwstatic.com'
+  'muscdn.com',
+  'pstatp.com',
+  'snssdk.com',
+  'amemv.com',
+  'volces.com',
+  'akamaized.net'
 ];
 
 function isAllowedStreamHost(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
     return ALLOWED_HOST_SUFFIXES.some(
-      (suffix) => parsed.hostname === suffix || parsed.hostname.endsWith(`.${suffix}`)
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`)
     );
   } catch {
     return false;
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -62,49 +89,193 @@ function buildTikTokHeaders(withCookie = true, ua = DESKTOP_UA) {
 
 function unescapeJsonUrl(raw) {
   if (!raw) return '';
-  return raw
+  return String(raw)
     .replace(/\\u002F/gi, '/')
     .replace(/\\u0026/gi, '&')
     .replace(/\\\//g, '/');
 }
 
-function extractStreamsFromPullData(liveRoom) {
-  let hlsUrl = liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '';
-  let flvUrl = '';
+function normalizeStreamUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  return url.trim().replace(/^http:\/\//i, 'https://');
+}
 
-  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
-  if (flvMap && typeof flvMap === 'object') {
-    flvUrl =
-      flvMap.FULL_HD1 ||
-      flvMap.HD1 ||
-      flvMap.SD2 ||
-      flvMap.SD1 ||
-      flvMap.ORIGION ||
-      Object.values(flvMap)[0] ||
-      '';
+function extractUsernameFromText(text) {
+  if (!text || typeof text !== 'string') return '';
+  const urlMatch = text.match(/tiktok\.com\/@([a-zA-Z0-9._-]+)/i);
+  if (urlMatch) return urlMatch[1];
+  const uniqueMatch =
+    text.match(/"uniqueId"\s*:\s*"([a-zA-Z0-9._-]+)"/) ||
+    text.match(/"unique_id"\s*:\s*"([a-zA-Z0-9._-]+)"/);
+  return uniqueMatch ? uniqueMatch[1] : '';
+}
+
+async function resolveTikTokInput(rawUsername, rawUrl) {
+  let username = String(rawUsername || '')
+    .trim()
+    .replace(/^@+/, '');
+  let targetUrl = String(rawUrl || '').trim();
+
+  if (!targetUrl && /^https?:\/\//i.test(username)) {
+    targetUrl = username;
+    username = '';
   }
+
+  if (targetUrl) {
+    const directUser = extractUsernameFromText(targetUrl);
+    if (directUser) {
+      return { username: directUser, roomId: '', originalUrl: targetUrl };
+    }
+
+    // Resolve shortlink (vt.tiktok.com / vm.tiktok.com / share link)
+    try {
+      const r = await fetchWithTimeout(
+        targetUrl,
+        {
+          method: 'GET',
+          redirect: 'follow',
+          headers: buildTikTokHeaders(false, MOBILE_UA)
+        },
+        7500
+      );
+      const finalUser = extractUsernameFromText(r.url || '');
+      if (finalUser) {
+        return { username: finalUser, roomId: '', originalUrl: r.url };
+      }
+      const html = await r.text();
+      const htmlUser = extractUsernameFromText(html);
+      const ridMatch =
+        html.match(/"roomId"\s*:\s*"(\d{10,25})"/) ||
+        html.match(/room_id=(\d{10,25})/);
+      if (htmlUser || ridMatch) {
+        return {
+          username: htmlUser || '',
+          roomId: ridMatch ? ridMatch[1] : '',
+          originalUrl: r.url || targetUrl
+        };
+      }
+    } catch {}
+  }
+
+  // Bersihkan bila masih ada sisa path seperti "user/live"
+  if (username && !/^https?:\/\//i.test(username)) {
+    username = username.split(/[/?#&\s]/)[0].replace(/[^a-zA-Z0-9._-]/g, '');
+  }
+
+  return { username, roomId: '', originalUrl: targetUrl };
+}
+
+function detectCodecFromSdkParams(sdkParams) {
+  if (!sdkParams) return '';
+  try {
+    const parsed = typeof sdkParams === 'string' ? JSON.parse(sdkParams) : sdkParams;
+    return String(parsed?.VCodec || parsed?.vcodec || parsed?.codec || '').toLowerCase();
+  } catch {
+    const lower = String(sdkParams).toLowerCase();
+    if (lower.includes('bytevc1') || lower.includes('hevc') || lower.includes('h265')) return 'hevc';
+    if (lower.includes('h264') || lower.includes('avc')) return 'h264';
+    return '';
+  }
+}
+
+function dedupeUrls(list) {
+  const out = [];
+  const seen = new Set();
+  for (const u of list) {
+    const norm = normalizeStreamUrl(u);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      out.push(norm);
+    }
+  }
+  return out;
+}
+
+function extractStreamsFromPullData(liveRoom) {
+  const directHls = liveRoom?.stream_url?.hls_pull_url || liveRoom?.hls_pull_url || '';
+  const flvMap = liveRoom?.stream_url?.flv_pull_url || liveRoom?.flv_pull_url;
+  const hlsMap = liveRoom?.stream_url?.hls_pull_url_map || liveRoom?.hls_pull_url_map;
+
+  const h264Hls = [];
+  const otherHls = [];
+  const h264Flv = [];
+  const otherFlv = [];
 
   const rawStreamData = liveRoom?.streamData?.pull_data?.stream_data;
   if (rawStreamData) {
     try {
       const parsed = typeof rawStreamData === 'string' ? JSON.parse(rawStreamData) : rawStreamData;
       const qualities = parsed?.data || {};
-      for (const q of ['origin', 'uhd', 'hd', 'sd', 'ld']) {
+      const order = ['origin', 'uhd', 'hd', 'sd', 'ld'];
+      const keys = [...order.filter((k) => qualities[k]), ...Object.keys(qualities).filter((k) => !order.includes(k))];
+
+      for (const q of keys) {
         const main = qualities[q]?.main;
         if (!main) continue;
-        if (!hlsUrl && main.hls) hlsUrl = main.hls;
-        if (!flvUrl && main.flv) flvUrl = main.flv;
-      }
-      if (!hlsUrl || !flvUrl) {
-        for (const val of Object.values(qualities)) {
-          if (!hlsUrl && val?.main?.hls) hlsUrl = val.main.hls;
-          if (!flvUrl && val?.main?.flv) flvUrl = val.main.flv;
+        const codec = detectCodecFromSdkParams(main.sdk_params);
+        const isHevc = codec.includes('bytevc1') || codec.includes('hevc') || codec.includes('265');
+
+        if (main.hls) {
+          if (isHevc) otherHls.push(main.hls);
+          else h264Hls.push(main.hls);
+        }
+        if (main.flv) {
+          if (isHevc) otherFlv.push(main.flv);
+          else h264Flv.push(main.flv);
         }
       }
     } catch {}
   }
 
-  return { hlsUrl, flvUrl };
+  if (hlsMap && typeof hlsMap === 'object') {
+    for (const q of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'ORIGION']) {
+      if (hlsMap[q]) h264Hls.push(hlsMap[q]);
+    }
+    for (const val of Object.values(hlsMap)) {
+      if (typeof val === 'string' && val) otherHls.push(val);
+    }
+  }
+  if (directHls) {
+    h264Hls.push(directHls);
+  }
+
+  if (flvMap && typeof flvMap === 'object') {
+    // HD1 / SD2 / SD1 hampir selalu H.264 sehingga aman untuk MSE browser; FULL_HD1 / ORIGION masuk fallback
+    for (const q of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'ORIGION']) {
+      if (flvMap[q]) {
+        if (q === 'FULL_HD1' || q === 'ORIGION') otherFlv.push(flvMap[q]);
+        else h264Flv.push(flvMap[q]);
+      }
+    }
+    for (const val of Object.values(flvMap)) {
+      if (typeof val === 'string' && val) otherFlv.push(val);
+    }
+  }
+
+  const hlsUrls = dedupeUrls([...h264Hls, ...otherHls]);
+  const flvUrls = dedupeUrls([...h264Flv, ...otherFlv]);
+
+  const hlsUrl = hlsUrls[0] || '';
+  const flvUrl = flvUrls[0] || '';
+  const hlsFallbackUrl = hlsUrls[1] || '';
+  const flvFallbackUrl = flvUrls[1] || '';
+
+  const isAudioOnly = Boolean(
+    liveRoom?.live_type_audio ||
+      liveRoom?.is_audio_live ||
+      Number(liveRoom?.live_type) === 2 ||
+      Number(liveRoom?.stream_url?.stream_app_id) === 2
+  );
+
+  return {
+    hlsUrl,
+    flvUrl,
+    hlsFallbackUrl,
+    flvFallbackUrl,
+    hlsUrls,
+    flvUrls,
+    isAudioOnly
+  };
 }
 
 function extractHostMeta(room, fallbackUser) {
@@ -144,22 +315,37 @@ function extractHostMeta(room, fallbackUser) {
 }
 
 function extractStreamsFromHtmlRegex(html) {
-  if (!html) return { hlsUrl: '', flvUrl: '' };
-  let hlsUrl = '';
-  let flvUrl = '';
+  if (!html) return { hlsUrl: '', flvUrl: '', hlsFallbackUrl: '', flvFallbackUrl: '', hlsUrls: [], flvUrls: [], isAudioOnly: false };
+  const hlsCandidates = [];
+  const flvCandidates = [];
 
-  const hlsMatch =
-    html.match(/"hls_pull_url"\s*:\s*"([^"]+)"/) ||
-    html.match(/"hls"\s*:\s*"(https?:[^"]+\.m3u8[^"]*)"/);
-  if (hlsMatch) hlsUrl = unescapeJsonUrl(hlsMatch[1]);
+  const hlsMatches = html.match(/"(?:hls_pull_url|hls)"\s*:\s*"(https?:[^"]+)"/g) || [];
+  for (const m of hlsMatches) {
+    const val = m.match(/:\s*"([^"]+)"/)?.[1];
+    if (val) hlsCandidates.push(unescapeJsonUrl(val));
+  }
 
-  const flvMatch =
-    html.match(/"FULL_HD1"\s*:\s*"([^"]+)"/) ||
-    html.match(/"HD1"\s*:\s*"([^"]+)"/) ||
-    html.match(/"flv"\s*:\s*"(https?:[^"]+\.flv[^"]*)"/);
-  if (flvMatch) flvUrl = unescapeJsonUrl(flvMatch[1]);
+  for (const key of ['HD1', 'SD2', 'SD1', 'FULL_HD1', 'flv']) {
+    const re = new RegExp(`"${key}"\\s*:\\s*"(https?:[^"]+)"`, 'g');
+    const matches = html.match(re) || [];
+    for (const m of matches) {
+      const val = m.match(/:\s*"([^"]+)"/)?.[1];
+      if (val) flvCandidates.push(unescapeJsonUrl(val));
+    }
+  }
 
-  return { hlsUrl, flvUrl };
+  const hlsUrls = dedupeUrls(hlsCandidates);
+  const flvUrls = dedupeUrls(flvCandidates);
+
+  return {
+    hlsUrl: hlsUrls[0] || '',
+    flvUrl: flvUrls[0] || '',
+    hlsFallbackUrl: hlsUrls[1] || '',
+    flvFallbackUrl: flvUrls[1] || '',
+    hlsUrls,
+    flvUrls,
+    isAudioOnly: false
+  };
 }
 
 async function fetchFromEulerStream(roomId, username = '') {
@@ -177,26 +363,44 @@ async function fetchFromEulerStream(roomId, username = '') {
 
   for (const url of endpoints) {
     try {
-      const r = await fetch(url, {
-        headers: { Accept: 'application/json', 'x-api-key': apiKey }
-      });
+      const r = await fetchWithTimeout(
+        url,
+        { headers: { Accept: 'application/json', 'x-api-key': apiKey } },
+        7500
+      );
       if (!r.ok) continue;
       const json = await r.json();
       const room = json?.data?.room || json?.data || json?.room || json?.response || json;
-      let { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
-      if (!hlsUrl && !flvUrl && json) {
-        const directHls = json?.hls_url || json?.hlsUrl || json?.data?.hls_url || json?.data?.hlsUrl || '';
-        const directFlv = json?.flv_url || json?.flvUrl || json?.data?.flv_url || json?.data?.flvUrl || '';
-        hlsUrl = directHls;
-        flvUrl = directFlv;
+      let extracted = extractStreamsFromPullData(room);
+      if (!extracted.hlsUrl && !extracted.flvUrl && json) {
+        const directHls = normalizeStreamUrl(
+          json?.hls_url || json?.hlsUrl || json?.data?.hls_url || json?.data?.hlsUrl || ''
+        );
+        const directFlv = normalizeStreamUrl(
+          json?.flv_url || json?.flvUrl || json?.data?.flv_url || json?.data?.flvUrl || ''
+        );
+        extracted = {
+          ...extracted,
+          hlsUrl: directHls,
+          flvUrl: directFlv,
+          hlsUrls: directHls ? [directHls] : [],
+          flvUrls: directFlv ? [directFlv] : []
+        };
       }
-      if (hlsUrl || flvUrl) {
+      if (extracted.hlsUrl || extracted.flvUrl) {
         return {
           ok: true,
           title: room?.title || '',
-          hlsUrl,
-          flvUrl,
+          ...extracted,
           ...extractHostMeta(room)
+        };
+      }
+      if (room && Number(room.status) === 4) {
+        return {
+          ok: false,
+          isLive: false,
+          offline: true,
+          error: `@${username || 'Host'} sedang offline`
         };
       }
     } catch {}
@@ -210,6 +414,7 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
   if (process.env.EULER_API_KEY) {
     const eulerRes = await fetchFromEulerStream(roomId, baseMeta?.username || '');
     if (eulerRes) {
+      if (!eulerRes.ok && eulerRes.offline) return eulerRes;
       return {
         ...eulerRes,
         hostName: eulerRes.hostName || baseMeta.hostName || '',
@@ -247,7 +452,11 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   for (const item of attempts) {
     try {
-      const r = await fetch(item.url, { headers: buildTikTokHeaders(item.cookie, item.ua) });
+      const r = await fetchWithTimeout(
+        item.url,
+        { headers: buildTikTokHeaders(item.cookie, item.ua) },
+        6500
+      );
       const text = await r.text();
       if (!r.ok || !text.trim().startsWith('{')) {
         debugNotes.push(`${new URL(item.url).hostname}:HTTP${r.status}`);
@@ -257,14 +466,21 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
       const rawData = json?.data;
       const room = rawData?.room || rawData;
       if (room && typeof room === 'object') {
-        const { hlsUrl, flvUrl } = extractStreamsFromPullData(room);
-        if ((Number(room.status) === 2 || hlsUrl || flvUrl) && (hlsUrl || flvUrl)) {
+        if (Number(room.status) === 4) {
+          return {
+            ok: false,
+            isLive: false,
+            offline: true,
+            reason: 'Siaran LIVE telah berakhir'
+          };
+        }
+        const extracted = extractStreamsFromPullData(room);
+        if ((Number(room.status) === 2 || extracted.hlsUrl || extracted.flvUrl) && (extracted.hlsUrl || extracted.flvUrl)) {
           const meta = extractHostMeta(room);
           return {
             ok: true,
             title: room.title || '',
-            hlsUrl,
-            flvUrl,
+            ...extracted,
             hostName: meta.hostName || baseMeta.hostName || '',
             hostAvatar: meta.hostAvatar || baseMeta.hostAvatar || '',
             viewerCount: meta.viewerCount || baseMeta.viewerCount || 0,
@@ -280,109 +496,134 @@ async function fetchRoomInfoById(roomId, baseMeta = {}) {
 
   return {
     ok: false,
+    blocked: true,
     reason: `TikTok memblokir IP server Vercel (${debugNotes.slice(0, 2).join(', ')})`
   };
 }
 
-async function fetchLiveFromTikTok(username) {
+async function fetchLiveFromTikTok(username, initialRoomId = '') {
   const headers = buildTikTokHeaders(true, DESKTOP_UA);
-  let foundRoomId = '';
+  let foundRoomId = initialRoomId || '';
   let baseMeta = { hostName: '', hostAvatar: '', viewerCount: 0, likeCount: 0 };
+  let confirmedOffline = false;
 
-  try {
-    const apiUrl = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(
-      username
-    )}&sourceType=54`;
-    const r = await fetch(apiUrl, { headers });
-    if (r.ok) {
-      const text = await r.text();
-      if (text.trim().startsWith('{')) {
-        const json = JSON.parse(text);
-        foundRoomId = json?.data?.user?.roomId || foundRoomId;
-        const liveRoom = json?.data?.liveRoom;
-        if (json?.data?.user) {
-          baseMeta = extractHostMeta(liveRoom, json.data.user);
-        }
-        if (liveRoom) {
-          const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
-          if (Number(liveRoom.status) === 2 && (hlsUrl || flvUrl)) {
-            return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
-          }
-        }
-      }
-    }
-  } catch {}
-
-  for (const [withCookie, ua] of [
-    [false, MOBILE_UA],
-    [true, DESKTOP_UA],
-    [false, DESKTOP_UA]
-  ]) {
+  if (username) {
     try {
-      const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
-      const pageRes = await fetch(pageUrl, { headers: buildTikTokHeaders(withCookie, ua) });
-      if (!pageRes.ok) continue;
-      const html = await pageRes.text();
-
-      const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
-      if (sigiMatch) {
-        try {
-          const sigi = JSON.parse(sigiMatch[1]);
-          const userInfo = sigi?.LiveRoom?.liveRoomUserInfo;
-          const liveRoom = userInfo?.liveRoom;
-          foundRoomId = liveRoom?.roomId || userInfo?.user?.roomId || foundRoomId;
-          baseMeta = extractHostMeta(liveRoom, userInfo?.user);
-          if (liveRoom && Number(liveRoom.status) === 2) {
-            const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
-            if (hlsUrl || flvUrl) {
-              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
-            }
+      const apiUrl = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(
+        username
+      )}&sourceType=54`;
+      const r = await fetchWithTimeout(apiUrl, { headers }, 6500);
+      if (r.ok) {
+        const text = await r.text();
+        if (text.trim().startsWith('{')) {
+          const json = JSON.parse(text);
+          const userObj = json?.data?.user;
+          const liveRoom = json?.data?.liveRoom;
+          foundRoomId = userObj?.roomId || liveRoom?.roomId || foundRoomId;
+          if (userObj) {
+            baseMeta = extractHostMeta(liveRoom, userObj);
           }
-        } catch {}
-      }
-
-      const uniMatch = html.match(
-        /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i
-      );
-      if (uniMatch) {
-        try {
-          const uni = JSON.parse(uniMatch[1]);
-          const scope = uni?.__DEFAULT_SCOPE__ || {};
-          const liveDetail = scope['webapp.live-detail'] || {};
-          const liveRoom = liveDetail?.liveRoom || liveDetail?.roomInfo;
-          const userObj =
-            liveDetail?.userInfo?.user || scope['webapp.user-detail']?.userInfo?.user;
-          foundRoomId = liveRoom?.roomId || liveDetail?.roomId || userObj?.roomId || foundRoomId;
-          baseMeta = extractHostMeta(liveRoom, userObj);
-
           if (liveRoom) {
-            const { hlsUrl, flvUrl } = extractStreamsFromPullData(liveRoom);
-            if ((Number(liveRoom.status) === 2 || !liveRoom.status) && (hlsUrl || flvUrl)) {
-              return { ok: true, title: liveRoom.title || '', hlsUrl, flvUrl, ...baseMeta };
+            const extracted = extractStreamsFromPullData(liveRoom);
+            if (Number(liveRoom.status) === 2 && (extracted.hlsUrl || extracted.flvUrl)) {
+              return { ok: true, isLive: true, title: liveRoom.title || '', ...extracted, ...baseMeta };
             }
+            if (Number(liveRoom.status) === 4) {
+              confirmedOffline = true;
+            }
+          } else if (userObj && !userObj.roomId) {
+            confirmedOffline = true;
           }
-        } catch {}
-      }
-
-      const regexStreams = extractStreamsFromHtmlRegex(html);
-      if (regexStreams.hlsUrl || regexStreams.flvUrl) {
-        return { ok: true, title: '', ...regexStreams, ...baseMeta };
-      }
-
-      if (!foundRoomId) {
-        const ridMatch =
-          html.match(/"roomId"\s*:\s*"(\d{10,25})"/) ||
-          html.match(/room_id=(\d{10,25})/);
-        if (ridMatch) foundRoomId = ridMatch[1];
+        }
       }
     } catch {}
   }
 
-  if (!foundRoomId) {
+  if (username && !confirmedOffline) {
+    for (const [withCookie, ua] of [
+      [false, MOBILE_UA],
+      [true, DESKTOP_UA],
+      [false, DESKTOP_UA]
+    ]) {
+      try {
+        const pageUrl = `https://www.tiktok.com/@${encodeURIComponent(username)}/live`;
+        const pageRes = await fetchWithTimeout(
+          pageUrl,
+          { headers: buildTikTokHeaders(withCookie, ua) },
+          6500
+        );
+        if (!pageRes.ok) continue;
+        const html = await pageRes.text();
+
+        const sigiMatch = html.match(/<script[^>]*id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/i);
+        if (sigiMatch) {
+          try {
+            const sigi = JSON.parse(sigiMatch[1]);
+            const userInfo = sigi?.LiveRoom?.liveRoomUserInfo;
+            const liveRoom = userInfo?.liveRoom;
+            foundRoomId = liveRoom?.roomId || userInfo?.user?.roomId || foundRoomId;
+            baseMeta = extractHostMeta(liveRoom, userInfo?.user);
+            if (liveRoom && Number(liveRoom.status) === 2) {
+              const extracted = extractStreamsFromPullData(liveRoom);
+              if (extracted.hlsUrl || extracted.flvUrl) {
+                return { ok: true, isLive: true, title: liveRoom.title || '', ...extracted, ...baseMeta };
+              }
+            } else if ((liveRoom && Number(liveRoom.status) === 4) || (userInfo?.user && !foundRoomId)) {
+              confirmedOffline = true;
+            }
+          } catch {}
+        }
+
+        const uniMatch = html.match(
+          /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i
+        );
+        if (uniMatch) {
+          try {
+            const uni = JSON.parse(uniMatch[1]);
+            const scope = uni?.__DEFAULT_SCOPE__ || {};
+            const liveDetail = scope['webapp.live-detail'] || {};
+            const liveRoom = liveDetail?.liveRoom || liveDetail?.roomInfo;
+            const userObj =
+              liveDetail?.userInfo?.user || scope['webapp.user-detail']?.userInfo?.user;
+            foundRoomId = liveRoom?.roomId || liveDetail?.roomId || userObj?.roomId || foundRoomId;
+            baseMeta = extractHostMeta(liveRoom, userObj);
+
+            if (liveRoom) {
+              const extracted = extractStreamsFromPullData(liveRoom);
+              if ((Number(liveRoom.status) === 2 || !liveRoom.status) && (extracted.hlsUrl || extracted.flvUrl)) {
+                return { ok: true, isLive: true, title: liveRoom.title || '', ...extracted, ...baseMeta };
+              }
+              if (Number(liveRoom.status) === 4) {
+                confirmedOffline = true;
+              }
+            } else if (userObj && !foundRoomId) {
+              confirmedOffline = true;
+            }
+          } catch {}
+        }
+
+        const regexStreams = extractStreamsFromHtmlRegex(html);
+        if (regexStreams.hlsUrl || regexStreams.flvUrl) {
+          return { ok: true, isLive: true, title: '', ...regexStreams, ...baseMeta };
+        }
+
+        if (!foundRoomId) {
+          const ridMatch =
+            html.match(/"roomId"\s*:\s*"(\d{10,25})"/) ||
+            html.match(/room_id=(\d{10,25})/);
+          if (ridMatch) foundRoomId = ridMatch[1];
+        }
+      } catch {}
+    }
+  }
+
+  if (!foundRoomId && username && !confirmedOffline) {
     try {
-      const profRes = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}`, {
-        headers
-      });
+      const profRes = await fetchWithTimeout(
+        `https://www.tiktok.com/@${encodeURIComponent(username)}`,
+        { headers },
+        6000
+      );
       if (profRes.ok) {
         const profHtml = await profRes.text();
         const ridMatch = profHtml.match(/"roomId"\s*:\s*"(\d{10,25})"/);
@@ -391,24 +632,46 @@ async function fetchLiveFromTikTok(username) {
     } catch {}
   }
 
-  if (foundRoomId) {
+  if (foundRoomId && !confirmedOffline) {
     baseMeta.username = username;
     const byId = await fetchRoomInfoById(foundRoomId, baseMeta);
-    if (byId.ok) return byId;
+    if (byId.ok) return { ...byId, isLive: true };
+    if (byId.offline) {
+      return {
+        ok: false,
+        isLive: false,
+        offline: true,
+        error: `@${username || 'Host'} sedang offline`
+      };
+    }
     return {
       ok: false,
+      blocked: Boolean(byId.blocked),
       error: `Room ditemukan (ID: ${foundRoomId}): ${byId.reason}`
     };
   }
 
-  if (process.env.EULER_API_KEY) {
+  if (process.env.EULER_API_KEY && username) {
     const eulerByUser = await fetchFromEulerStream('', username);
-    if (eulerByUser && eulerByUser.ok) return eulerByUser;
+    if (eulerByUser) {
+      if (eulerByUser.ok) return { ...eulerByUser, isLive: true };
+      if (eulerByUser.offline) return eulerByUser;
+    }
+  }
+
+  if (confirmedOffline) {
+    return {
+      ok: false,
+      isLive: false,
+      offline: true,
+      error: `@${username} sedang tidak live (OFF)`
+    };
   }
 
   return {
     ok: false,
-    error: `@${username} tidak terdeteksi live oleh server Vercel`
+    blocked: true,
+    error: `TikTok memblokir akses server untuk @${username || 'host'} atau room terbatas`
   };
 }
 
@@ -422,29 +685,50 @@ app.get('/health', (_req, res) => {
 });
 
 app.get('/api/live', async (req, res) => {
-  const username = String(req.query.username || '').trim().replace(/^@+/, '');
-  if (!username) {
-    return res.status(400).json({ ok: false, error: 'Username wajib diisi' });
+  const rawUsername = String(req.query.username || '').trim();
+  const rawUrl = String(req.query.url || '').trim();
+
+  if (!rawUsername && !rawUrl) {
+    return res.status(400).json({ ok: false, error: 'Username atau URL live wajib diisi' });
   }
 
   try {
-    const result = await fetchLiveFromTikTok(username);
-    if (!result.ok) {
-      return res.status(404).json(result);
+    const resolved = await resolveTikTokInput(rawUsername, rawUrl);
+    const username = resolved.username;
+    const roomId = resolved.roomId;
+
+    if (!username && !roomId) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Username atau link live TikTok tidak dapat dikenali'
+      });
     }
+
+    const result = await fetchLiveFromTikTok(username, roomId);
+    if (!result.ok) {
+      const status = result.offline ? 404 : result.blocked ? 503 : 404;
+      return res.status(status).json(result);
+    }
+
     return res.json({
       ok: true,
-      username,
-      roomId: result.roomId || '',
+      isLive: true,
+      username: username || result.username || '',
+      roomId: result.roomId || roomId || '',
       hostUserId: result.hostUserId || '',
       title: result.title || '',
-      hostName: result.hostName || username,
+      hostName: result.hostName || username || 'Host',
       hostAvatar: result.hostAvatar || '',
       viewerCount: result.viewerCount || 0,
       likeCount: result.likeCount || 0,
+      isAudioOnly: Boolean(result.isAudioOnly),
       hasEulerKey: Boolean(process.env.EULER_API_KEY),
-      hlsUrl: (result.hlsUrl || '').replace(/^http:\/\//i, 'https://'),
-      flvUrl: (result.flvUrl || '').replace(/^http:\/\//i, 'https://')
+      hlsUrl: normalizeStreamUrl(result.hlsUrl),
+      flvUrl: normalizeStreamUrl(result.flvUrl),
+      hlsFallbackUrl: normalizeStreamUrl(result.hlsFallbackUrl),
+      flvFallbackUrl: normalizeStreamUrl(result.flvFallbackUrl),
+      hlsUrls: result.hlsUrls || [],
+      flvUrls: result.flvUrls || []
     });
   } catch (err) {
     return res.status(500).json({
@@ -476,12 +760,16 @@ app.get('/api/ws-token', async (req, res) => {
       ];
       for (const sUrl of selfUrls) {
         try {
-          const selfRes = await fetch(sUrl, {
-            headers: {
-              Accept: 'application/json',
-              'x-api-key': apiKey
-            }
-          });
+          const selfRes = await fetchWithTimeout(
+            sUrl,
+            {
+              headers: {
+                Accept: 'application/json',
+                'x-api-key': apiKey
+              }
+            },
+            7000
+          );
           const selfText = await selfRes.text();
           if (!selfRes.ok) {
             selfErrors.push(`${sUrl} -> HTTP ${selfRes.status}: ${selfText.slice(0, 160)}`);
@@ -490,14 +778,14 @@ app.get('/api/ws-token', async (req, res) => {
           const selfJson = JSON.parse(selfText);
           accountId = String(
             selfJson?.account?.id ||
-            selfJson?.account_id ||
-            selfJson?.accountId ||
-            selfJson?.data?.account?.id ||
-            selfJson?.data?.account_id ||
-            selfJson?.data?.id ||
-            selfJson?.user?.id ||
-            selfJson?.id ||
-            ''
+              selfJson?.account_id ||
+              selfJson?.accountId ||
+              selfJson?.data?.account?.id ||
+              selfJson?.data?.account_id ||
+              selfJson?.data?.id ||
+              selfJson?.user?.id ||
+              selfJson?.id ||
+              ''
           ).trim();
           if (accountId) break;
           selfErrors.push(`${sUrl} -> keys=${Object.keys(selfJson || {}).join(',')}: ${selfText.slice(0, 160)}`);
@@ -556,15 +844,19 @@ app.get('/api/ws-token', async (req, res) => {
       for (const payload of jwtPayloads) {
         if (skipRemainingPayloads) break;
         try {
-          const jr = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-              'x-api-key': apiKey
+          const jr = await fetchWithTimeout(
+            url,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'x-api-key': apiKey
+              },
+              body: JSON.stringify(payload)
             },
-            body: JSON.stringify(payload)
-          });
+            7000
+          );
           const jText = await jr.text();
           if (!jr.ok) {
             jwtErrors.push(`${new URL(url).pathname} -> HTTP ${jr.status}: ${jText.slice(0, 140)}`);
@@ -572,7 +864,13 @@ app.get('/api/ws-token', async (req, res) => {
             continue;
           }
           const jData = JSON.parse(jText);
-          const jwtKey = jData?.token || jData?.jwtKey || jData?.jwt || jData?.data?.token || jData?.data?.jwt || jData?.response?.token;
+          const jwtKey =
+            jData?.token ||
+            jData?.jwtKey ||
+            jData?.jwt ||
+            jData?.data?.token ||
+            jData?.data?.jwt ||
+            jData?.response?.token;
           if (jwtKey) {
             const wsUrl = `wss://ws.eulerstream.com?uniqueId=${encodeURIComponent(username)}&jwtKey=${encodeURIComponent(jwtKey)}&schemaVersion=v1&features.rawMessages=false&features.bundleEvents=true&features.normalizeUniqueId=true`;
             return res.json({ ok: true, jwtKey, wsUrl });
@@ -584,12 +882,77 @@ app.get('/api/ws-token', async (req, res) => {
       }
     }
 
-    return res.status(502).json({ ok: false, error: `Endpoint JWT EulerStream gagal: ${jwtErrors.join(' | ')}` });
+    return res.status(502).json({
+      ok: false,
+      error: `Endpoint JWT EulerStream gagal: ${jwtErrors.join(' | ')}`
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat token WS' });
   }
 });
 
+// Fallback SSE ringan untuk statistik & status live saat WebSocket EulerStream tidak tersedia
+app.get('/api/events', async (req, res) => {
+  const username = String(req.query.username || '').trim().replace(/^@+/, '');
+  if (!username) {
+    return res.status(400).json({ ok: false, error: 'Username wajib diisi' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  let closed = false;
+  const sendSse = (eventName, dataObj) => {
+    if (closed) return;
+    try {
+      res.write(`event: ${eventName}\n`);
+      res.write(`data: ${JSON.stringify(dataObj)}\n\n`);
+    } catch {}
+  };
+
+  const pollOnce = async () => {
+    if (closed) return;
+    try {
+      const info = await fetchLiveFromTikTok(username);
+      if (info && info.ok) {
+        if (info.viewerCount > 0) {
+          sendSse('roomUser', { viewerCount: info.viewerCount });
+        }
+        if (info.likeCount > 0) {
+          sendSse('like', { totalLikeCount: info.likeCount });
+        }
+      } else if (info && info.offline) {
+        sendSse('control', { action: 3 });
+      }
+    } catch {}
+  };
+
+  await pollOnce();
+  const pollTimer = setInterval(pollOnce, 6000);
+  const keepAliveTimer = setInterval(() => {
+    if (!closed) {
+      try { res.write(': ping\n\n'); } catch {}
+    }
+  }, 15000);
+  // Tutup rapi sebelum batas serverless timeout agar EventSource reconnect otomatis tanpa error
+  const maxLifeTimer = setTimeout(() => {
+    cleanup();
+    try { res.end(); } catch {}
+  }, 45000);
+
+  function cleanup() {
+    if (closed) return;
+    closed = true;
+    clearInterval(pollTimer);
+    clearInterval(keepAliveTimer);
+    clearTimeout(maxLifeTimer);
+  }
+
+  req.on('close', cleanup);
+});
 
 let cachedGiftCatalog = null;
 let cachedGiftCatalogAt = 0;
@@ -613,7 +976,7 @@ app.get('/api/gifts', async (_req, res) => {
 
   for (const url of urls) {
     try {
-      const r = await fetch(url, { headers });
+      const r = await fetchWithTimeout(url, { headers }, 7000);
       if (!r.ok) continue;
       const j = await r.json();
       const rawList =
@@ -660,6 +1023,41 @@ app.get('/api/gifts', async (_req, res) => {
   return res.json({ ok: true, gifts: cachedGiftCatalog || [], cached: false });
 });
 
+function rewriteM3u8Playlist(playlist, baseUrl) {
+  const base = new URL(baseUrl);
+  return playlist
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      if (trimmed.startsWith('#')) {
+        // Rewrite URI="..." pada tag seperti #EXT-X-MEDIA, #EXT-X-MAP, #EXT-X-KEY
+        return line.replace(/URI="([^"]+)"/gi, (_m, relUri) => {
+          try {
+            const absUrl = new URL(relUri, base).toString();
+            return `URI="/api/stream?url=${encodeURIComponent(absUrl)}"`;
+          } catch {
+            return _m;
+          }
+        });
+      }
+      try {
+        const absUrl = new URL(trimmed, base).toString();
+        return `/api/stream?url=${encodeURIComponent(absUrl)}`;
+      } catch {
+        return line;
+      }
+    })
+    .join('\n');
+}
+
+app.options('/api/stream', (_req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+  return res.status(204).end();
+});
+
 app.get('/api/stream', async (req, res) => {
   const targetUrl = String(req.query.url || '');
   if (!isAllowedStreamHost(targetUrl)) {
@@ -667,12 +1065,15 @@ app.get('/api/stream', async (req, res) => {
   }
 
   try {
-    const upstream = await fetch(targetUrl, {
-      headers: {
-        'User-Agent': DESKTOP_UA,
-        Referer: 'https://www.tiktok.com/'
-      }
-    });
+    const reqHeaders = {
+      'User-Agent': DESKTOP_UA,
+      Referer: 'https://www.tiktok.com/'
+    };
+    if (req.headers.range) {
+      reqHeaders.Range = req.headers.range;
+    }
+
+    const upstream = await fetch(targetUrl, { headers: reqHeaders });
 
     if (!upstream.ok || !upstream.body) {
       return res.status(upstream.status || 502).send('Gagal memuat stream dari CDN');
@@ -680,27 +1081,32 @@ app.get('/api/stream', async (req, res) => {
 
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
 
-    if (contentType.includes('mpegurl') || targetUrl.split('?')[0].endsWith('.m3u8')) {
+    if (
+      contentType.toLowerCase().includes('mpegurl') ||
+      targetUrl.split('?')[0].toLowerCase().endsWith('.m3u8')
+    ) {
       const playlist = await upstream.text();
-      const base = new URL(targetUrl);
-      const rewritten = playlist
-        .split('\n')
-        .map((line) => {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith('#')) return line;
-          const absUrl = new URL(trimmed, base).toString();
-          return `/api/stream?url=${encodeURIComponent(absUrl)}`;
-        })
-        .join('\n');
-
+      const rewritten = rewriteM3u8Playlist(playlist, targetUrl);
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
       return res.send(rewritten);
     }
 
+    if (upstream.status === 206) {
+      res.status(206);
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+    }
+    const contentLength = upstream.headers.get('content-length');
+    if (contentLength) res.setHeader('Content-Length', contentLength);
+
     res.setHeader('Content-Type', contentType);
     const nodeStream = Readable.fromWeb(upstream.body);
     nodeStream.on('error', () => res.end());
+    req.on('close', () => {
+      try { nodeStream.destroy(); } catch {}
+    });
     return nodeStream.pipe(res);
   } catch (err) {
     return res.status(502).send(err?.message || 'Stream proxy error');
