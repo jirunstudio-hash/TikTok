@@ -1146,11 +1146,9 @@
           <button id="bottomGuestHotspot" type="button" aria-label="Multi-tamu" title="Multi-tamu" style="position:absolute;left:63.0%;top:10%;width:8.5%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
           <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" title="Kirim Mawar" style="position:absolute;left:71.7%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
           <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" title="Buka hadiah" style="position:absolute;left:80.5%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
-          <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" title="Buka Pengaturan" style="position:absolute;left:93.68%;top:49.17%;height:52.48%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:9999px;background:#121213;" class="flex items-center justify-center cursor-pointer active:brightness-125 transition overflow-visible">
-            <svg id="bottomShareArrowSvg" class="w-[56%] h-[56%] text-white pointer-events-none" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="transform:translate(-4%,-6%);">
-              <path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z" />
-            </svg>
-            <span id="bottomShareCountBadge" class="pointer-events-none absolute bottom-[6%] right-[9%] min-w-[9px] text-white text-[9.5px] font-extrabold leading-none text-center tabular-nums" style="text-shadow:0 0 3px #121213,0 1px 2px #000;">1</span>
+          <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" title="Buka Pengaturan" style="position:absolute;left:93.68%;top:49.17%;height:52.48%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:9999px;background:transparent;" class="cursor-pointer active:bg-white/10 transition overflow-visible">
+            <span aria-hidden="true" style="position:absolute;left:60%;top:59%;width:24%;height:28%;border-radius:9999px;background:#121213;pointer-events:none;"></span>
+            <span id="bottomShareCountBadge" class="pointer-events-none flex items-center justify-center text-white text-[10px] font-extrabold leading-none text-center tabular-nums" style="position:absolute;left:56%;top:56%;min-width:30%;height:30%;text-shadow:0 0 3px #121213,0 1px 2px #000;">1</span>
           </button>
         </div>
       </div>
@@ -3406,10 +3404,6 @@ void main() {
         : '1';
       const b1 = document.getElementById('bottomShareCountBadge');
       const b2 = document.getElementById('defaultShareCountBadge');
-      const arrowSvg = document.getElementById('bottomShareArrowSvg');
-      if (arrowSvg) {
-        arrowSvg.style.transform = raw ? 'translate(-4%, -6%)' : 'translate(0%, 0%)';
-      }
       [b1, b2].forEach((badge) => {
         if (!badge) return;
         if (!raw) {
