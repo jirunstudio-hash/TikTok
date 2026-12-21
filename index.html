@@ -297,7 +297,7 @@
       margin-top: 1px;
     }
 
-    /* Baris Bekas Gift (Contoh: Enigma INVKER sent Lion × 30) */
+    /* Baris Bekas Gift (Contoh: Jirun mengirim Lion × 30) */
     .feed-gift-item {
       flex-shrink: 0;
       display: flex;
@@ -1139,13 +1139,20 @@
     <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[74px] z-29 bg-black pointer-events-none"></div>
     <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
     <div id="bottomBarPhotoWrap" class="absolute bottom-[16px] inset-x-0 z-[35] hidden pointer-events-auto flex justify-center items-end bg-transparent">
-      <img id="bottomBarPhoto" alt="Foto bar bawah" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none select-none" />
-      <div id="bottomBarHotspots" class="absolute inset-0 z-20 pointer-events-auto" aria-label="Tombol interaktif pada foto bar bawah">
-        <button id="bottomChatHotspot" type="button" disabled tabindex="-1" aria-hidden="true" class="bg-transparent pointer-events-none cursor-default"></button>
-        <button id="bottomGuestHotspot" type="button" aria-label="Multi-tamu" title="Multi-tamu" style="position:absolute;left:63.0%;top:10%;width:8.5%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
-        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" title="Kirim Mawar" style="position:absolute;left:71.7%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
-        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" title="Buka hadiah" style="position:absolute;left:80.5%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
-        <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" title="Buka Pengaturan" style="position:absolute;left:89.3%;top:10%;width:9.2%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
+      <div class="relative w-full" style="aspect-ratio: 1597 / 242;">
+        <img id="bottomBarPhoto" alt="Foto bar bawah" class="block w-full h-full object-fill pointer-events-none select-none" />
+        <div id="bottomBarHotspots" class="absolute inset-0 z-20 pointer-events-auto" aria-label="Tombol interaktif pada foto bar bawah">
+          <button id="bottomChatHotspot" type="button" disabled tabindex="-1" aria-hidden="true" class="bg-transparent pointer-events-none cursor-default"></button>
+          <button id="bottomGuestHotspot" type="button" aria-label="Multi-tamu" title="Multi-tamu" style="position:absolute;left:63.0%;top:10%;width:8.5%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
+          <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" title="Kirim Mawar" style="position:absolute;left:71.7%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
+          <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" title="Buka hadiah" style="position:absolute;left:80.5%;top:10%;width:8.7%;height:80%;border-radius:9999px;" class="bg-transparent cursor-pointer active:bg-white/10 transition"></button>
+          <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" title="Buka Pengaturan" style="position:absolute;left:93.68%;top:49.17%;height:52.48%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:9999px;background:#121213;" class="flex items-center justify-center cursor-pointer active:brightness-125 transition overflow-visible">
+            <svg id="bottomShareArrowSvg" class="w-[56%] h-[56%] text-white pointer-events-none" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="transform:translate(-4%,-6%);">
+              <path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z" />
+            </svg>
+            <span id="bottomShareCountBadge" class="pointer-events-none absolute bottom-[6%] right-[9%] min-w-[9px] text-white text-[9.5px] font-extrabold leading-none text-center tabular-nums" style="text-shadow:0 0 3px #121213,0 1px 2px #000;">1</span>
+          </button>
+        </div>
       </div>
     </div>
     <!-- Floating Input Komentar saat Ketik... diklik -->
@@ -1215,11 +1222,12 @@
           id="shareBtn"
           type="button"
           title="Buka Pengaturan"
-          class="w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0 text-white"
+          class="relative w-9 h-9 rounded-full bg-[#232329]/90 flex items-center justify-center active:scale-90 transition shrink-0 text-white"
         >
           <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
             <path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z" />
           </svg>
+          <span id="defaultShareCountBadge" class="pointer-events-none absolute -bottom-[1px] right-[2px] text-white text-[9.5px] font-extrabold leading-none tabular-nums" style="text-shadow:0 0 3px #000,0 1px 2px #000;">1</span>
         </button>
       </div>
     </footer>
@@ -1428,6 +1436,38 @@
             <p id="bottomBarPhotoStatus" class="text-[11px] text-white/60 mt-1.5">Belum ada foto. Area bawah hitam sampai boss upload foto.</p>
             <p class="text-[10px] text-white/50 mt-1">Foto tersimpan permanen di browser sampai tombol Hapus ditekan. Warna hijau pada gambar akan dibuat transparan.</p>
           </div>
+
+          <div class="border-t border-white/10 pt-3">
+            <label for="inputShareCount" class="block text-white/80 font-semibold mb-1">
+              Angka pada Logo Share (Kanan Bawah)
+            </label>
+            <input
+              id="inputShareCount"
+              type="text"
+              inputmode="text"
+              value="1"
+              placeholder="Contoh: 0, 1, 10, atau kosongkan (tanpa angka)"
+              class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-amber-400"
+            />
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <button type="button" data-preset-share="" class="preset-share-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                Kosong
+              </button>
+              <button type="button" data-preset-share="0" class="preset-share-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                0
+              </button>
+              <button type="button" data-preset-share="1" class="preset-share-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                1
+              </button>
+              <button type="button" data-preset-share="10" class="preset-share-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                10
+              </button>
+              <button type="button" data-preset-share="100" class="preset-share-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                100
+              </button>
+            </div>
+            <p class="text-[10px] text-white/50 mt-1">Pilih <strong>Kosong</strong> atau hapus isi kolom jika tidak ingin menampilkan angka di logo share.</p>
+          </div>
         </section>
 
         <!-- BAGIAN 2: PENGATURAN PENGIRIM GIFT (BANNER KIRI) -->
@@ -1443,16 +1483,13 @@
             <input
               id="inputSenderName"
               type="text"
-              value="JEK 0909"
-              placeholder="Contoh: JEK 0909 atau Enigma INVKER"
+              value="Jirun"
+              placeholder="Contoh: Jirun"
               class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-amber-400"
             />
             <div class="flex items-center gap-1.5 mt-1.5">
-              <button type="button" data-preset-sender="JEK 0909" class="preset-sender-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
-                JEK 0909
-              </button>
-              <button type="button" data-preset-sender="Enigma INVKER" class="preset-sender-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
-                Enigma INVKER
+              <button type="button" data-preset-sender="Jirun" class="preset-sender-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                Jirun
               </button>
             </div>
           </div>
@@ -1622,7 +1659,8 @@
       hostName: 'E$COBAR777777777777',
       hostUsername: '',
       hostAvatarUrl: '',
-      senderName: 'JEK 0909',
+      senderName: 'Jirun',
+      shareCount: '1',
       viewerCount: 0,
       likeCount: 671,
       blendMode: 'screen'
@@ -2320,7 +2358,7 @@
         comboCount = 1;
       }
 
-      const senderName = appSettings.senderName || 'JEK 0909';
+      const senderName = appSettings.senderName || 'Jirun';
       showStackedGiftBanner({
         key: `self|${senderName.toLowerCase()}|${gift.id}`,
         senderName,
@@ -3362,7 +3400,35 @@ void main() {
       showToast(`Profil host ${profile.nickname} berhasil dimuat!`);
     }
 
+    function updateShareCountUI() {
+      const raw = appSettings && appSettings.shareCount !== undefined && appSettings.shareCount !== null
+        ? String(appSettings.shareCount).trim()
+        : '1';
+      const b1 = document.getElementById('bottomShareCountBadge');
+      const b2 = document.getElementById('defaultShareCountBadge');
+      const arrowSvg = document.getElementById('bottomShareArrowSvg');
+      if (arrowSvg) {
+        arrowSvg.style.transform = raw ? 'translate(-4%, -6%)' : 'translate(0%, 0%)';
+      }
+      [b1, b2].forEach((badge) => {
+        if (!badge) return;
+        if (!raw) {
+          badge.textContent = '';
+          badge.style.display = 'none';
+        } else {
+          badge.textContent = raw;
+          badge.style.display = 'inline-block';
+        }
+      });
+      const inp = document.getElementById('inputShareCount');
+      if (inp && document.activeElement !== inp) inp.value = raw;
+    }
+
     function applySettingsToUI() {
+      if (appSettings && (appSettings.senderName === 'JEK 0909' || appSettings.senderName === 'Enigma INVKER' || !appSettings.senderName)) {
+        appSettings.senderName = 'Jirun';
+      }
+      updateShareCountUI();
       if (els.displayHostName) els.displayHostName.textContent = appSettings.hostName || DEFAULT_SETTINGS.hostName;
       if (els.topBarNameOverlay) els.topBarNameOverlay.textContent = appSettings.hostName || DEFAULT_SETTINGS.hostName;
       const viewerCount = Math.max(0, Number(appSettings.viewerCount ?? DEFAULT_SETTINGS.viewerCount) || 0);
@@ -4423,6 +4489,23 @@ void main() {
       });
     });
 
+    document.querySelectorAll('.preset-share-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.presetShare ?? '';
+        const inp = document.getElementById('inputShareCount');
+        if (inp) inp.value = val;
+        appSettings.shareCount = val;
+        updateShareCountUI();
+      });
+    });
+    const shareCountInputLive = document.getElementById('inputShareCount');
+    if (shareCountInputLive) {
+      shareCountInputLive.addEventListener('input', () => {
+        appSettings.shareCount = shareCountInputLive.value.trim();
+        updateShareCountUI();
+      });
+    }
+
     document.querySelectorAll('.preset-coins-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = parseInt(btn.dataset.presetCoins || '1000000', 10);
@@ -4628,6 +4711,11 @@ void main() {
         console.warn('Gagal menyimpan pengaturan ke localStorage:', err);
       }
 
+      const inputShareCountEl = document.getElementById('inputShareCount');
+      if (inputShareCountEl) {
+        appSettings.shareCount = inputShareCountEl.value.trim();
+        updateShareCountUI();
+      }
       if (els.inputGiftCoins) {
         const parsedCoins = parseCoinInput(els.inputGiftCoins.value);
         if (Number.isFinite(parsedCoins) && parsedCoins >= 0) {
@@ -4829,7 +4917,7 @@ void main() {
 
       const senderSpan = document.createElement('span');
       senderSpan.className = 'feed-gift-sender';
-      senderSpan.textContent = appSettings.senderName || 'JEK 0909';
+      senderSpan.textContent = appSettings.senderName || 'Jirun';
 
       const actionSpan = document.createElement('span');
       actionSpan.className = 'text-white font-medium';
