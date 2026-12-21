@@ -1290,10 +1290,9 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
               </svg>
             </button>
-            <button id="giftRechargeBtn" type="button" class="flex items-center gap-1 bg-white/[0.09] hover:bg-white/15 active:scale-95 px-2.5 py-1.5 rounded-full font-bold text-white transition whitespace-nowrap">
+            <button id="giftRechargeBtn" type="button" aria-label="Isi ulang koin" title="Klik untuk atur / isi ulang saldo koin" class="flex items-center gap-1 bg-white/[0.09] hover:bg-white/15 active:scale-95 px-2.5 py-1.5 rounded-full font-bold text-white transition whitespace-nowrap">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#FFD43B"/><circle cx="16" cy="16" r="11.5" fill="#F59E0B"/><path d="M18.6 8.2c.6 1.7 1.8 2.9 3.5 3.3v2.5a6.2 6.2 0 0 1-3.5-1.1v5.6a5.1 5.1 0 1 1-5.1-5.1c.3 0 .6 0 .9.1v2.6a2.6 2.6 0 1 0 1.7 2.4V8.2h2.5Z" fill="#FFFFFF"/></svg>
-              <span class="text-[11px]">Isi ulang</span>
-              <span id="giftCoinBalance" class="sr-only">50.0M</span>
+              <span id="giftCoinBalance" class="text-[11px] font-bold text-white tabular-nums transition-transform duration-150">50.0M</span>
               <span class="text-white/60 text-xs leading-none">›</span>
             </button>
           </div>
@@ -1473,20 +1472,25 @@
 
           <div class="border-t border-white/10 pt-3">
             <label for="inputGiftCoins" class="block text-white/80 font-semibold mb-1">
-              Jumlah Koin Awal (Berkurang Realistis Saat Kirim Gift)
+              Saldo Koin (Bisa ketik 10K, 1M, atau angka — berkurang realtime)
             </label>
             <input
               id="inputGiftCoins"
-              type="number"
-              min="0"
-              step="1"
+              type="text"
+              inputmode="text"
               value="50000000"
-              placeholder="Contoh: 1000000 untuk 1M"
+              placeholder="Contoh: 10K, 100K, 1M, atau 1000000"
               class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-amber-400"
             />
-            <div class="flex items-center gap-1.5 mt-1.5">
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <button type="button" data-preset-coins="10000" class="preset-coins-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                10K
+              </button>
+              <button type="button" data-preset-coins="100000" class="preset-coins-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
+                100K
+              </button>
               <button type="button" data-preset-coins="1000000" class="preset-coins-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
-                1M (1.000.000)
+                1M
               </button>
               <button type="button" data-preset-coins="10000000" class="preset-coins-btn text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white/90 font-semibold">
                 10M
@@ -1631,18 +1635,42 @@
     const STARTING_GIFT_COINS = 50000000;
     let giftCoinBalance = Number(localStorage.getItem('tiktok_live_sim_gift_coins'));
     if (!Number.isFinite(giftCoinBalance) || giftCoinBalance < 0) giftCoinBalance = STARTING_GIFT_COINS;
+    function parseCoinInput(raw) {
+      const txt = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!txt) return NaN;
+      const mMatch = txt.match(/^([0-9]+(?:[.,][0-9]+)?)M$/);
+      if (mMatch) return Math.round(parseFloat(mMatch[1].replace(',', '.')) * 1000000);
+      const kMatch = txt.match(/^([0-9]+(?:[.,][0-9]+)?)K$/);
+      if (kMatch) return Math.round(parseFloat(kMatch[1].replace(',', '.')) * 1000);
+      const digits = txt.replace(/[^0-9]/g, '');
+      if (!digits) return NaN;
+      return parseInt(digits, 10);
+    }
     function formatCoinBalance(value) {
       const v = Math.max(0, Math.floor(Number(value) || 0));
       if (v >= 1000000) {
-        if (v % 1000000 === 0) return `${v / 1000000}.0M`;
+        if (v % 1000000 === 0) return `${v / 1000000}M`;
         const floored = Math.floor((v / 1000000) * 100) / 100;
         return `${floored.toFixed(2)}M`;
       }
       return v.toLocaleString('id-ID');
     }
-    function refreshGiftCoinBalance() {
-      if (els.giftCoinBalance) els.giftCoinBalance.textContent = formatCoinBalance(giftCoinBalance);
-      localStorage.setItem('tiktok_live_sim_gift_coins', String(giftCoinBalance));
+    function refreshGiftCoinBalance(pulse = false) {
+      if (els.giftCoinBalance) {
+        els.giftCoinBalance.textContent = formatCoinBalance(giftCoinBalance);
+        if (pulse) {
+          els.giftCoinBalance.style.transform = 'scale(1.18)';
+          els.giftCoinBalance.style.color = '#FFD43B';
+          setTimeout(() => {
+            if (!els.giftCoinBalance) return;
+            els.giftCoinBalance.style.transform = '';
+            els.giftCoinBalance.style.color = '';
+          }, 180);
+        }
+      }
+      try {
+        localStorage.setItem('tiktok_live_sim_gift_coins', String(giftCoinBalance));
+      } catch {}
     }
 
     const objectUrls = {
@@ -1988,7 +2016,7 @@
         rechargeBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           giftCoinBalance += 10000;
-          refreshGiftCoinBalance();
+          refreshGiftCoinBalance(true);
           if (typeof showToast === 'function') {
             showToast(`Saldo +10.000 koin (${formatCoinBalance(giftCoinBalance)})`);
           }
@@ -1999,8 +2027,15 @@
       if (crownBtn) {
         crownBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (typeof showToast === 'function') {
-            showToast(`Saldo koin: ${formatCoinBalance(giftCoinBalance)}`);
+          closeGiftDrawer();
+          if (typeof openSettingsModal === 'function') {
+            openSettingsModal();
+            setTimeout(() => {
+              if (els.inputGiftCoins) {
+                els.inputGiftCoins.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                try { els.inputGiftCoins.focus(); els.inputGiftCoins.select(); } catch {}
+              }
+            }, 120);
           }
         });
       }
@@ -2270,7 +2305,7 @@
       // Saldo hanya menjadi angka simulasi dan boleh turun sampai negatif.
       const cost = Math.max(0, parseInt(gift.coins, 10) || 0);
       giftCoinBalance = Math.max(0, giftCoinBalance - cost);
-      refreshGiftCoinBalance();
+      refreshGiftCoinBalance(true);
       if (typeof pkState !== 'undefined' && pkState.active && els.phoneFrame.classList.contains('real-live-active')) {
         pkState.simBonusLeft += cost;
         updatePkBarUI();
@@ -4390,7 +4425,12 @@ void main() {
 
     document.querySelectorAll('.preset-coins-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (els.inputGiftCoins) els.inputGiftCoins.value = btn.dataset.presetCoins || '1000000';
+        const val = parseInt(btn.dataset.presetCoins || '1000000', 10);
+        if (els.inputGiftCoins) els.inputGiftCoins.value = String(val);
+        if (Number.isFinite(val) && val >= 0) {
+          giftCoinBalance = val;
+          refreshGiftCoinBalance(true);
+        }
       });
     });
 
@@ -4589,10 +4629,10 @@ void main() {
       }
 
       if (els.inputGiftCoins) {
-        const parsedCoins = parseInt(els.inputGiftCoins.value, 10);
+        const parsedCoins = parseCoinInput(els.inputGiftCoins.value);
         if (Number.isFinite(parsedCoins) && parsedCoins >= 0) {
           giftCoinBalance = parsedCoins;
-          refreshGiftCoinBalance();
+          refreshGiftCoinBalance(true);
         }
       }
       applySettingsToUI();
