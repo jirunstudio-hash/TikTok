@@ -311,11 +311,12 @@
       animation: bannerSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* Banner gift dibuat ringkas dan berada tepat di atas riwayat komentar LIVE. */
+    /* Banner gift kiri mirip Contoh.mp4: pill gelap ramping di sisi tengah-kiri */
     #phoneFrame #giftBannerContainer {
-      top: 57% !important;
-      max-width: min(78%, 250px);
-      gap: 5px !important;
+      left: 12px !important;
+      top: 46% !important;
+      max-width: min(76%, 248px);
+      gap: 6px !important;
     }
     #phoneFrame #giftBannerContainer > div {
       max-width: 100%;
@@ -323,18 +324,22 @@
     }
     #phoneFrame #giftBannerContainer .gift-banner-enter {
       min-width: 0;
-      max-width: 205px;
+      max-width: 222px;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.52) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
     #phoneFrame #giftBannerContainer .gift-banner-enter .leading-tight {
-      width: 78px;
-      max-width: 78px;
-      min-width: 0;
-      flex: 0 1 78px;
+      width: auto;
+      max-width: 104px;
+      min-width: 64px;
+      flex: 0 1 auto;
       overflow: hidden;
     }
     #phoneFrame #giftBannerContainer .gift-banner-enter .leading-tight > div {
       display: block;
-      max-width: 78px;
+      max-width: 104px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -349,33 +354,76 @@
       animation: bannerComboPop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
     }
 
-    /* Efek Denyut & Tap Tombol Combo Merah */
+    /* Efek Tombol Combo Bulat Merah mirip Kombo Gift bulat.mp4 */
     @keyframes comboGlow {
       0%, 100% {
-        box-shadow: 0 0 18px rgba(255, 31, 77, 0.72), 0 4px 14px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 0 0 0 rgba(255, 59, 92, 0.0), 0 4px 14px rgba(0, 0, 0, 0.42);
       }
       50% {
-        box-shadow: 0 0 26px rgba(255, 45, 92, 0.92), 0 4px 16px rgba(0, 0, 0, 0.55);
+        box-shadow: 0 0 18px 2px rgba(255, 59, 92, 0.52), 0 4px 16px rgba(0, 0, 0, 0.48);
+      }
+    }
+
+    @keyframes comboTapPulse {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes comboRippleWave {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.72;
+        border-width: 4px;
+      }
+      100% {
+        transform: scale(1.34);
+        opacity: 0;
+        border-width: 2px;
       }
     }
 
     .combo-circle-glow {
-      animation: comboGlow 1.1s infinite ease-in-out;
-      transition: transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1);
-      background: radial-gradient(circle at 50% 35%, #FF3B63 0%, #FF1F4D 68%, #E61540 100%);
+      animation: comboGlow 1.15s infinite ease-in-out;
+      transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
+      background: radial-gradient(circle at 50% 48%, #FF6B5A 0%, #FF3B5C 58%, #F82A4F 100%);
+    }
+
+    .combo-circle-glow.combo-tap-anim {
+      animation: comboTapPulse 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
     .combo-circle-glow:active {
       transform: scale(0.88);
     }
 
+    .combo-ripple-ring {
+      position: absolute;
+      inset: 4px;
+      border-radius: 9999px;
+      border: 3px solid rgba(255, 59, 92, 0.85);
+      background: radial-gradient(circle, rgba(255, 86, 86, 0.22) 0%, transparent 72%);
+      pointer-events: none;
+      animation: comboRippleWave 0.34s ease-out forwards;
+    }
+
+    .combo-counter-pill {
+      background: #FF3B5C;
+      transition: background-color 0.25s ease, transform 0.16s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      white-space: nowrap;
+    }
+
+    .combo-counter-pill.is-dim {
+      background: #8B2032;
+    }
+
     @keyframes badgePop {
-      0% { transform: translateX(-50%) scale(1.32); }
+      0% { transform: translateX(-50%) scale(1.26); }
       100% { transform: translateX(-50%) scale(1); }
     }
 
     .combo-badge-pop {
-      animation: badgePop 0.16s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+      animation: badgePop 0.18s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
     }
 
     @keyframes fallbackGiftFloat {
@@ -982,24 +1030,26 @@
     <!-- LAYER 3.5: Tumpukan Banner Pengirim Hadiah Kiri (Maks 3 Sekaligus ke Bawah) -->
     <div id="giftBannerContainer" class="absolute left-3 top-[44%] z-30 pointer-events-none flex flex-col gap-1 items-start"></div>
 
-    <!-- LAYER 4: Tombol Bulat Merah "Combo" Kanan Bawah -->
-    <div id="comboButtonContainer" class="absolute right-[27px] bottom-[92px] z-30 hidden">
-      <div class="relative flex items-center justify-center w-[84px] h-[84px]">
+    <!-- LAYER 4: Tombol Bulat Merah "Combo" Kanan Bawah (mirip Kombo Gift bulat.mp4) -->
+    <div id="comboButtonContainer" class="absolute right-[22px] bottom-[92px] z-30 hidden">
+      <div class="relative flex items-center justify-center w-[88px] h-[88px]">
         <div
           id="comboCounterPill"
-          class="combo-badge-pop absolute -top-[9px] left-1/2 -translate-x-1/2 z-20 min-w-[26px] h-[19px] px-2 bg-[#FF2452] text-white text-[11px] font-extrabold rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.45)] flex items-center justify-center tabular-nums leading-none"
+          class="combo-counter-pill combo-badge-pop absolute -top-[28px] left-1/2 -translate-x-1/2 z-20 min-w-[34px] h-[22px] px-2.5 text-white text-[12px] font-extrabold italic rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.45)] flex items-center justify-center tabular-nums leading-none"
         >
           1
         </div>
 
-        <svg class="w-[84px] h-[84px] pointer-events-none" viewBox="0 0 88 88">
+        <div id="comboRippleLayer" class="absolute inset-0 pointer-events-none"></div>
+
+        <svg class="w-[88px] h-[88px] pointer-events-none" viewBox="0 0 88 88">
           <circle
             cx="44"
             cy="44"
             r="39.5"
             fill="none"
-            stroke="rgba(255, 255, 255, 0.22)"
-            stroke-width="2.5"
+            stroke="rgba(120, 24, 38, 0.55)"
+            stroke-width="3.6"
           />
           <circle
             id="comboProgressRing"
@@ -1007,8 +1057,8 @@
             cy="44"
             r="39.5"
             fill="none"
-            stroke="#FF3B63"
-            stroke-width="2.8"
+            stroke="#FF2442"
+            stroke-width="3.8"
             stroke-linecap="round"
             stroke-dasharray="248.19"
             stroke-dashoffset="0"
@@ -1019,7 +1069,7 @@
         <button
           id="comboTapBtn"
           type="button"
-          class="combo-circle-glow absolute w-[67px] h-[67px] rounded-full flex items-center justify-center text-white font-extrabold italic text-[15px] tracking-tight cursor-pointer"
+          class="combo-circle-glow absolute w-[68px] h-[68px] rounded-full flex items-center justify-center text-white font-black italic text-[15.5px] tracking-tight cursor-pointer select-none"
         >
           Combo
         </button>
@@ -1030,11 +1080,13 @@
     <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[74px] z-29 bg-black pointer-events-none"></div>
     <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
     <div id="bottomBarPhotoWrap" class="absolute bottom-[16px] inset-x-0 z-30 hidden pointer-events-auto flex justify-center items-end bg-transparent">
-      <img id="bottomBarPhoto" alt="Foto bar bawah dari galeri" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none" />
+      <img id="bottomBarPhoto" alt="Foto bar bawah" class="block w-full h-auto max-h-[24%] object-contain object-bottom pointer-events-none select-none" />
       <div id="bottomBarHotspots" class="absolute inset-0" aria-label="Tombol interaktif pada foto bar bawah">
-        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" style="position:absolute;left:56%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
-        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" style="position:absolute;left:70%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
-        <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" style="position:absolute;left:84%;top:9%;width:13%;height:82%;" class="bg-transparent"></button>
+        <button id="bottomChatHotspot" type="button" aria-label="Ketik komentar" title="Ketik komentar" style="position:absolute;left:1.9%;top:15%;width:60.3%;height:70%;border-radius:9999px;" class="bg-transparent active:bg-white/10 transition"></button>
+        <button id="bottomGuestHotspot" type="button" aria-label="Multi-tamu" title="Multi-tamu" style="position:absolute;left:63.0%;top:15%;width:8.5%;height:70%;border-radius:9999px;" class="bg-transparent active:bg-white/10 transition"></button>
+        <button id="bottomRoseHotspot" type="button" aria-label="Kirim Mawar" title="Kirim Mawar" style="position:absolute;left:71.7%;top:15%;width:8.7%;height:70%;border-radius:9999px;" class="bg-transparent active:bg-white/10 transition"></button>
+        <button id="bottomGiftHotspot" type="button" aria-label="Buka hadiah" title="Buka hadiah" style="position:absolute;left:80.5%;top:15%;width:8.7%;height:70%;border-radius:9999px;" class="bg-transparent active:bg-white/10 transition"></button>
+        <button id="bottomShareHotspot" type="button" aria-label="Buka Pengaturan" title="Buka Pengaturan" style="position:absolute;left:89.3%;top:15%;width:9.2%;height:70%;border-radius:9999px;" class="bg-transparent active:bg-white/10 transition"></button>
       </div>
     </div>
     <footer id="defaultBottomBar" class="absolute bottom-[22px] inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
@@ -1223,7 +1275,7 @@
               <input
                 id="inputLiveUsername"
                 type="text"
-                placeholder="Username TikTok (cth: @username)"
+                placeholder="Username / @username / Link Live TikTok"
                 class="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
               />
               <button
@@ -1246,6 +1298,22 @@
               <input id="toggleCleanLiveMode" type="checkbox" class="accent-[#FE2C55] w-3.5 h-3.5" />
               <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
             </label>
+            <details class="text-[11px] text-white/65">
+              <summary class="cursor-pointer select-none hover:text-white/90 transition">
+                Pengaturan Server Live (Opsional)
+              </summary>
+              <div class="pt-1.5 space-y-1">
+                <input
+                  id="inputBackendUrl"
+                  type="url"
+                  placeholder="https://domain-proxy-kamu.vercel.app (kosong = otomatis)"
+                  class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#FE2C55]"
+                />
+                <p class="text-[10px] text-white/45 leading-snug">
+                  Biarkan kosong jika dibuka langsung dari server live milikmu. Isi hanya jika menjalankan file HTML ini terpisah dari server.
+                </p>
+              </div>
+            </details>
             <p id="liveStreamStatus" class="text-[11px] text-white/60">
               Status Live: Siap
             </p>
@@ -1694,6 +1762,8 @@
       customGiftPopupPhoto: document.getElementById('customGiftPopupPhoto'),
       customGiftPopupHotspots: document.getElementById('customGiftPopupHotspots'),
       giftCoinBalance: document.getElementById('giftCoinBalance'),
+      bottomChatHotspot: document.getElementById('bottomChatHotspot'),
+      bottomGuestHotspot: document.getElementById('bottomGuestHotspot'),
       bottomRoseHotspot: document.getElementById('bottomRoseHotspot'),
       bottomGiftHotspot: document.getElementById('bottomGiftHotspot'),
       bottomShareHotspot: document.getElementById('bottomShareHotspot'),
@@ -1903,11 +1973,51 @@
     /*************************************************************************
      * 6. LOGIKA PENGIRIMAN GIFT, BANNER 3 DETIK & TOMBOL COMBO
      *************************************************************************/
+    let comboMilestoneTimer = null;
+
+    function getComboMilestoneText(num) {
+      if (num === 5) return 'Bagus!';
+      if (num === 10) return 'Bagus sekali!';
+      if (num > 10 && num % 5 === 0) {
+        const phrases = ['Bagus sekali!', 'Keren!', 'Luar biasa!'];
+        return phrases[Math.floor((num / 5) % phrases.length)];
+      }
+      return '';
+    }
+
+    function triggerComboTapFx() {
+      if (els.comboTapBtn) {
+        els.comboTapBtn.classList.remove('combo-tap-anim');
+        void els.comboTapBtn.offsetWidth;
+        els.comboTapBtn.classList.add('combo-tap-anim');
+      }
+      const rippleLayer = document.getElementById('comboRippleLayer');
+      if (rippleLayer) {
+        const wave = document.createElement('span');
+        wave.className = 'combo-ripple-ring';
+        rippleLayer.appendChild(wave);
+        setTimeout(() => {
+          if (wave.parentNode) wave.parentNode.removeChild(wave);
+        }, 360);
+      }
+    }
+
     function updateComboCounterBadge(num) {
-      els.comboCounterPill.textContent = num;
+      clearTimeout(comboMilestoneTimer);
+      els.comboCounterPill.classList.remove('is-dim');
+      const milestone = getComboMilestoneText(num);
+      els.comboCounterPill.textContent = milestone || num;
       els.comboCounterPill.classList.remove('combo-badge-pop');
       void els.comboCounterPill.offsetWidth;
       els.comboCounterPill.classList.add('combo-badge-pop');
+      if (milestone) {
+        comboMilestoneTimer = setTimeout(() => {
+          if (els.comboCounterPill && comboCount > 0) {
+            els.comboCounterPill.textContent = comboCount;
+          }
+        }, 680);
+      }
+      triggerComboTapFx();
     }
 
     const activeGiftBanners = new Map();
@@ -1939,7 +2049,7 @@
         entry.el.classList.remove('opacity-0');
         entry.updatedAt = Date.now();
         if (entry.countEl) {
-          entry.countEl.textContent = `x${countNum}`;
+          entry.countEl.textContent = countNum > 1 ? `x${countNum}` : '';
           entry.countEl.classList.remove('banner-combo-pop');
           void entry.countEl.offsetWidth;
           entry.countEl.classList.add('banner-combo-pop');
@@ -1975,13 +2085,13 @@
         rowWrap.className = 'flex items-center gap-1 transition-opacity duration-200';
 
         const card = document.createElement('div');
-        card.className = 'gift-banner-enter flex items-center rounded-full border border-white/10 shadow-lg gap-1.5';
-        card.style.background = isRealLive ? 'rgba(0, 0, 0, 0.62)' : 'rgba(0, 0, 0, 0.48)';
+        card.className = 'gift-banner-enter flex items-center rounded-full border border-white/10 shadow-lg gap-2';
+        card.style.background = isRealLive ? 'rgba(0, 0, 0, 0.56)' : 'rgba(0, 0, 0, 0.48)';
         if (!isRealLive) card.style.backdropFilter = 'blur(4px)';
-        card.style.padding = '2px 7px 2px 2px';
+        card.style.padding = '3px 9px 3px 3px';
 
         const avatarBox = document.createElement('div');
-        avatarBox.className = 'w-7 h-7 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center';
+        avatarBox.className = 'w-8 h-8 rounded-full overflow-hidden shrink-0 bg-zinc-900 border border-white/20 flex items-center justify-center';
 
         const avImg = document.createElement('img');
         avImg.alt = senderName || 'Pengirim';
@@ -2043,7 +2153,7 @@
         const countEl = document.createElement('div');
         countEl.className = 'banner-combo-pop text-[16px] font-black italic text-white leading-none tracking-tight select-none';
         countEl.style.textShadow = '0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)';
-        countEl.textContent = `x${countNum}`;
+        countEl.textContent = countNum > 1 ? `x${countNum}` : '';
 
         rowWrap.appendChild(card);
         rowWrap.appendChild(countEl);
@@ -2715,6 +2825,34 @@ void main() {
       closeGiftDrawer();
       triggerGiftSend(gift);
     });
+    if (els.bottomChatHotspot) {
+      els.bottomChatHotspot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (els.defaultBottomBar) {
+          els.defaultBottomBar.classList.remove('hidden');
+          els.bottomBarPhotoWrap.classList.add('hidden');
+        }
+        if (els.chatInput) {
+          els.chatInput.focus();
+          const restorePhotoBar = () => {
+            setTimeout(() => {
+              if (document.activeElement !== els.chatInput && els.phoneFrame.classList.contains('bottom-photo-active')) {
+                els.defaultBottomBar.classList.add('hidden');
+                els.bottomBarPhotoWrap.classList.remove('hidden');
+              }
+            }, 180);
+          };
+          els.chatInput.removeEventListener('blur', restorePhotoBar);
+          els.chatInput.addEventListener('blur', restorePhotoBar, { once: true });
+        }
+      });
+    }
+    if (els.bottomGuestHotspot) {
+      els.bottomGuestHotspot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showToast('Mode Multi-tamu');
+      });
+    }
     els.bottomRoseHotspot.addEventListener('click', (e) => {
       e.stopPropagation();
       const roseGift = GIFTS_CATALOG.find((g) => g.id === 'mawar') || ROSE_GIFT_OBJ;
@@ -2757,7 +2895,9 @@ void main() {
      * 7. COUNTDOWN RING COMBO & TOMBOL COMBO BERUNTUN
      *************************************************************************/
     function hideComboButton() {
+      clearTimeout(comboMilestoneTimer);
       els.comboButtonContainer.classList.add('hidden');
+      if (els.comboCounterPill) els.comboCounterPill.classList.remove('is-dim');
       hideSenderBannerNow();
       activeComboGift = null;
       comboCount = 0;
@@ -2767,13 +2907,17 @@ void main() {
       clearInterval(comboTimerInterval);
       comboTimeRemaining = COMBO_DURATION_MS;
       els.comboProgressRing.style.strokeDashoffset = '0';
+      if (els.comboCounterPill) els.comboCounterPill.classList.remove('is-dim');
 
-      const tickMs = 30;
+      const tickMs = 25;
       comboTimerInterval = setInterval(() => {
         comboTimeRemaining -= tickMs;
         const ratio = Math.max(0, comboTimeRemaining / COMBO_DURATION_MS);
         const offset = RING_CIRCUMFERENCE * (1 - ratio);
         els.comboProgressRing.style.strokeDashoffset = offset.toFixed(2);
+        if (els.comboCounterPill) {
+          els.comboCounterPill.classList.toggle('is-dim', ratio < 0.35);
+        }
 
         if (comboTimeRemaining <= 0) {
           clearInterval(comboTimerInterval);
@@ -2811,10 +2955,21 @@ void main() {
      *************************************************************************/
     function normalizeTikTokInput(raw) {
       const value = String(raw || '').trim();
-      const isVideoUrl = /tiktok\.com\/.*\/video\/|vt\.tiktok\.com\/|vm\.tiktok\.com\//i.test(value);
-      const atMatch = value.match(/tiktok\.com\/@([^/?#]+)/i);
-      const username = (atMatch ? atMatch[1] : value.replace(/^@+/, '').split(/[/?#\s]/)[0]).trim();
-      return { raw: value, username, isVideoUrl };
+      const isShortUrl = /(?:vt|vm)\.tiktok\.com\//i.test(value);
+      const isVideoUrl = /tiktok\.com\/.*\/video\//i.test(value) || isShortUrl;
+      const isLiveUrl = /tiktok\.com\/@[^/?#]+\/live/i.test(value);
+      let cleaned = value;
+      // Handle full URLs (www., m., vm., vt., tiktok.com/@user/live, etc.)
+      const urlAtMatch = cleaned.match(/tiktok\.com\/@([^/?#&\s]+)/i);
+      let username = '';
+      if (urlAtMatch) {
+        username = urlAtMatch[1];
+      } else if (!/^https?:\/\//i.test(cleaned)) {
+        // Handle "@user", "user", "user/live", "@user?..."
+        username = cleaned.replace(/^@+/, '').split(/[/?#&\s]/)[0];
+      }
+      username = String(username || '').replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
+      return { raw: value, username, isVideoUrl, isShortUrl, isLiveUrl };
     }
 
     function normalizeTikwmUrl(url) {
@@ -3783,19 +3938,21 @@ void main() {
       return await new Promise((resolve) => canvas.toBlob((out) => resolve(out), 'image/png'));
     }
 
+    const DEFAULT_BOTTOM_BAR_PHOTO_URI = "data:image/jpeg;base64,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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/8QAAv/aAAwDAQACAAMAAAAQ8888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888ww84cow8w8wwww0wwww40wwQ4wMsg0k4sosYw4ww8408880888c8Qw8088888808w8888088040084888484880088008888888gue+++++++6iy++++++++6yiAAAyiAiASiOe++++6yAC2yyCy++++626S24880c+++c888U++++MgiQ8+++Os88M8+++u0888880W+88+++++qCCCi2+yyyCyqCCCAAACAAAACS2++++CAACCGKACC+++Wg+qC0840i865+s80+0i1f8AqADPlOGHuPPHPvlNvvPPPPKLvvsPvpqNvogggAvvqgggAggjigggggjgAAAAvvPPggAAAvvCAAlvhlvDpnklPHsrYb32MHKQc6V/vANj9bPuvoPPunnpnvnPPPKEspjNNJPLMqgAgBvvvgjgAAkuggggnvvqggAnvvvvorgghkvgggksovrlhqulKPpYH6f6gHKXMwutrEPq9mWjnqFPhrjlmvPPPPPCgtmqsNmtkhvmgskkogogAgAAggAAvvOggggvvssugFqgggsggggAlpsmnuvsONwlSMefmHPnmXhFrPGlgfDXfvOHtHksmvnPPPPPChrgnrvvqggggjiggjjggggAAAgAsskgggggggAggAggAgggAggBislnhgrPKCTo/PufPKKok4nhpPMAF212bHPOLPrvlqvPPPPLOBokvvvvvgghglqgktqjgggggAgggggghggggggggggggggggggkrgggjgPPPHEPvvtPPPPAEvrhPPOKNuvvFPPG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";
+
     async function updateBottomBarPhotoPreview(blob) {
       if (objectUrls.bottom_bar_photo) {
         URL.revokeObjectURL(objectUrls.bottom_bar_photo);
         objectUrls.bottom_bar_photo = null;
       }
       if (!blob) {
-        els.phoneFrame.classList.remove('bottom-photo-active');
-        els.bottomBarPhoto.removeAttribute('src');
-        els.bottomBarPhotoWrap.classList.add('hidden');
-        if (els.defaultBottomBar) els.defaultBottomBar.classList.remove('hidden');
-        els.bottomBarPhotoStatus.textContent = 'Belum ada foto. Area bawah hitam sampai boss upload foto.';
-        els.bottomBarPhotoStatus.classList.remove('text-emerald-400');
-        els.bottomBarPhotoStatus.classList.add('text-white/60');
+        els.bottomBarPhoto.src = DEFAULT_BOTTOM_BAR_PHOTO_URI;
+        els.phoneFrame.classList.add('bottom-photo-active');
+        els.bottomBarPhotoWrap.classList.remove('hidden');
+        if (els.defaultBottomBar) els.defaultBottomBar.classList.add('hidden');
+        els.bottomBarPhotoStatus.textContent = 'Foto bar bawah bawaan aktif (upload untuk mengganti).';
+        els.bottomBarPhotoStatus.classList.remove('text-white/60');
+        els.bottomBarPhotoStatus.classList.add('text-emerald-400');
         return;
       }
       try {
@@ -5520,6 +5677,46 @@ void main() {
       }, 5000);
     }
 
+    function normalizeLiveMeta(data, fallbackUser = '') {
+      const d = (data && typeof data === 'object') ? data : {};
+      const room = d.roomInfo || d.room || {};
+      const owner = d.owner || d.host || d.user || d.author || room.owner || {};
+      const stats = d.stats || room.stats || {};
+      const username = String(
+        d.username || d.uniqueId || d.unique_id ||
+        owner.uniqueId || owner.unique_id || owner.username ||
+        fallbackUser || ''
+      ).replace(/^@+/, '').trim();
+      const hostName = String(
+        d.hostName || d.host_name || d.nickname || d.displayName ||
+        owner.nickname || owner.displayName || owner.name ||
+        username || 'Host'
+      ).trim();
+      const hostAvatar =
+        d.hostAvatar || d.host_avatar || d.avatar || d.avatarUrl ||
+        extractTikwmAvatar(owner) || extractTikwmAvatar(d) || '';
+      const viewerCount = parseCompactOrNumber(
+        d.viewerCount ?? d.userCount ?? d.viewers ?? stats.viewerCount ?? room.user_count ?? 0
+      );
+      const likeCount = extractLiveLikeCount(d) || parseCompactOrNumber(
+        stats.likeCount ?? room.like_count ?? 0
+      );
+      const title = String(d.title || d.roomTitle || room.title || '').trim();
+      const hlsUrl = d.hlsUrl || d.hls_url || d.streamUrl || d.stream?.hlsUrl || '';
+      const flvUrl = d.flvUrl || d.flv_url || d.stream?.flvUrl || '';
+      return {
+        ...d,
+        username,
+        hostName,
+        hostAvatar,
+        viewerCount,
+        likeCount,
+        title,
+        hlsUrl,
+        flvUrl
+      };
+    }
+
     function showLiveTopHeader(meta) {
       const hdr = document.getElementById('liveTopHeader');
       const avImg = document.getElementById('liveHostAvatar');
@@ -5529,16 +5726,17 @@ void main() {
       const viewEl = document.getElementById('liveViewerPill');
       if (!hdr) return;
 
-      const name = meta.hostName || meta.username || 'Host';
+      const m = normalizeLiveMeta(meta, currentLiveUsername);
+      const name = m.hostName || m.username || 'Host';
       if (nameEl) nameEl.textContent = name;
-      const initialLikes = extractLiveLikeCount(meta);
+      const initialLikes = m.likeCount || extractLiveLikeCount(m);
       liveLikeTotal = initialLikes;
       liveLikeTarget = initialLikes;
       if (likeEl) likeEl.textContent = formatCompactNumber(liveLikeTotal);
-      if (viewEl) viewEl.textContent = formatCompactNumber(meta.viewerCount || 0);
+      if (viewEl) viewEl.textContent = formatCompactNumber(m.viewerCount || 0);
 
-      if (meta.hostAvatar && avImg) {
-        avImg.src = meta.hostAvatar;
+      if (m.hostAvatar && avImg) {
+        avImg.src = m.hostAvatar;
         avImg.referrerPolicy = 'no-referrer';
         avImg.classList.remove('hidden');
         if (avFb) avFb.classList.add('hidden');
@@ -5806,8 +6004,8 @@ void main() {
             (type.includes('control') && Number(d?.action) === 3)
           ) {
             if (!isHostVideoActivelyPlaying()) {
-              const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
-              verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
+              const bUrl = getLiveBackendUrl();
+              if (bUrl) verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Host baru saja mengakhiri siaran LIVE.');
             }
             return;
           }
@@ -6284,15 +6482,30 @@ void main() {
       startWsOrSse();
     }
 
+    const DEFAULT_LIVE_BACKEND_URL = '';
+
     const liveEls = {
       cleanModeSettingsBtn: document.getElementById('cleanModeSettingsBtn'),
-      
+      inputBackendUrl: document.getElementById('inputBackendUrl'),
       inputLiveUsername: document.getElementById('inputLiveUsername'),
       connectLiveBtn: document.getElementById('connectLiveBtn'),
       disconnectLiveBtn: document.getElementById('disconnectLiveBtn'),
       toggleCleanLiveMode: document.getElementById('toggleCleanLiveMode'),
       liveStreamStatus: document.getElementById('liveStreamStatus')
     };
+
+    function getLiveBackendUrl() {
+      const fromInput = String(liveEls.inputBackendUrl?.value || '').trim();
+      if (fromInput) return fromInput.replace(/\/+$/, '');
+      try {
+        const saved = String(localStorage.getItem('tiktok_live_backend_url') || '').trim();
+        if (saved) return saved.replace(/\/+$/, '');
+      } catch {}
+      if (window.location.protocol && window.location.protocol.startsWith('http')) {
+        return String(window.location.origin || '').replace(/\/+$/, '');
+      }
+      return DEFAULT_LIVE_BACKEND_URL;
+    }
 
     const TIKTOK_LIVE_MODES = {
       // Kategori 1: Live Obrolan (1 Mode)
@@ -6587,6 +6800,18 @@ void main() {
       }
     }
 
+    function getLiveHeaderBottomOffset(frameH) {
+      const hdr = document.getElementById('liveTopHeader');
+      if (hdr && !hdr.classList.contains('hidden')) {
+        const fRect = els.phoneFrame.getBoundingClientRect();
+        const hRect = hdr.getBoundingClientRect();
+        if (hRect.height > 0 && hRect.bottom > fRect.top) {
+          return Math.round(Math.max(48, Math.min(frameH * 0.18, hRect.bottom - fRect.top + 6)));
+        }
+      }
+      return Math.round(Math.max(60, Math.min(82, frameH * 0.095)));
+    }
+
     function applyAutoLiveVideoFit() {
       if (!els.phoneFrame.classList.contains('real-live-active')) {
         resetLiveVideoFit();
@@ -6597,76 +6822,84 @@ void main() {
       const vh = els.hostVideo.videoHeight;
       if (!vw || !vh) return;
 
-      // Tampilan universal: tidak memilih/mengunci mode Komal, PK, Game,
-      // Obrolan, Sorotan, atau mode kamera. Seluruh frame stream dipertahankan.
       const fRect = els.phoneFrame.getBoundingClientRect();
       const frameW = fRect.width || 360;
       const frameH = fRect.height || 640;
-      // LIVE Komal/box (rasio mendekati persegi): mulai area video tepat
-      // di bawah header host termasuk label Peringkat Harian. LIVE portrait,
-      // PK landscape, dan game tetap memakai area layar penuh seperti semula.
+      const frameAspect = frameW / frameH;
       const streamAspect = vw / vh;
-      // Paksa probe visual berjalan sebelum membaca petunjuk layout.
-      // Layout multi-host/kisi sering tetap memakai kanvas portrait.
+
+      // Jalankan deteksi mode & probe visual ringan
       const visualModeNow = probeVisualLayoutLightweight();
-      const detectedMode = detectTikTokLiveMode(vw, vh);
-      const isKomalScreen =
-        ['3', '4', '6', '8', '9'].includes(String(visualModeNow || cachedVisualHint.modeId || '')) ||
-        ['3', '4', '6', '8', '9'].includes(String(detectedMode?.id || '')) ||
-        liveDetectedHints.hasGuest ||
-        liveDetectedHints.guestCount > 0;
-      const komalTopGap = Math.round(Math.max(54, Math.min(64, frameH * 0.075)));
+      const detectedMode = detectTikTokLiveMode(vw, vh) || TIKTOK_LIVE_MODES['1'];
+      const modeGroup = detectedMode.group || 'solo';
+      const isCleanMode = els.phoneFrame.classList.contains('clean-live-mode');
+
+      const needsHeaderClearance =
+        !isCleanMode && (
+          modeGroup === 'komal' ||
+          modeGroup === 'pk' ||
+          ['3', '4', '5', '6', '8', '9', 'pk', 'obrolan'].includes(String(visualModeNow || cachedVisualHint.modeId || '')) ||
+          liveDetectedHints.hasGuest ||
+          liveDetectedHints.guestCount > 0
+        );
+      const topOffset = needsHeaderClearance ? getLiveHeaderBottomOffset(frameH) : 0;
+
+      // Tentukan fit & posisi proporsional tanpa merusak rasio aspek
+      let objectFit = 'contain';
+      let objectPosition = 'center center';
+      if (modeGroup === 'solo' && Math.abs(streamAspect - frameAspect) <= 0.22) {
+        // Live solo potret mendekati 9:16: penuhi layar tanpa bar hitam
+        objectFit = 'cover';
+        objectPosition = 'center center';
+      } else if (modeGroup === 'game' && streamAspect < 0.85 && Math.abs(streamAspect - frameAspect) <= 0.22) {
+        objectFit = 'cover';
+        objectPosition = 'center center';
+      } else if (modeGroup === 'game' && streamAspect >= 1.15) {
+        objectFit = 'contain';
+        objectPosition = isCleanMode ? 'center center' : 'center 32%';
+      } else if (needsHeaderClearance) {
+        objectFit = 'contain';
+        objectPosition = 'center top';
+      } else {
+        objectFit = 'contain';
+        objectPosition = 'center center';
+      }
+
+      // Gunakan pergeseran vertikal lembut jika ada letterbox hitam atas (tanpa distorsi scaleY)
       const visualTop = Number(cachedVisualHint.topContentFrac || 0);
       const visualBottom = Number(cachedVisualHint.bottomContentFrac || 1);
       const hasUsableVisualCrop =
-        isKomalScreen &&
+        needsHeaderClearance &&
+        objectFit === 'contain' &&
         cachedVisualHint.modeId !== null &&
-        visualTop > 0.025 &&
-        visualBottom > visualTop + 0.12 &&
-        visualBottom < 0.995;
-      // Posisikan baris kotak pertama pada sekitar 5% tinggi layar,
-      // sehingga tampil rapat tepat di bawah label Peringkat Harian.
-      const targetContentTop = 0.05;
-      const targetContentBottom = 0.84;
-      const cropScale = hasUsableVisualCrop
-        ? Math.max(0.85, Math.min(2.4, (targetContentBottom - targetContentTop) / (visualBottom - visualTop)))
-        : 1;
-      const cropTranslateY = hasUsableVisualCrop
-        ? Math.round(frameH * (targetContentTop - visualTop * cropScale))
+        visualTop > 0.04 &&
+        visualBottom > visualTop + 0.15 &&
+        visualBottom < 0.99;
+      const availH = Math.max(120, frameH - topOffset);
+      const shiftY = hasUsableVisualCrop
+        ? Math.round(Math.max(-availH * 0.25, Math.min(0, -visualTop * availH * 0.55)))
         : 0;
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode?.id || 'auto'}|${Math.round(visualTop * 100)}|${Math.round(visualBottom * 100)}|${isKomalScreen ? 'komal-below-header' : 'universal'}|${hasUsableVisualCrop ? 'crop' : 'nocrop'}`;
+
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode.id}|${topOffset}|${objectFit}|${objectPosition}|${shiftY}|${isCleanMode ? 1 : 0}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
-      currentLiveLayoutMode = 'auto';
-      currentTikTokModeInfo = {
-        id: 'auto',
-        category: 'TikTok LIVE',
-        name: 'Tampilan otomatis semua jenis LIVE',
-        group: 'auto',
-        fit: 'contain',
-        pos: 'center center'
-      };
+      currentLiveLayoutMode = modeGroup;
+      currentTikTokModeInfo = detectedMode;
 
       if (currentLiveMeta) {
-        currentLiveMeta.detectedLayoutMode = 'auto';
+        currentLiveMeta.detectedLayoutMode = modeGroup;
         currentLiveMeta.detectedTikTokMode = currentTikTokModeInfo;
       }
 
-      // Seluruh gambar LIVE ditampilkan utuh agar panel tamu, PK, game,
-      // live obrolan, dan layout multi-kotak tidak terpotong.
-      els.hostVideo.style.top = isKomalScreen ? `${komalTopGap}px` : '0';
+      els.hostVideo.style.top = `${topOffset}px`;
       els.hostVideo.style.left = '0';
       els.hostVideo.style.width = '100%';
-      els.hostVideo.style.height = isKomalScreen ? `calc(100% - ${komalTopGap}px)` : '100%';
+      els.hostVideo.style.height = topOffset > 0 ? `calc(100% - ${topOffset}px)` : '100%';
       els.hostVideo.style.maxHeight = 'none';
-      els.hostVideo.style.objectFit = 'contain';
-      els.hostVideo.style.objectPosition = isKomalScreen ? 'center top' : 'center center';
-      // Jika stream memiliki bidang hitam kosong di atas/bawah, rapatkan
-      // area konten multi-host agar kotak tamu mulai dekat di bawah header.
-      els.hostVideo.style.transform = hasUsableVisualCrop
-        ? `translate3d(0, ${cropTranslateY}px, 0) scaleY(${cropScale})`
-        : 'translateZ(0)';
+      els.hostVideo.style.objectFit = objectFit;
+      els.hostVideo.style.objectPosition = objectPosition;
+      els.hostVideo.style.transform = shiftY !== 0 ? `translate3d(0, ${shiftY}px, 0)` : 'translateZ(0)';
       els.hostVideo.style.transformOrigin = 'center top';
 
       if (els.joinFeedContainer) {
@@ -6675,7 +6908,7 @@ void main() {
       }
 
       if (liveEls.liveStreamStatus && currentLiveUsername && !liveEventWarningMsg) {
-        liveEls.liveStreamStatus.textContent = `🔴 LIVE @${currentLiveUsername} • Tampilan otomatis`;
+        liveEls.liveStreamStatus.textContent = `🔴 LIVE @${currentLiveUsername} • ${detectedMode.name}`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
       }
     }
@@ -6819,24 +7052,37 @@ void main() {
     async function connectLiveStream() {
       
       
-      const backendUrl = (window.location.protocol.startsWith('http')) ? window.location.origin : '';
-      const rawUser = (liveEls.inputLiveUsername?.value || '').trim().replace(/^@+/, '');
+      const backendUrl = getLiveBackendUrl();
+      const parsedInput = normalizeTikTokInput(liveEls.inputLiveUsername?.value || '');
+      const rawUser = parsedInput.username;
 
-      if (!backendUrl) {
-        showToast('Isi URL Backend Proxy terlebih dahulu');
+      if (!parsedInput.raw || (!rawUser && !parsedInput.isVideoUrl)) {
+        showToast('Masukkan username, @username, atau link live TikTok');
+        return;
+      }
+      if (!rawUser && parsedInput.isVideoUrl) {
+        showToast('Gunakan link profil/live TikTok (cth: tiktok.com/@user/live) atau @username');
         if (liveEls.liveStreamStatus) {
-          liveEls.liveStreamStatus.textContent = 'Error: URL Backend Proxy belum diisi';
-          liveEls.liveStreamStatus.className = 'text-[11px] text-red-400';
+          liveEls.liveStreamStatus.textContent = 'Masukkan @username atau link tiktok.com/@user/live';
+          liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
         }
         return;
       }
-      if (!rawUser) {
-        showToast('Masukkan username TikTok yang sedang live');
+      if (!backendUrl) {
+        showToast('Server live belum tersedia — isi Pengaturan Server Live');
+        if (liveEls.liveStreamStatus) {
+          liveEls.liveStreamStatus.textContent = 'Isi Pengaturan Server Live (Opsional) untuk konek ke server milikmu.';
+          liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
+        }
         return;
       }
 
-      
-      localStorage.setItem('tiktok_live_last_username', rawUser);
+      try {
+        localStorage.setItem('tiktok_live_last_username', rawUser);
+        if (liveEls.inputBackendUrl) {
+          localStorage.setItem('tiktok_live_backend_url', String(liveEls.inputBackendUrl.value || '').trim().replace(/\/+$/, ''));
+        }
+      } catch {}
 
       // Tautkan suara live langsung saat tombol Tonton diklik (user gesture)
       userManuallyMutedLive = false;
@@ -6865,7 +7111,8 @@ void main() {
         });
         let data = null;
         try { data = await res.json(); } catch {}
-        let isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+        data = data ? normalizeLiveMeta(data, rawUser) : null;
+        let isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
         if (isHostOffline) {
           // Retry sekali setelah 1 detik untuk menghindari false-negative sementara saat baru konek
           await new Promise((r) => setTimeout(r, 1000));
@@ -6875,7 +7122,8 @@ void main() {
             });
             data = null;
             try { data = await res.json(); } catch {}
-            isHostOffline = !res.ok || !data || !data.ok || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+            data = data ? normalizeLiveMeta(data, rawUser) : null;
+            isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
           } catch {}
         }
         if (isHostOffline) {
@@ -7177,6 +7425,21 @@ void main() {
     if (liveEls.connectLiveBtn) {
       liveEls.connectLiveBtn.addEventListener('click', connectLiveStream);
     }
+    if (liveEls.inputLiveUsername) {
+      liveEls.inputLiveUsername.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          connectLiveStream();
+        }
+      });
+    }
+    if (liveEls.inputBackendUrl) {
+      liveEls.inputBackendUrl.addEventListener('change', () => {
+        try {
+          localStorage.setItem('tiktok_live_backend_url', String(liveEls.inputBackendUrl.value || '').trim().replace(/\/+$/, ''));
+        } catch {}
+      });
+    }
     if (liveEls.disconnectLiveBtn) {
       liveEls.disconnectLiveBtn.addEventListener('click', () => {
         stopLiveStream(true);
@@ -7209,19 +7472,24 @@ void main() {
     }
 
     function initLiveStreamSettings() {
-      localStorage.removeItem('tiktok_live_layout_mode');
-      
-      const savedUser = localStorage.getItem('tiktok_live_last_username') || '';
-      const cleanMode = localStorage.getItem('tiktok_live_clean_mode') === '1';
-      
+      try { localStorage.removeItem('tiktok_live_layout_mode'); } catch {}
+      let savedUser = '';
+      let savedBackend = '';
+      let cleanMode = false;
+      try {
+        savedUser = localStorage.getItem('tiktok_live_last_username') || '';
+        savedBackend = localStorage.getItem('tiktok_live_backend_url') || '';
+        cleanMode = localStorage.getItem('tiktok_live_clean_mode') === '1';
+      } catch {}
       if (liveEls.inputLiveUsername) liveEls.inputLiveUsername.value = savedUser;
+      if (liveEls.inputBackendUrl) liveEls.inputBackendUrl.value = savedBackend;
       applyCleanLiveMode(cleanMode);
     }
 
     els.hostVideo.addEventListener('ended', () => {
       if (els.phoneFrame.classList.contains('real-live-active')) {
-        const bUrl = (liveEls.inputBackendUrl?.value || DEFAULT_LIVE_BACKEND_URL).trim().replace(/\/+$/, '');
-        verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
+        const bUrl = getLiveBackendUrl();
+        if (bUrl) verifyAndHandleHostOffline(bUrl, currentLiveUsername, 'Siaran LIVE telah berakhir (Host Offline).');
       }
     });
 
