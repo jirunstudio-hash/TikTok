@@ -580,15 +580,21 @@
     #bottomBarHotspots button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 
 
-    /* GIFT OVERLAY WEBGL (Utuh Tidak Pecah + Memudar Halus di Atas Seperti Video Referensi) */
-    .gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transition:opacity .22s cubic-bezier(.22,1,.36,1);will-change:opacity}
+    #hostVideo, #hostPhoto {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      will-change: transform;
+    }
+
+    /* GIFT OVERLAY WEBGL (Halus & Menyatu Tanpa Garis Patah) */
+    .gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transition:opacity .26s cubic-bezier(.22,1,.36,1);will-change:opacity}
     .gift-overlay.visible{opacity:1}
-    .gift-overlay.fading-out{opacity:0;transition:opacity .30s ease-out}
+    .gift-overlay.fading-out{opacity:0;transition:opacity .38s ease-out}
     #giftAnimVideo{display:none}
-    #giftAnimCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center bottom;pointer-events:none;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;transform:translate3d(0,0,0);backface-visibility:hidden;z-index:2}
+    #giftAnimCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;pointer-events:none;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;transform:translate3d(0,0,0);backface-visibility:hidden;z-index:2}
     .gift-overlay.video-fallback #giftAnimVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;border:0!important;outline:0!important;z-index:3;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.06) 16%,rgba(0,0,0,0.38) 32%,rgba(0,0,0,0.84) 48%,#000 60%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.06) 16%,rgba(0,0,0,0.38) 32%,rgba(0,0,0,0.84) 48%,#000 60%,#000 100%)}
     .gift-overlay.video-fallback #giftAnimCanvas{display:none}
-    .gift-overlay.video-normal #giftAnimVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:3;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,transparent 28%,rgba(0,0,0,0.22) 40%,rgba(0,0,0,0.68) 51%,#000 62%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,transparent 28%,rgba(0,0,0,0.22) 40%,rgba(0,0,0,0.68) 51%,#000 62%,#000 100%)}
+    .gift-overlay.video-normal #giftAnimVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:3;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,transparent 34%,rgba(0,0,0,0.12) 42%,rgba(0,0,0,0.48) 50%,rgba(0,0,0,0.86) 57%,#000 64%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,transparent 34%,rgba(0,0,0,0.12) 42%,rgba(0,0,0,0.48) 50%,rgba(0,0,0,0.86) 57%,#000 64%,#000 100%)}
     .gift-overlay.video-normal #giftAnimCanvas{display:none}
 
     #emptyScreenHint.hint-off { opacity: 0; }
@@ -1027,6 +1033,7 @@
         autoplay
         loop
         playsinline
+        preload="auto"
         muted
       ></video>
 
@@ -1162,8 +1169,8 @@
       </div>
     </div>
 
-    <!-- Area bawah selalu hitam saat belum ada foto galeri -->
-    <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[74px] z-29 bg-black pointer-events-none"></div>
+    <!-- Vignette bawah halus agar cahaya animasi gift tetap tembus sampai dasar layar -->
+    <div id="bottomBarBlackBase" class="absolute bottom-0 inset-x-0 h-[84px] z-[25] bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none"></div>
     <!-- LAYER 5: Bottom Bar (default black; shown only via gallery photo) -->
     <div id="bottomBarPhotoWrap" class="absolute bottom-[16px] inset-x-0 z-[35] hidden pointer-events-auto flex justify-center items-end bg-transparent">
       <div class="relative w-full" style="aspect-ratio: 1597 / 242;">
@@ -1205,7 +1212,7 @@
         ✕
       </button>
     </div>
-    <footer id="defaultBottomBar" class="absolute bottom-[22px] inset-x-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent flex flex-col">
+    <footer id="defaultBottomBar" class="absolute bottom-[22px] inset-x-0 z-30 bg-gradient-to-t from-black/75 via-black/35 to-transparent flex flex-col">
       <div class="px-2.5 pt-2 pb-2.5 flex items-center gap-2">
         <div class="flex-1 flex items-center bg-[#232329]/90 rounded-full px-3.5 py-2 border border-white/5">
           <input
@@ -2464,10 +2471,11 @@
     }
 
     /*************************************************************************
-     * WEBGL GIFT OVERLAY RENDERER (Utuh Tidak Pecah + Memudar Halus di Atas)
+     * WEBGL GIFT OVERLAY RENDERER (Halus & Menyatu Tanpa Garis Patah)
      *************************************************************************/
     let gl = null, glProgram = null, glTexture = null, glBuffers = {}, glReady = false;
     let uTopFadeLoc = null, uSideFadeLoc = null, uMasterAlphaLoc = null, uIsCoverLoc = null;
+    let uUvRectLoc = null, uBoxRectLoc = null;
     let renderActive = false, renderFrameId = null, lastVideoTime = -1, firstFrameShown = false, textureUploadedOnce = false;
     let giftVideoGeneration = 0, activeFinishHandler = null, activeSafetyTimer = null, activeLoadTimer = null;
     let giftVideoQueue = [], isPlayingGiftVideo = false;
@@ -2486,14 +2494,21 @@
         });
         if (!gl) return false;
 
-        const vs = `attribute vec2 a_pos;attribute vec2 a_tex;varying vec2 v_tex;void main(){gl_Position=vec4(a_pos,0.0,1.0);v_tex=a_tex;}`;
+        const vs = `attribute vec2 a_pos;attribute vec2 a_tex;varying vec2 v_screen;void main(){gl_Position=vec4(a_pos,0.0,1.0);v_screen=a_tex;}`;
         const fs = `precision highp float;
 uniform sampler2D u_tex;
 uniform float u_topFade;
 uniform float u_sideFade;
 uniform float u_masterAlpha;
 uniform float u_isCover;
-varying vec2 v_tex;
+uniform vec4 u_uvRect;
+uniform vec4 u_boxRect;
+varying vec2 v_screen;
+
+float smootherstep(float e0, float e1, float x) {
+  float t = clamp((x - e0) / max(e1 - e0, 0.0001), 0.0, 1.0);
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
 
 float getGreenScore(vec3 col) {
   float maxRB = max(col.r, col.b);
@@ -2502,26 +2517,32 @@ float getGreenScore(vec3 col) {
 }
 
 void main() {
+  if (v_screen.x < u_boxRect.x || v_screen.x > u_boxRect.z || v_screen.y < u_boxRect.y || v_screen.y > u_boxRect.w) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+
+  vec2 boxUV = (v_screen - u_boxRect.xy) / max(u_boxRect.zw - u_boxRect.xy, vec2(0.0001));
+  vec2 v_tex = mix(u_uvRect.xy, u_uvRect.zw, boxUV);
   vec4 c = texture2D(u_tex, v_tex);
 
-  vec4 s1 = texture2D(u_tex, vec2(0.05, 0.05));
-  vec4 s2 = texture2D(u_tex, vec2(0.95, 0.05));
-  vec4 s3 = texture2D(u_tex, vec2(0.05, 0.95));
-  vec4 s4 = texture2D(u_tex, vec2(0.95, 0.95));
-  vec4 s5 = texture2D(u_tex, vec2(0.50, 0.04));
-  vec4 s6 = texture2D(u_tex, vec2(0.50, 0.96));
-  vec4 s7 = texture2D(u_tex, vec2(0.04, 0.50));
-  vec4 s8 = texture2D(u_tex, vec2(0.96, 0.50));
+  vec4 s1 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.05, 0.05)));
+  vec4 s2 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.95, 0.05)));
+  vec4 s3 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.05, 0.95)));
+  vec4 s4 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.95, 0.95)));
+  vec4 s5 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.50, 0.04)));
+  vec4 s6 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.50, 0.96)));
+  vec4 s7 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.04, 0.50)));
+  vec4 s8 = texture2D(u_tex, mix(u_uvRect.xy, u_uvRect.zw, vec2(0.96, 0.50)));
 
-  float topMask = pow(smoothstep(0.0, max(u_topFade, 0.22), v_tex.y), 1.65);
   float sideMask = (u_sideFade > 0.001)
-    ? (smoothstep(0.0, u_sideFade, v_tex.x) * (1.0 - smoothstep(1.0 - u_sideFade, 1.0, v_tex.x)))
+    ? (smootherstep(0.0, u_sideFade, boxUV.x) * (1.0 - smootherstep(1.0 - u_sideFade, 1.0, boxUV.x)))
     : 1.0;
-  float frameFeather = topMask * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
 
   float minCornerAlpha = min(min(min(s1.a, s2.a), min(s3.a, s4.a)), min(min(s5.a, s6.a), min(s7.a, s8.a)));
   if (minCornerAlpha < 0.92) {
-    float a = clamp(c.a, 0.0, 1.0) * frameFeather;
+    float topEdge = smootherstep(0.0, 0.04, boxUV.y);
+    float a = clamp(c.a, 0.0, 1.0) * topEdge * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
     gl_FragColor = vec4(c.rgb * a, a);
     return;
   }
@@ -2541,14 +2562,14 @@ void main() {
     float greenDiff = c.g - maxRB;
     float keyMask = smoothstep(0.025, 0.15, greenDiff) * smoothstep(0.09, 0.22, c.g);
     float alpha = clamp(1.0 - keyMask, 0.0, 1.0);
-    alpha = smoothstep(0.04, 0.96, alpha) * frameFeather;
+    alpha = smootherstep(0.04, 0.96, alpha) * smootherstep(0.0, 0.06, boxUV.y) * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
 
     float spill = smoothstep(0.0, 0.11, greenDiff);
     vec3 cleanRgb = c.rgb;
     cleanRgb.g = mix(c.g, min(c.g, maxRB * 0.98 + 0.006), spill);
 
     float luma = dot(cleanRgb, vec3(0.299, 0.587, 0.114));
-    cleanRgb = clamp(mix(vec3(luma), cleanRgb, 1.08), 0.0, 1.0);
+    cleanRgb = clamp(mix(vec3(luma), cleanRgb, 1.06), 0.0, 1.0);
 
     gl_FragColor = vec4(cleanRgb * alpha, alpha);
     return;
@@ -2563,33 +2584,30 @@ void main() {
   float l7 = max(s7.r, max(s7.g, s7.b));
   float l8 = max(s8.r, max(s8.g, s8.b));
 
-  float bgLevel = min(min(min(l1, l2), min(l3, l4)), min(min(l5, l6), min(l7, l8)));
-  float bottomLevel = max(max(l3, l4), l6);
+  float topMax = max(max(l1, l2), l5);
+  float edgeMax = max(max(max(l1, l2), max(l3, l4)), max(max(l5, l6), max(l7, l8)));
+  float blackKeyWeight = smoothstep(0.11, 0.03, edgeMax);
 
-  if (bgLevel > 0.10 || bottomLevel > 0.08) {
-    float sceneMask = (u_isCover > 0.5)
-      ? pow(smoothstep(0.28, 0.56, v_tex.y), 1.55)
-      : pow(smoothstep(0.0, max(u_topFade, 0.34), v_tex.y), 1.50);
+  float maxC = max(c.r, max(c.g, c.b));
+  float blackKeyAlpha = smoothstep(0.02, 0.22, maxC) * smootherstep(0.0, 0.06, boxUV.y);
 
-    float maxC = max(c.r, max(c.g, c.b));
-    float topBlackFade = (u_isCover > 0.5 && bgLevel <= 0.08)
-      ? mix(smoothstep(0.025, 0.10, maxC), 1.0, smoothstep(0.44, 0.58, v_tex.y))
-      : 1.0;
+  float sceneVertMask = (u_isCover > 0.5)
+    ? smootherstep(0.36, 0.58, v_screen.y)
+    : smootherstep(0.0, max(u_topFade, 0.42), boxUV.y);
 
-    float alpha = sceneMask * topBlackFade * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
-    gl_FragColor = vec4(c.rgb * alpha, alpha);
-    return;
-  }
+  float darkTopWeight = smoothstep(0.12, 0.03, topMax);
+  float sceneBlackFade = mix(
+    1.0,
+    mix(smoothstep(0.02, 0.11, maxC), 1.0, smootherstep(0.42, 0.60, boxUV.y)),
+    darkTopWeight
+  );
+  float sceneAlpha = sceneVertMask * sceneBlackFade;
 
-  float blackFloor = clamp(bgLevel + 0.024, 0.028, 0.11);
-  vec3 cleanRgb = max(c.rgb - vec3(blackFloor), vec3(0.0)) / max(1.0 - blackFloor, 0.001);
-  float maxC = max(cleanRgb.r, max(cleanRgb.g, cleanRgb.b));
+  float alpha = mix(sceneAlpha, blackKeyAlpha, blackKeyWeight) * sideMask * clamp(u_masterAlpha, 0.0, 1.0);
+  float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 outRgb = clamp(mix(vec3(luma), c.rgb, 1.05), 0.0, 1.0);
 
-  float alpha = smoothstep(0.025, 0.24, maxC) * frameFeather;
-  float luma = dot(cleanRgb, vec3(0.299, 0.587, 0.114));
-  cleanRgb = clamp(mix(vec3(luma), cleanRgb, 1.08), 0.0, 1.0);
-
-  gl_FragColor = vec4(cleanRgb * alpha, alpha);
+  gl_FragColor = vec4(outRgb * alpha, alpha);
 }`;
 
         function cs(t, s) {
@@ -2636,10 +2654,15 @@ void main() {
         uSideFadeLoc = gl.getUniformLocation(glProgram, 'u_sideFade');
         uMasterAlphaLoc = gl.getUniformLocation(glProgram, 'u_masterAlpha');
         uIsCoverLoc = gl.getUniformLocation(glProgram, 'u_isCover');
-        gl.uniform1f(uTopFadeLoc, 0.36);
-        gl.uniform1f(uSideFadeLoc, 0.035);
+        uUvRectLoc = gl.getUniformLocation(glProgram, 'u_uvRect');
+        uBoxRectLoc = gl.getUniformLocation(glProgram, 'u_boxRect');
+
+        gl.uniform1f(uTopFadeLoc, 0.42);
+        gl.uniform1f(uSideFadeLoc, 0.015);
         gl.uniform1f(uMasterAlphaLoc, 1.0);
         gl.uniform1f(uIsCoverLoc, 1.0);
+        gl.uniform4f(uUvRectLoc, 0.0, 0.0, 1.0, 1.0);
+        gl.uniform4f(uBoxRectLoc, 0.0, 0.0, 1.0, 1.0);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         glReady = true;
@@ -2660,8 +2683,8 @@ void main() {
     }
 
     function smoothstepJS(edge0, edge1, x) {
-      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-      return t * t * (3 - 2 * t);
+      const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(edge1 - edge0, 0.0001)));
+      return t * t * t * (t * (t * 6 - 15) + 10);
     }
 
     function renderGiftFrame() {
@@ -2679,11 +2702,11 @@ void main() {
         if (needsUpload) lastVideoTime = v.currentTime;
 
         let masterAlpha = 1.0;
-        if (v.currentTime < 0.18) {
-          masterAlpha *= smoothstepJS(0, 0.18, v.currentTime);
+        if (v.currentTime < 0.26) {
+          masterAlpha *= smoothstepJS(0, 0.26, v.currentTime);
         }
-        if (v.duration && Number.isFinite(v.duration) && v.duration > 0.50) {
-          const fadeOutDur = Math.min(0.45, v.duration * 0.32);
+        if (v.duration && Number.isFinite(v.duration) && v.duration > 0.65) {
+          const fadeOutDur = Math.min(0.48, v.duration * 0.30);
           const rem = v.duration - v.currentTime;
           if (rem < fadeOutDur) {
             masterAlpha *= smoothstepJS(0, fadeOutDur, rem);
@@ -2865,7 +2888,7 @@ void main() {
             const nextGift = giftVideoQueue.shift();
             playGiftAnimationVideoInternal(nextGift);
           }
-        }, 300);
+        }, 380);
       }
 
       activeFinishHandler = finish;
@@ -2910,34 +2933,56 @@ void main() {
         if (finished || gen !== giftVideoGeneration) return;
 
         const ow = v.videoWidth || 720, oh = v.videoHeight || 1280;
-        const sc = Math.min(1, 1080 / ow, 1920 / oh);
-        const rw = Math.max(1, Math.round(ow * sc)), rh = Math.max(1, Math.round(oh * sc));
         const videoAspect = ow / oh;
         const useCover = videoAspect < 0.85;
+
+        const rect = ov.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const frameW = rect.width || 360;
+        const frameH = rect.height || 640;
+        const rawW = Math.max(540, Math.round(frameW * dpr));
+        const rawH = Math.max(960, Math.round(frameH * dpr));
+        const sc = Math.min(1, 1080 / rawW, 1920 / rawH);
+        const rw = Math.max(1, Math.round(rawW * sc));
+        const rh = Math.max(1, Math.round(rawH * sc));
+        const canvasAspect = rw / rh;
 
         c.width = rw;
         c.height = rh;
         c.style.width = '100%';
         c.style.height = '100%';
-        c.style.objectFit = useCover ? 'cover' : 'contain';
-        c.style.objectPosition = 'center bottom';
+
+        let bx0 = 0.0, by0 = 0.0, bx1 = 1.0, by1 = 1.0;
+        let u0 = 0.0, v0 = 0.0, u1 = 1.0, v1 = 1.0;
+        if (useCover) {
+          if (videoAspect > canvasAspect) {
+            const wFrac = canvasAspect / videoAspect;
+            u0 = 0.5 - 0.5 * wFrac;
+            u1 = 0.5 + 0.5 * wFrac;
+          } else {
+            const hFrac = videoAspect / canvasAspect;
+            v0 = Math.max(0.0, 1.0 - hFrac);
+            v1 = 1.0;
+          }
+        } else {
+          const hFrac = Math.min(1.0, Math.max(0.1, canvasAspect / videoAspect));
+          by0 = Math.max(0.0, 1.0 - hFrac);
+          by1 = 1.0;
+        }
 
         if (isNormalMode) {
-          const frameW = ov.clientWidth || 360;
-          const frameH = ov.clientHeight || 640;
-          const containerAspect = frameW / frameH;
           v.style.objectFit = useCover ? 'cover' : 'contain';
           v.style.objectPosition = 'center bottom';
           let topPct = 0;
-          if (!useCover && videoAspect > containerAspect) {
+          if (!useCover && videoAspect > frameW / frameH) {
             const renderedH = frameW / videoAspect;
             topPct = Math.max(0, ((frameH - renderedH) / frameH) * 100);
           }
-          const startPct = useCover ? 32 : topPct;
-          const span = useCover ? 24 : 28;
+          const startPct = useCover ? 34 : topPct;
+          const span = useCover ? 26 : 30;
           const fadeEndPct = Math.min(100, startPct + span);
           const midPct = startPct + span * 0.50;
-          const maskGrad = `linear-gradient(to bottom, transparent ${startPct.toFixed(1)}%, rgba(0,0,0,0.55) ${midPct.toFixed(1)}%, #000 ${fadeEndPct.toFixed(1)}%, #000 100%)`;
+          const maskGrad = `linear-gradient(to bottom, transparent ${startPct.toFixed(1)}%, rgba(0,0,0,0.45) ${midPct.toFixed(1)}%, #000 ${fadeEndPct.toFixed(1)}%, #000 100%)`;
           v.style.webkitMaskImage = maskGrad;
           v.style.maskImage = maskGrad;
         }
@@ -2946,9 +2991,11 @@ void main() {
           gl.viewport(0, 0, rw, rh);
           gl.useProgram(glProgram);
           gl.uniform1f(uTopFadeLoc, useCover ? 0.36 : 0.44);
-          gl.uniform1f(uSideFadeLoc, useCover ? 0.035 : 0.0);
+          gl.uniform1f(uSideFadeLoc, useCover ? 0.015 : 0.0);
           gl.uniform1f(uMasterAlphaLoc, 0.0);
           gl.uniform1f(uIsCoverLoc, useCover ? 1.0 : 0.0);
+          gl.uniform4f(uUvRectLoc, u0, v0, u1, v1);
+          gl.uniform4f(uBoxRectLoc, bx0, by0, bx1, by1);
 
           const pl = gl.getAttribLocation(glProgram, 'a_pos');
           gl.bindBuffer(gl.ARRAY_BUFFER, glBuffers.pos);
