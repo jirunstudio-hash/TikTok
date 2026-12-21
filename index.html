@@ -1546,7 +1546,25 @@
             <span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full font-bold">IndexedDB</span>
           </div>
 
-          <div id="giftVideoSettingsList" class="space-y-2.5"></div>
+          <div class="space-y-2">
+            <div class="flex items-center gap-1.5">
+              <input
+                id="inputGiftVideoSearch"
+                type="text"
+                placeholder="Cari gift (urutan sesuai Panel Hadiah)..."
+                class="flex-1 bg-black/50 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-white/45 focus:outline-none focus:border-cyan-400"
+              />
+              <button
+                id="toggleSavedGiftVideosBtn"
+                type="button"
+                class="text-[10px] bg-white/10 hover:bg-white/20 text-white/85 px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 transition"
+              >
+                Semua (836)
+              </button>
+            </div>
+            <p class="text-[10px] text-white/50">Semua 836 ikon gift (urutan sama persis dengan Panel Hadiah) bisa dipasang video animasi permanen.</p>
+          </div>
+          <div id="giftVideoSettingsList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 custom-scroll"></div>
 
           <div>
             <label for="selectBlendMode" class="block text-white/80 font-semibold mb-1">
@@ -2389,7 +2407,7 @@
       const hintEl = els.giftFallbackCard.querySelector('div:last-child');
       if (hintEl && hintEl !== els.giftFallbackTitle) {
         const isRealLive = els.phoneFrame.classList.contains('real-live-active');
-        hintEl.style.display = (!isRealLive && gift.videoKey) ? '' : 'none';
+        hintEl.style.display = (!isRealLive && objectUrls[getGiftVideoKey(gift)]) ? '' : 'none';
       }
 
       els.giftFallbackCard.classList.remove('fallback-gift-anim');
@@ -2453,7 +2471,7 @@ void main() {
   vec4 s7 = texture2D(u_tex, vec2(0.04, 0.50));
   vec4 s8 = texture2D(u_tex, vec2(0.96, 0.50));
 
-  float topMask = pow(smoothstep(0.0, max(u_topFade, 0.01), v_tex.y), 1.35);
+  float topMask = pow(smoothstep(0.0, max(u_topFade, 0.22), v_tex.y), 1.65);
   float sideMask = (u_sideFade > 0.001)
     ? (smoothstep(0.0, u_sideFade, v_tex.x) * (1.0 - smoothstep(1.0 - u_sideFade, 1.0, v_tex.x)))
     : 1.0;
@@ -2576,8 +2594,8 @@ void main() {
         uSideFadeLoc = gl.getUniformLocation(glProgram, 'u_sideFade');
         uMasterAlphaLoc = gl.getUniformLocation(glProgram, 'u_masterAlpha');
         uIsCoverLoc = gl.getUniformLocation(glProgram, 'u_isCover');
-        gl.uniform1f(uTopFadeLoc, 0.28);
-        gl.uniform1f(uSideFadeLoc, 0.0);
+        gl.uniform1f(uTopFadeLoc, 0.36);
+        gl.uniform1f(uSideFadeLoc, 0.035);
         gl.uniform1f(uMasterAlphaLoc, 1.0);
         gl.uniform1f(uIsCoverLoc, 1.0);
         gl.enable(gl.BLEND);
@@ -2619,11 +2637,11 @@ void main() {
         if (needsUpload) lastVideoTime = v.currentTime;
 
         let masterAlpha = 1.0;
-        if (v.currentTime < 0.10) {
-          masterAlpha *= smoothstepJS(0, 0.10, v.currentTime);
+        if (v.currentTime < 0.18) {
+          masterAlpha *= smoothstepJS(0, 0.18, v.currentTime);
         }
-        if (v.duration && Number.isFinite(v.duration) && v.duration > 0.45) {
-          const fadeOutDur = Math.min(0.38, v.duration * 0.30);
+        if (v.duration && Number.isFinite(v.duration) && v.duration > 0.50) {
+          const fadeOutDur = Math.min(0.45, v.duration * 0.32);
           const rem = v.duration - v.currentTime;
           if (rem < fadeOutDur) {
             masterAlpha *= smoothstepJS(0, fadeOutDur, rem);
@@ -2700,9 +2718,17 @@ void main() {
       }
     }
 
+    function getGiftVideoKey(gift) {
+      if (!gift) return '';
+      if (gift.videoKey) return gift.videoKey;
+      const safeId = String(gift.id || gift.name || 'item').replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `gift_video_${safeId}`;
+    }
+
     function playGiftAnimationVideo(gift) {
-      if (!gift || !gift.videoKey) return;
-      const videoUrl = objectUrls[gift.videoKey];
+      const vKey = getGiftVideoKey(gift);
+      if (!gift || !vKey) return;
+      const videoUrl = objectUrls[vKey];
       if (!videoUrl) return;
 
       if (isPlayingGiftVideo) {
@@ -2713,12 +2739,13 @@ void main() {
     }
 
     function playGiftAnimationVideoInternal(gift) {
-      if (!gift || !gift.videoKey) {
+      const vKey = getGiftVideoKey(gift);
+      if (!gift || !vKey) {
         isPlayingGiftVideo = false;
         return;
       }
 
-      const videoUrl = objectUrls[gift.videoKey];
+      const videoUrl = objectUrls[vKey];
       if (!videoUrl) {
         isPlayingGiftVideo = false;
         if (giftVideoQueue.length > 0) {
@@ -2876,8 +2903,8 @@ void main() {
         if (glReady && gl) {
           gl.viewport(0, 0, rw, rh);
           gl.useProgram(glProgram);
-          gl.uniform1f(uTopFadeLoc, useCover ? 0.14 : 0.28);
-          gl.uniform1f(uSideFadeLoc, 0.0);
+          gl.uniform1f(uTopFadeLoc, useCover ? 0.36 : 0.44);
+          gl.uniform1f(uSideFadeLoc, useCover ? 0.035 : 0.0);
           gl.uniform1f(uMasterAlphaLoc, 0.0);
           gl.uniform1f(uIsCoverLoc, useCover ? 1.0 : 0.0);
 
@@ -4328,29 +4355,56 @@ void main() {
       }
     }
 
+    let giftVideoSearchTerm = '';
+    let giftVideoSavedOnly = false;
+    const giftVideoSizeMap = {};
+
     function renderGiftVideoSettingsList() {
       if (!els.giftVideoSettingsList) return;
-      els.giftVideoSettingsList.innerHTML = '';
+      const listEl = els.giftVideoSettingsList;
+      listEl.innerHTML = '';
 
-      GIFTS_CATALOG.filter((g) => g.videoKey).forEach((gift) => {
-        const key = gift.videoKey;
+      const q = (giftVideoSearchTerm || '').trim().toLowerCase();
+      const filtered = [];
+      for (let i = 0; i < GIFTS_CATALOG.length; i++) {
+        const gift = GIFTS_CATALOG[i];
+        const key = getGiftVideoKey(gift);
+        const hasVideo = !!objectUrls[key];
+        if (giftVideoSavedOnly && !hasVideo) continue;
+        if (q && !gift.name.toLowerCase().includes(q) && !String(gift.coins).includes(q) && !String(i + 1).includes(q)) continue;
+        filtered.push({ gift, key, idx: i + 1, hasVideo });
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="py-6 text-center text-[11px] text-white/50">Tidak ada gift yang cocok.</div>';
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach(({ gift, key, idx, hasVideo }) => {
         const card = document.createElement('div');
-        card.className = 'p-2.5 rounded-xl bg-black/40 border border-white/10 space-y-1.5';
+        card.className = 'p-2 rounded-xl bg-black/40 border border-white/10 space-y-1.5';
+        const sizeLabel = hasVideo && giftVideoSizeMap[key]
+          ? `Tersimpan permanen (${giftVideoSizeMap[key]} MB)`
+          : hasVideo
+            ? 'Tersimpan permanen'
+            : 'Belum ada video tersimpan';
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <img src="${gift.icon}" alt="${gift.name}" class="w-7 h-7 object-contain shrink-0" />
+              <span class="text-[10px] font-bold text-white/40 w-6 text-right shrink-0 tabular-nums">#${idx}</span>
+              <img src="${gift.icon}" alt="${gift.name}" loading="lazy" class="w-7 h-7 object-contain shrink-0" />
               <div class="min-w-0">
-                <div class="font-bold text-white truncate">Animasi Gift: ${gift.name}</div>
-                <div data-video-status="${key}" class="text-[10px] text-white/60">Belum ada video tersimpan</div>
+                <div class="font-bold text-white text-[11.5px] truncate">${gift.name} <span class="text-[10px] text-amber-300/80 font-semibold">(${formatGiftCoinNumber(gift.coins)})</span></div>
+                <div data-video-status="${key}" class="text-[10px] ${hasVideo ? 'text-emerald-400' : 'text-white/60'}">${sizeLabel}</div>
               </div>
             </div>
-            <button data-delete-video="${key}" type="button" class="text-[10px] bg-red-500/20 hover:bg-red-500/35 text-red-300 px-2 py-1 rounded-lg hidden shrink-0">
+            <button data-delete-video="${key}" type="button" class="text-[10px] bg-red-500/20 hover:bg-red-500/35 text-red-300 px-2 py-1 rounded-lg ${hasVideo ? '' : 'hidden'} shrink-0">
               Hapus
             </button>
           </div>
-          <label class="block cursor-pointer bg-white/10 hover:bg-white/15 text-center py-1.5 px-3 rounded-lg font-semibold text-white transition">
-            <span>🎬 Upload Video ${gift.name} (Permanen)</span>
+          <label class="block cursor-pointer bg-white/10 hover:bg-white/15 text-center py-1 px-2.5 rounded-lg font-semibold text-[11px] text-white transition">
+            <span>🎬 Upload Video ${gift.name}</span>
             <input data-upload-video="${key}" type="file" accept="video/*" class="hidden" />
           </label>
         `;
@@ -4363,6 +4417,7 @@ void main() {
           if (!file) return;
           try {
             await saveMediaBlob(key, file);
+            giftVideoSizeMap[key] = (file.size / (1024 * 1024)).toFixed(1);
             updateGiftVideoStatusUI(key, file);
             showToast(`Video ${gift.name} tersimpan permanen!`);
           } catch (err) {
@@ -4376,14 +4431,35 @@ void main() {
         deleteBtn.addEventListener('click', async () => {
           try {
             await deleteMediaBlob(key);
+            delete giftVideoSizeMap[key];
             updateGiftVideoStatusUI(key, null);
             showToast(`Video ${gift.name} dihapus`);
+            if (giftVideoSavedOnly) renderGiftVideoSettingsList();
           } catch (err) {
             console.error(`Gagal menghapus video ${gift.name}:`, err);
           }
         });
 
-        els.giftVideoSettingsList.appendChild(card);
+        frag.appendChild(card);
+      });
+      listEl.appendChild(frag);
+    }
+
+    const giftVideoSearchInputEl = document.getElementById('inputGiftVideoSearch');
+    if (giftVideoSearchInputEl) {
+      giftVideoSearchInputEl.addEventListener('input', () => {
+        giftVideoSearchTerm = giftVideoSearchInputEl.value;
+        renderGiftVideoSettingsList();
+      });
+    }
+    const toggleSavedVideosBtnEl = document.getElementById('toggleSavedGiftVideosBtn');
+    if (toggleSavedVideosBtnEl) {
+      toggleSavedVideosBtnEl.addEventListener('click', () => {
+        giftVideoSavedOnly = !giftVideoSavedOnly;
+        toggleSavedVideosBtnEl.textContent = giftVideoSavedOnly ? 'Sudah Ada Video' : `Semua (${GIFTS_CATALOG.length})`;
+        toggleSavedVideosBtnEl.classList.toggle('bg-cyan-500/30', giftVideoSavedOnly);
+        toggleSavedVideosBtnEl.classList.toggle('text-cyan-200', giftVideoSavedOnly);
+        renderGiftVideoSettingsList();
       });
     }
 
@@ -4453,10 +4529,26 @@ void main() {
           els.hostAvatarImg.classList.remove('hidden');
         }
         updateAvatarPreview('sender_avatar', senderAv);
+        const videoKeySet = new Set(GIFTS_CATALOG.map((g) => getGiftVideoKey(g)));
+        try {
+          const db = await openMediaDB();
+          const allDbKeys = await new Promise((resolve) => {
+            const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAllKeys();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          });
+          const savedGiftKeys = allDbKeys.filter((k) => videoKeySet.has(k));
+          const savedBlobs = await Promise.all(savedGiftKeys.map((k) => getMediaBlob(k)));
+          savedGiftKeys.forEach((k, idx) => {
+            if (savedBlobs[idx]) {
+              giftVideoSizeMap[k] = (savedBlobs[idx].size / (1024 * 1024)).toFixed(1);
+              objectUrls[k] = URL.createObjectURL(savedBlobs[idx]);
+            }
+          });
+        } catch (err) {
+          console.warn('Gagal memindai kunci video gift:', err);
+        }
         renderGiftVideoSettingsList();
-        const videoGifts = GIFTS_CATALOG.filter((g) => g.videoKey);
-        const giftVideoBlobs = await Promise.all(videoGifts.map((g) => getMediaBlob(g.videoKey)));
-        videoGifts.forEach((g, idx) => updateGiftVideoStatusUI(g.videoKey, giftVideoBlobs[idx]));
         updateLiveUiPhotoPreview('viewer_avatar_1', viewerAv1);
         updateLiveUiPhotoPreview('viewer_avatar_2', viewerAv2);
         updateLiveUiPhotoPreview('icon_rose', null);
