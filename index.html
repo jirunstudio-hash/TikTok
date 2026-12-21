@@ -151,6 +151,18 @@
     #phoneFrame.bottom-photo-active #tapCanvasArea,
     #phoneFrame.bottom-photo-active #hostVideo,
     #phoneFrame.bottom-photo-active #hostPhoto { background: transparent !important; }
+    #audioOnlyLiveStage {
+      background: radial-gradient(circle at 50% 38%, rgba(254, 44, 85, 0.22) 0%, rgba(24, 24, 34, 0.92) 48%, #07070b 100%);
+    }
+    @keyframes audioPulseRing {
+      0% { transform: scale(0.96); opacity: 0.75; }
+      70% { transform: scale(1.24); opacity: 0; }
+      100% { transform: scale(1.24); opacity: 0; }
+    }
+    .audio-live-pulse-ring {
+      animation: audioPulseRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  
 
     /* Feed Komentar/Follow/Join Bot (Maksimal 30% Bawah, Tidak Melebihi Kotak Host) */
     .join-feed-container {
@@ -656,7 +668,7 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
-      object-position: center top;
+      object-position: center center;
       transform: translateZ(0);
       will-change: transform;
       backface-visibility: hidden;
@@ -983,11 +995,14 @@
         </div>
       </div>
 
-      <div class="flex items-center">
+      <div class="flex items-center justify-between gap-2">
         <div id="liveDailyRankPill" class="inline-flex items-center gap-1 bg-black/45 backdrop-blur-md border border-white/10 rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-white leading-none shadow-sm">
           <span aria-hidden="true">🔥</span>
           <span>Peringkat Harian</span>
         </div>
+        <button id="tapToUnmutePill" type="button" class="hidden items-center gap-1 bg-black/65 hover:bg-black/85 border border-white/20 rounded-full px-2.5 py-1 text-[10px] font-bold text-white leading-none shadow-sm">
+          <span>🔇 Ketuk untuk Suara</span>
+        </button>
       </div>
     </header>
 
@@ -1021,6 +1036,18 @@
         alt="Foto Latar Host"
         class="w-full h-full object-cover hidden"
       />
+      <div id="audioOnlyLiveStage" class="hidden absolute inset-0 z-[5] flex flex-col items-center justify-center px-6 text-center pointer-events-none">
+        <div class="relative flex items-center justify-center mb-4">
+          <span class="audio-live-pulse-ring absolute w-28 h-28 rounded-full border-2 border-[#FE2C55]/70"></span>
+          <img id="audioLiveAvatar" src="" alt="Host Audio" class="w-24 h-24 rounded-full object-cover border-2 border-white/30 bg-zinc-900 shadow-2xl hidden" />
+          <div id="audioLiveAvatarFallback" class="w-24 h-24 rounded-full bg-zinc-800 border-2 border-white/25 flex items-center justify-center text-2xl font-black text-white shadow-2xl">TT</div>
+        </div>
+        <div id="audioLiveHostTitle" class="text-sm font-extrabold text-white tracking-wide max-w-[260px] truncate">Host</div>
+        <div class="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-white/90">
+          <span>🎙️</span>
+          <span>Live Obrolan / Audio Aktif</span>
+        </div>
+      </div>
 
       <div id="liveVideoLoadingOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-auto bg-black/40 px-6 text-center">
         <div id="liveVideoLoadingText" class="px-3.5 py-2 rounded-full bg-black/75 border border-white/15 text-[11px] font-medium text-white/90">
@@ -1371,7 +1398,7 @@
               <input
                 id="inputLiveUsername"
                 type="text"
-                placeholder="Username / @username / Link Live TikTok"
+                placeholder="Username / @username / Link Live / Link Stream"
                 class="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
               />
               <button
@@ -1390,6 +1417,21 @@
                 ⏹
               </button>
             </div>
+            <div>
+              <label for="selectLiveDisplayMode" class="block text-white/75 font-semibold mb-1 text-[11px]">
+                Mode Tampilan Layar Live Host
+              </label>
+              <select
+                id="selectLiveDisplayMode"
+                class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-[11px] text-white font-semibold focus:outline-none focus:border-[#FE2C55]"
+              >
+                <option value="auto">Otomatis (Solo, Komal, PK, Game, PC/OBS, Audio)</option>
+                <option value="contain">Utuh Tanpa Terpotong (Contain)</option>
+                <option value="cover">Layar Penuh 9:16 (Cover / Crop)</option>
+                <option value="below-header">Pas Di Bawah Header (Komal / PK / Game)</option>
+              </select>
+            </div>
+
             <label class="flex items-center gap-2 text-[11px] text-white/85 cursor-pointer select-none pt-0.5">
               <input id="toggleCleanLiveMode" type="checkbox" class="accent-[#FE2C55] w-3.5 h-3.5" />
               <span>Mode Layar Bersih (Hanya tampilkan layar live 9:16, sembunyikan chat/overlay)</span>
@@ -3170,21 +3212,19 @@ void main() {
      *************************************************************************/
     function normalizeTikTokInput(raw) {
       const value = String(raw || '').trim();
+      const isDirectStream = /^https?:\/\/.+\.(m3u8|flv|mp4|webm|ts)(\?|$)/i.test(value) || (/^https?:\/\/.*(pull-|stream|hls|flv)/i.test(value) && !/tiktok\.com/i.test(value));
       const isShortUrl = /(?:vt|vm)\.tiktok\.com\//i.test(value);
       const isVideoUrl = /tiktok\.com\/.*\/video\//i.test(value) || isShortUrl;
       const isLiveUrl = /tiktok\.com\/@[^/?#]+\/live/i.test(value);
-      let cleaned = value;
-      // Handle full URLs (www., m., vm., vt., tiktok.com/@user/live, etc.)
-      const urlAtMatch = cleaned.match(/tiktok\.com\/@([^/?#&\s]+)/i);
+      const urlAtMatch = value.match(/tiktok\.com\/@([^/?#&\s]+)/i);
       let username = '';
       if (urlAtMatch) {
         username = urlAtMatch[1];
-      } else if (!/^https?:\/\//i.test(cleaned)) {
-        // Handle "@user", "user", "user/live", "@user?..."
-        username = cleaned.replace(/^@+/, '').split(/[/?#&\s]/)[0];
+      } else if (!/^https?:\/\//i.test(value)) {
+        username = value.replace(/^@+/, '').split(/[/?#&\s]/)[0];
       }
       username = String(username || '').replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, '').trim();
-      return { raw: value, username, isVideoUrl, isShortUrl, isLiveUrl };
+      return { raw: value, username, isVideoUrl, isShortUrl, isLiveUrl, isDirectStream };
     }
 
     function normalizeTikwmUrl(url) {
@@ -4654,7 +4694,12 @@ void main() {
           ? '🔇 Suara Host: Mati'
           : '🔊 Suara Host: Aktif';
       }
-
+      const pill = document.getElementById('tapToUnmutePill');
+      if (pill) {
+        const showPill = els.phoneFrame.classList.contains('real-live-active') && isMuted && !userManuallyMutedLive;
+        pill.classList.toggle('hidden', !showPill);
+        pill.classList.toggle('inline-flex', showPill);
+      }
     }
 
     els.toggleHostSoundBtn.addEventListener('click', () => {
@@ -6025,6 +6070,74 @@ void main() {
       }, 5000);
     }
 
+    function collectStreamCandidates(d) {
+      const hlsSet = new Set();
+      const flvSet = new Set();
+      const addUrl = (u, preferType = '') => {
+        if (!u || typeof u !== 'string') return;
+        const clean = u.trim();
+        if (!/^https?:\/\//i.test(clean)) return;
+        if (preferType === 'hls' || /\.m3u8(\?|$)/i.test(clean) || /hls/i.test(clean)) {
+          hlsSet.add(clean);
+        } else if (preferType === 'flv' || /\.flv(\?|$)/i.test(clean) || /flv/i.test(clean)) {
+          flvSet.add(clean);
+        } else {
+          hlsSet.add(clean);
+          flvSet.add(clean);
+        }
+      };
+      const addPullMap = (obj, preferType) => {
+        if (!obj) return;
+        if (typeof obj === 'string') { addUrl(obj, preferType); return; }
+        if (Array.isArray(obj)) { obj.forEach((x) => addPullMap(x, preferType)); return; }
+        if (typeof obj === 'object') {
+          ['FULL_HD1', 'HD1', 'ORIGIN', 'origin', 'uhd', 'hd', 'sd', 'sd1', 'SD1', 'ld', 'LD1', 'url', 'hls', 'flv', 'main'].forEach((k) => {
+            if (obj[k]) addPullMap(obj[k], preferType);
+          });
+          Object.values(obj).forEach((v) => {
+            if (typeof v === 'string') addUrl(v, preferType);
+          });
+        }
+      };
+
+      [d.hlsUrl, d.hls_url, d.hls, d.m3u8, d.hlsPullUrl, d.stream?.hlsUrl, d.data?.hlsUrl].forEach((u) => addUrl(u, 'hls'));
+      [d.flvUrl, d.flv_url, d.flv, d.flvPullUrl, d.rtmpPullUrl, d.stream?.flvUrl, d.data?.flvUrl].forEach((u) => addUrl(u, 'flv'));
+      [d.streamUrl, d.stream_url?.hls_pull_url, d.roomInfo?.stream_url?.hls_pull_url, d.room?.stream_url?.hls_pull_url].forEach((x) => addPullMap(x, 'hls'));
+      [d.stream_url?.flv_pull_url, d.roomInfo?.stream_url?.flv_pull_url, d.room?.stream_url?.flv_pull_url].forEach((x) => addPullMap(x, 'flv'));
+
+      if (Array.isArray(d.hlsUrls)) d.hlsUrls.forEach((u) => addUrl(u, 'hls'));
+      if (Array.isArray(d.flvUrls)) d.flvUrls.forEach((u) => addUrl(u, 'flv'));
+      if (Array.isArray(d.streams)) {
+        d.streams.forEach((s) => {
+          if (typeof s === 'string') addUrl(s);
+          else if (s && typeof s === 'object') {
+            addUrl(s.hlsUrl || s.hls || s.m3u8, 'hls');
+            addUrl(s.flvUrl || s.flv, 'flv');
+            addUrl(s.url);
+          }
+        });
+      }
+
+      const rawSdkData =
+        d.stream_url?.live_core_sdk_data?.pull_data?.stream_data ||
+        d.roomInfo?.stream_url?.live_core_sdk_data?.pull_data?.stream_data ||
+        d.pull_data?.stream_data ||
+        d.streamData?.pull_data?.stream_data;
+      if (rawSdkData) {
+        try {
+          const parsed = typeof rawSdkData === 'string' ? JSON.parse(rawSdkData) : rawSdkData;
+          const qMap = parsed?.data || parsed || {};
+          ['origin', 'uhd', 'hd', 'sd', 'ld', 'ao'].forEach((qKey) => {
+            const m = qMap[qKey]?.main || qMap[qKey];
+            if (!m) return;
+            addUrl(m.hls || m.hls_url, 'hls');
+            addUrl(m.flv || m.flv_url, 'flv');
+          });
+        } catch {}
+      }
+      return { hlsCandidates: [...hlsSet], flvCandidates: [...flvSet] };
+    }
+
     function normalizeLiveMeta(data, fallbackUser = '') {
       const d = (data && typeof data === 'object') ? data : {};
       const room = d.roomInfo || d.room || {};
@@ -6050,8 +6163,9 @@ void main() {
         stats.likeCount ?? room.like_count ?? 0
       );
       const title = String(d.title || d.roomTitle || room.title || '').trim();
-      const hlsUrl = d.hlsUrl || d.hls_url || d.streamUrl || d.stream?.hlsUrl || '';
-      const flvUrl = d.flvUrl || d.flv_url || d.stream?.flvUrl || '';
+      const { hlsCandidates, flvCandidates } = collectStreamCandidates(d);
+      const hlsUrl = hlsCandidates[0] || '';
+      const flvUrl = flvCandidates[0] || '';
       return {
         ...d,
         username,
@@ -6061,7 +6175,9 @@ void main() {
         likeCount,
         title,
         hlsUrl,
-        flvUrl
+        flvUrl,
+        hlsCandidates,
+        flvCandidates
       };
     }
 
@@ -6836,6 +6952,7 @@ void main() {
       cleanModeSettingsBtn: document.getElementById('cleanModeSettingsBtn'),
       inputBackendUrl: document.getElementById('inputBackendUrl'),
       inputLiveUsername: document.getElementById('inputLiveUsername'),
+      selectLiveDisplayMode: document.getElementById('selectLiveDisplayMode'),
       connectLiveBtn: document.getElementById('connectLiveBtn'),
       disconnectLiveBtn: document.getElementById('disconnectLiveBtn'),
       toggleCleanLiveMode: document.getElementById('toggleCleanLiveMode'),
@@ -7160,15 +7277,61 @@ void main() {
       return Math.round(Math.max(60, Math.min(82, frameH * 0.095)));
     }
 
+    function showAudioOnlyLiveStage(meta) {
+      const stage = document.getElementById('audioOnlyLiveStage');
+      if (!stage) return;
+      const avImg = document.getElementById('audioLiveAvatar');
+      const avFb = document.getElementById('audioLiveAvatarFallback');
+      const titleEl = document.getElementById('audioLiveHostTitle');
+      const name = meta?.hostName || meta?.username || currentLiveUsername || 'Host';
+      if (titleEl) titleEl.textContent = name;
+      if (avImg && meta?.hostAvatar) {
+        avImg.src = meta.hostAvatar;
+        avImg.referrerPolicy = 'no-referrer';
+        avImg.classList.remove('hidden');
+        if (avFb) avFb.classList.add('hidden');
+      } else {
+        if (avImg) avImg.classList.add('hidden');
+        if (avFb) {
+          avFb.textContent = name.slice(0, 2).toUpperCase();
+          avFb.classList.remove('hidden');
+        }
+      }
+      stage.classList.remove('hidden');
+    }
+
+    function hideAudioOnlyLiveStage() {
+      const stage = document.getElementById('audioOnlyLiveStage');
+      if (stage) stage.classList.add('hidden');
+    }
+
+    function getLiveDisplayMode() {
+      const sel = liveEls.selectLiveDisplayMode?.value;
+      if (sel) return sel;
+      try { return localStorage.getItem('tiktok_live_display_mode') || 'auto'; } catch { return 'auto'; }
+    }
+
     function applyAutoLiveVideoFit() {
       if (!els.phoneFrame.classList.contains('real-live-active')) {
+        hideAudioOnlyLiveStage();
         resetLiveVideoFit();
         return;
       }
 
       const vw = els.hostVideo.videoWidth;
       const vh = els.hostVideo.videoHeight;
-      if (!vw || !vh) return;
+      if (!vw || !vh) {
+        if (els.hostVideo.readyState >= 2) {
+          showAudioOnlyLiveStage(currentLiveMeta);
+          if (liveEls.liveStreamStatus && currentLiveUsername && !liveEventWarningMsg) {
+            liveEls.liveStreamStatus.textContent = `🎙️ LIVE Audio @${currentLiveUsername}`;
+            liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
+          }
+        }
+        return;
+      }
+
+      hideAudioOnlyLiveStage();
 
       const fRect = els.phoneFrame.getBoundingClientRect();
       const frameW = fRect.width || 360;
@@ -7176,59 +7339,56 @@ void main() {
       const frameAspect = frameW / frameH;
       const streamAspect = vw / vh;
 
-      // Jalankan deteksi mode & probe visual ringan
       const visualModeNow = probeVisualLayoutLightweight();
       const detectedMode = detectTikTokLiveMode(vw, vh) || TIKTOK_LIVE_MODES['1'];
       const modeGroup = detectedMode.group || 'solo';
-      const isCleanMode = els.phoneFrame.classList.contains('clean-live-mode');
+      const isCleanMode = els.phoneFrame.classList.contains('anonymous-clean-mode');
+      const displayPref = getLiveDisplayMode();
 
-      const needsHeaderClearance =
-        !isCleanMode && (
-          modeGroup === 'komal' ||
-          modeGroup === 'pk' ||
-          ['3', '4', '5', '6', '8', '9', 'pk', 'obrolan'].includes(String(visualModeNow || cachedVisualHint.modeId || '')) ||
-          liveDetectedHints.hasGuest ||
-          liveDetectedHints.guestCount > 0
-        );
-      const topOffset = needsHeaderClearance ? getLiveHeaderBottomOffset(frameH) : 0;
-
-      // Tentukan fit & posisi proporsional tanpa merusak rasio aspek
+      let topOffset = 0;
       let objectFit = 'contain';
       let objectPosition = 'center center';
-      if (modeGroup === 'solo' && Math.abs(streamAspect - frameAspect) <= 0.22) {
-        // Live solo potret mendekati 9:16: penuhi layar tanpa bar hitam
+
+      if (displayPref === 'cover') {
+        topOffset = 0;
         objectFit = 'cover';
         objectPosition = 'center center';
-      } else if (modeGroup === 'game' && streamAspect < 0.85 && Math.abs(streamAspect - frameAspect) <= 0.22) {
-        objectFit = 'cover';
-        objectPosition = 'center center';
-      } else if (modeGroup === 'game' && streamAspect >= 1.15) {
+      } else if (displayPref === 'contain') {
+        topOffset = isCleanMode ? 0 : getLiveHeaderBottomOffset(frameH);
         objectFit = 'contain';
-        objectPosition = isCleanMode ? 'center center' : 'center 32%';
-      } else if (needsHeaderClearance) {
+        objectPosition = 'center center';
+      } else if (displayPref === 'below-header') {
+        topOffset = isCleanMode ? 0 : getLiveHeaderBottomOffset(frameH);
         objectFit = 'contain';
         objectPosition = 'center top';
       } else {
-        objectFit = 'contain';
-        objectPosition = 'center center';
+        const needsHeaderClearance =
+          !isCleanMode && (
+            modeGroup === 'komal' ||
+            modeGroup === 'pk' ||
+            streamAspect >= 0.72 ||
+            ['3', '4', '5', '6', '8', '9', 'pk', 'obrolan'].includes(String(visualModeNow || cachedVisualHint.modeId || '')) ||
+            liveDetectedHints.hasGuest ||
+            liveDetectedHints.guestCount > 0
+          );
+        topOffset = needsHeaderClearance ? getLiveHeaderBottomOffset(frameH) : 0;
+
+        if (!needsHeaderClearance && modeGroup === 'solo' && Math.abs(streamAspect - frameAspect) <= 0.24) {
+          objectFit = 'cover';
+          objectPosition = 'center center';
+        } else if (streamAspect >= 1.12) {
+          objectFit = 'contain';
+          objectPosition = isCleanMode ? 'center center' : 'center 32%';
+        } else if (needsHeaderClearance) {
+          objectFit = 'contain';
+          objectPosition = 'center top';
+        } else {
+          objectFit = 'contain';
+          objectPosition = 'center center';
+        }
       }
 
-      // Gunakan pergeseran vertikal lembut jika ada letterbox hitam atas (tanpa distorsi scaleY)
-      const visualTop = Number(cachedVisualHint.topContentFrac || 0);
-      const visualBottom = Number(cachedVisualHint.bottomContentFrac || 1);
-      const hasUsableVisualCrop =
-        needsHeaderClearance &&
-        objectFit === 'contain' &&
-        cachedVisualHint.modeId !== null &&
-        visualTop > 0.04 &&
-        visualBottom > visualTop + 0.15 &&
-        visualBottom < 0.99;
-      const availH = Math.max(120, frameH - topOffset);
-      const shiftY = hasUsableVisualCrop
-        ? Math.round(Math.max(-availH * 0.25, Math.min(0, -visualTop * availH * 0.55)))
-        : 0;
-
-      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode.id}|${topOffset}|${objectFit}|${objectPosition}|${shiftY}|${isCleanMode ? 1 : 0}`;
+      const sig = `${vw}x${vh}|${Math.round(frameW)}x${Math.round(frameH)}|${detectedMode.id}|${displayPref}|${topOffset}|${objectFit}|${objectPosition}|${isCleanMode ? 1 : 0}`;
       if (sig === lastLiveFitSignature) return;
       lastLiveFitSignature = sig;
 
@@ -7247,7 +7407,7 @@ void main() {
       els.hostVideo.style.maxHeight = 'none';
       els.hostVideo.style.objectFit = objectFit;
       els.hostVideo.style.objectPosition = objectPosition;
-      els.hostVideo.style.transform = shiftY !== 0 ? `translate3d(0, ${shiftY}px, 0)` : 'translateZ(0)';
+      els.hostVideo.style.transform = 'translateZ(0)';
       els.hostVideo.style.transformOrigin = 'center top';
 
       if (els.joinFeedContainer) {
@@ -7350,6 +7510,7 @@ void main() {
     }
 
     function stopLiveStream(restoreLocalVideo = true) {
+      hideAudioOnlyLiveStage();
       if (restoreLocalVideo) hideHostOfflineOverlay();
       if (liveWatchdogTimer) {
         clearTimeout(liveWatchdogTimer);
@@ -7375,6 +7536,7 @@ void main() {
       stopLiveFitWatcher();
       resetPkState();
       els.phoneFrame.classList.remove('real-live-active');
+      syncLiveSoundUI();
       els.hostVideo.classList.remove('live-stream-pos');
       resetLiveVideoFit();
       hideLiveTopHeader();
@@ -7398,25 +7560,15 @@ void main() {
     }
 
     async function connectLiveStream() {
-      
-      
       const backendUrl = getLiveBackendUrl();
       const parsedInput = normalizeTikTokInput(liveEls.inputLiveUsername?.value || '');
       const rawUser = parsedInput.username;
 
-      if (!parsedInput.raw || (!rawUser && !parsedInput.isVideoUrl)) {
-        showToast('Masukkan username, @username, atau link live TikTok');
+      if (!parsedInput.raw) {
+        showToast('Masukkan username, @username, link live, atau link stream');
         return;
       }
-      if (!rawUser && parsedInput.isVideoUrl) {
-        showToast('Gunakan link profil/live TikTok (cth: tiktok.com/@user/live) atau @username');
-        if (liveEls.liveStreamStatus) {
-          liveEls.liveStreamStatus.textContent = 'Masukkan @username atau link tiktok.com/@user/live';
-          liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
-        }
-        return;
-      }
-      if (!backendUrl) {
+      if (!parsedInput.isDirectStream && !backendUrl) {
         showToast('Server live belum tersedia — isi Pengaturan Server Live');
         if (liveEls.liveStreamStatus) {
           liveEls.liveStreamStatus.textContent = 'Isi Pengaturan Server Live (Opsional) untuk konek ke server milikmu.';
@@ -7426,13 +7578,12 @@ void main() {
       }
 
       try {
-        localStorage.setItem('tiktok_live_last_username', rawUser);
+        localStorage.setItem('tiktok_live_last_username', rawUser || parsedInput.raw);
         if (liveEls.inputBackendUrl) {
           localStorage.setItem('tiktok_live_backend_url', String(liveEls.inputBackendUrl.value || '').trim().replace(/\/+$/, ''));
         }
       } catch {}
 
-      // Tautkan suara live langsung saat tombol Tonton diklik (user gesture)
       userManuallyMutedLive = false;
       els.hostVideo.muted = false;
       els.hostVideo.defaultMuted = false;
@@ -7447,49 +7598,60 @@ void main() {
         liveEls.connectLiveBtn.textContent = '...';
       }
       if (liveEls.liveStreamStatus) {
-        liveEls.liveStreamStatus.textContent = `Menghubungkan ke @${rawUser} secara anonim...`;
+        liveEls.liveStreamStatus.textContent = parsedInput.isDirectStream
+          ? 'Memuat link stream langsung...'
+          : `Menghubungkan ke ${rawUser ? '@' + rawUser : 'live TikTok'} secara anonim...`;
         liveEls.liveStreamStatus.className = 'text-[11px] text-amber-300';
       }
 
       hideHostOfflineOverlay();
 
       try {
-        let res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
-          cache: 'no-store'
-        });
         let data = null;
-        try { data = await res.json(); } catch {}
-        data = data ? normalizeLiveMeta(data, rawUser) : null;
-        let isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
-        if (isHostOffline) {
-          // Retry sekali setelah 1 detik untuk menghindari false-negative sementara saat baru konek
-          await new Promise((r) => setTimeout(r, 1000));
-          try {
-            res = await fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, {
-              cache: 'no-store'
-            });
-            data = null;
-            try { data = await res.json(); } catch {}
-            data = data ? normalizeLiveMeta(data, rawUser) : null;
-            isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
-          } catch {}
-        }
-        if (isHostOffline) {
-          const errMsg = data?.error || '';
-          const looksOffline = isExplicitOfflinePayload(res, data)
-            || (!data?.hlsUrl && !data?.flvUrl && res.ok && data?.ok === true);
-          if (looksOffline) {
-            stopLiveStream(false);
-            closeRealLiveEventConnections();
-            currentLiveUsername = rawUser;
-            showHostOfflineOverlay(rawUser, errMsg || `@${rawUser} sedang tidak live (OFF) saat ini.`, false);
-            closeSettingsModal();
-            showToast(`Host @${rawUser} sedang OFF`);
-            return;
+        if (parsedInput.isDirectStream) {
+          const isFlv = /\.flv(\?|$)/i.test(parsedInput.raw);
+          data = normalizeLiveMeta({
+            username: 'LiveStream',
+            hostName: 'Live Stream',
+            hlsUrl: isFlv ? '' : parsedInput.raw,
+            flvUrl: isFlv ? parsedInput.raw : ''
+          }, 'LiveStream');
+        } else {
+          const queryParam = rawUser
+            ? `username=${encodeURIComponent(rawUser)}`
+            : `url=${encodeURIComponent(parsedInput.raw)}`;
+          let res = await fetch(`${backendUrl}/api/live?${queryParam}`, { cache: 'no-store' });
+          try { data = await res.json(); } catch {}
+          data = data ? normalizeLiveMeta(data, rawUser || 'Host') : null;
+          let isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+          if (isHostOffline) {
+            await new Promise((r) => setTimeout(r, 1000));
+            try {
+              res = await fetch(`${backendUrl}/api/live?${queryParam}`, { cache: 'no-store' });
+              data = null;
+              try { data = await res.json(); } catch {}
+              data = data ? normalizeLiveMeta(data, rawUser || 'Host') : null;
+              isHostOffline = !res.ok || !data || data.ok === false || data.isLive === false || data.offline === true || (!data.hlsUrl && !data.flvUrl);
+            } catch {}
           }
-          throw new Error(errMsg || `HTTP ${res.status}`);
+          if (isHostOffline) {
+            const errMsg = data?.error || '';
+            const looksOffline = isExplicitOfflinePayload(res, data)
+              || (!data?.hlsUrl && !data?.flvUrl && res.ok && data?.ok === true);
+            if (looksOffline) {
+              stopLiveStream(false);
+              closeRealLiveEventConnections();
+              currentLiveUsername = rawUser || data?.username || '';
+              showHostOfflineOverlay(currentLiveUsername, errMsg || `@${currentLiveUsername || 'Host'} sedang tidak live (OFF) saat ini.`, false);
+              closeSettingsModal();
+              showToast('Host sedang OFF');
+              return;
+            }
+            throw new Error(errMsg || `HTTP ${res.status}`);
+          }
         }
 
+        const resolvedUser = data.username || rawUser || 'Host';
         stopLiveStream(false);
         stopBotFeeds();
 
@@ -7502,17 +7664,20 @@ void main() {
         if (!els.hostVideo.muted) els.hostVideo.volume = 1;
         els.hostVideo.autoplay = true;
         els.hostVideo.playsInline = true;
+        currentLiveUsername = resolvedUser;
+        currentLiveMeta = data;
         syncLiveSoundUI();
-        currentLiveUsername = rawUser;
         showLiveTopHeader(data);
         appendLiveSystemNotice('Selamat datang di TikTok LIVE! Ingatlah untuk mengikuti Panduan Komunitas kami.');
-        ensureLiveGiftCatalogLoaded(backendUrl);
-        connectRealLiveEvents(backendUrl, rawUser, data);
-        if (Array.isArray(data.comments || data.recentComments || data.messages)) {
-          handleLiveEventPayload(data.comments || data.recentComments || data.messages);
+        if (!parsedInput.isDirectStream) {
+          ensureLiveGiftCatalogLoaded(backendUrl);
+          connectRealLiveEvents(backendUrl, resolvedUser, data);
+          if (Array.isArray(data.comments || data.recentComments || data.messages)) {
+            handleLiveEventPayload(data.comments || data.recentComments || data.messages);
+          }
+          startLiveStatsPolling(backendUrl, resolvedUser);
+          startLiveBots(data);
         }
-        startLiveStatsPolling(backendUrl, rawUser);
-        startLiveBots(data);
         startLiveFitWatcher();
 
         let attemptAbortController = null;
@@ -7547,23 +7712,32 @@ void main() {
         }
 
         const attempts = [];
-        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-          attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 12000 });
+        const flvList = data.flvCandidates?.length ? data.flvCandidates : (data.flvUrl ? [data.flvUrl] : []);
+        const hlsList = data.hlsCandidates?.length ? data.hlsCandidates : (data.hlsUrl ? [data.hlsUrl] : []);
+
+        if (window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          flvList.forEach((u) => {
+            if (backendUrl) attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(u)}`, hasVideo: true, timeoutMs: 11000 });
+          });
         }
-        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          attempts.push({ type: 'hls', url: data.hlsUrl, timeoutMs: 6000 });
+        if (window.Hls && Hls.isSupported()) {
+          hlsList.forEach((u) => {
+            attempts.push({ type: 'hls', url: u, origUrl: u, isProxied: false, timeoutMs: 6500 });
+            if (backendUrl) attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(u)}`, origUrl: u, isProxied: true, timeoutMs: 11000 });
+          });
         }
-        if (data.flvUrl && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-          attempts.push({ type: 'flv', url: data.flvUrl, timeoutMs: 6000 });
+        if (window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
+          flvList.forEach((u) => {
+            attempts.push({ type: 'flv', url: u, hasVideo: true, timeoutMs: 6500 });
+            if (backendUrl) attempts.push({ type: 'flv', url: `${backendUrl}/api/stream?url=${encodeURIComponent(u)}`, hasVideo: false, timeoutMs: 8000 });
+          });
         }
-        if (data.hlsUrl && window.Hls && Hls.isSupported()) {
-          attempts.push({ type: 'hls', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.hlsUrl)}`, timeoutMs: 12000 });
-        }
-        if (data.hlsUrl) {
-          attempts.push({ type: 'native', url: data.hlsUrl, timeoutMs: 10000 });
-        }
-        if (attempts.length === 0 && data.flvUrl) {
-          attempts.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(data.flvUrl)}`, timeoutMs: 15000 });
+        hlsList.forEach((u) => {
+          attempts.push({ type: 'native', url: u, timeoutMs: 9000 });
+          if (backendUrl) attempts.push({ type: 'native', url: `${backendUrl}/api/stream?url=${encodeURIComponent(u)}`, timeoutMs: 10000 });
+        });
+        if (attempts.length === 0 && flvList[0]) {
+          attempts.push({ type: 'native', url: backendUrl ? `${backendUrl}/api/stream?url=${encodeURIComponent(flvList[0])}` : flvList[0], timeoutMs: 14000 });
         }
 
         const loadOv = document.getElementById('liveVideoLoadingOverlay');
@@ -7586,13 +7760,18 @@ void main() {
           }
           syncLiveSoundUI();
           return els.hostVideo.play().then(() => {
-            if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
+            if (els.hostVideo.readyState >= 2) {
+              hideLoadingOverlay();
+              applyAutoLiveVideoFit();
+            }
           }).catch(() => {
-            // Jika kebijakan browser memblokir autoplay bersuara, mulai senyap lalu nyalakan otomatis saat ketuk layar pertama
             els.hostVideo.muted = true;
             syncLiveSoundUI();
             return els.hostVideo.play().then(() => {
-              if (els.hostVideo.readyState >= 2) hideLoadingOverlay();
+              if (els.hostVideo.readyState >= 2) {
+                hideLoadingOverlay();
+                applyAutoLiveVideoFit();
+              }
             }).catch(() => {
               if (onBlocked) onBlocked();
             });
@@ -7608,12 +7787,16 @@ void main() {
               return;
             }
             els.hostVideo.muted = false;
+            syncLiveSoundUI();
             els.hostVideo.play().then(() => {
               hideLoadingOverlay();
+              applyAutoLiveVideoFit();
             }).catch(() => {
               els.hostVideo.muted = true;
+              syncLiveSoundUI();
               els.hostVideo.play().then(() => {
                 hideLoadingOverlay();
+                applyAutoLiveVideoFit();
               }).catch(() => {});
             });
           };
@@ -7622,13 +7805,15 @@ void main() {
         function tryAttempt(idx, lastErr = '') {
           destroyActivePlayers();
           if (idx >= attempts.length) {
-            fetch(`${backendUrl}/api/live?username=${encodeURIComponent(rawUser)}`, { cache: 'no-store' })
-              .then((r) => r.json().then((d) => ({ ok: r.ok, d })).catch(() => ({ ok: r.ok, d: null })))
-              .then(({ ok, d }) => {
-                if (isExplicitOfflinePayload({ ok, status: ok ? 200 : 500 }, d)) {
-                  handleHostWentOffline(rawUser, 'Host sedang offline atau siaran LIVE telah berakhir.');
-                }
-              }).catch(() => {});
+            if (!parsedInput.isDirectStream) {
+              fetch(`${backendUrl}/api/live?username=${encodeURIComponent(resolvedUser)}`, { cache: 'no-store' })
+                .then((r) => r.json().then((d) => ({ ok: r.ok, d })).catch(() => ({ ok: r.ok, d: null })))
+                .then(({ ok, d }) => {
+                  if (isExplicitOfflinePayload({ ok, status: ok ? 200 : 500 }, d)) {
+                    handleHostWentOffline(resolvedUser, 'Host sedang offline atau siaran LIVE telah berakhir.');
+                  }
+                }).catch(() => {});
+            }
             allAttemptsFailed = true;
             const msg = lastErr
               ? `Gagal putar (${lastErr}) — ketuk untuk coba lagi`
@@ -7659,8 +7844,12 @@ void main() {
           const onPlaying = () => {
             if (els.hostVideo.readyState >= 2 || els.hostVideo.videoWidth > 0) {
               hideLoadingOverlay();
+              applyAutoLiveVideoFit();
             }
           };
+          els.hostVideo.addEventListener('error', () => {
+            if (els.hostVideo.readyState < 2) nextStep(`${step.type} media error`);
+          }, { once: true, signal: sig });
           els.hostVideo.addEventListener('playing', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('loadeddata', onPlaying, { once: true, signal: sig });
           els.hostVideo.addEventListener('timeupdate', onPlaying, { once: true, signal: sig });
@@ -7676,14 +7865,37 @@ void main() {
           }, step.timeoutMs || 12000);
 
           if (step.type === 'hls') {
+            let hlsLoader = Hls.DefaultConfig.loader;
+            if (step.isProxied && backendUrl && step.origUrl) {
+              const BaseLoader = Hls.DefaultConfig.loader;
+              hlsLoader = class ProxyHlsLoader extends BaseLoader {
+                load(context, config, callbacks) {
+                  if (context && typeof context.url === 'string' && !context.url.includes('/api/stream')) {
+                    try {
+                      const prefix = `${backendUrl}/api/`;
+                      let target = context.url;
+                      if (target.startsWith(prefix)) {
+                        target = new URL(target.slice(prefix.length), step.origUrl).href;
+                      }
+                      if (/^https?:\/\//i.test(target) && !target.startsWith(backendUrl)) {
+                        context.url = `${backendUrl}/api/stream?url=${encodeURIComponent(target)}`;
+                      }
+                    } catch {}
+                  }
+                  return super.load(context, config, callbacks);
+                }
+              };
+            }
+            let hlsMediaRecoveries = 0;
             activeHls = new Hls({
+              loader: hlsLoader,
               lowLatencyMode: true,
               enableWorker: true,
               backBufferLength: 0,
-              maxBufferLength: 3,
-              maxMaxBufferLength: 6,
-              liveSyncDurationCount: 1,
-              liveMaxLatencyDurationCount: 2,
+              maxBufferLength: 6,
+              maxMaxBufferLength: 12,
+              liveSyncDurationCount: 2,
+              liveMaxLatencyDurationCount: 4,
               maxLiveSyncPlaybackRate: 1.2,
               highBufferWatchdogPeriod: 1,
               nudgeMaxRetry: 5
@@ -7697,6 +7909,11 @@ void main() {
             });
             activeHls.on(Hls.Events.ERROR, (_ev, errData) => {
               if (errData && errData.fatal) {
+                if (errData.type === Hls.ErrorTypes.MEDIA_ERROR && hlsMediaRecoveries < 2) {
+                  hlsMediaRecoveries += 1;
+                  activeHls.recoverMediaError();
+                  return;
+                }
                 nextStep(errData.details || errData.type || 'hls error');
               }
             });
@@ -7705,7 +7922,7 @@ void main() {
               type: 'flv',
               isLive: true,
               hasAudio: true,
-              hasVideo: true,
+              hasVideo: step.hasVideo !== false,
               cors: true,
               url: step.url
             }, {
@@ -7743,12 +7960,12 @@ void main() {
         tryAttempt(0);
 
         if (liveEls.liveStreamStatus) {
-          liveEls.liveStreamStatus.textContent = `🔴 Live Anonim Aktif: @${data.username || rawUser}`;
+          liveEls.liveStreamStatus.textContent = `🔴 Live Anonim Aktif: @${resolvedUser}`;
           liveEls.liveStreamStatus.className = 'text-[11px] text-emerald-400';
         }
-        els.hostVideoStatus.textContent = `Status: Live TikTok @${data.username || rawUser}`;
+        els.hostVideoStatus.textContent = `Status: Live TikTok @${resolvedUser}`;
         closeSettingsModal();
-        showToast(`Live @${data.username || rawUser} terhubung!`);
+        showToast(`Live @${resolvedUser} terhubung!`);
       } catch (err) {
         console.error('Gagal memuat live TikTok:', err);
         if (liveEls.liveStreamStatus) {
@@ -7791,6 +8008,7 @@ void main() {
     if (liveEls.disconnectLiveBtn) {
       liveEls.disconnectLiveBtn.addEventListener('click', () => {
         stopLiveStream(true);
+        closeRealLiveEventConnections();
         showToast('Koneksi live diputus');
       });
     }
@@ -7806,6 +8024,7 @@ void main() {
       liveHeaderCloseBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         stopLiveStream(false);
+        closeRealLiveEventConnections();
         showToast('Live ditutup');
       });
     }
@@ -7818,6 +8037,25 @@ void main() {
         liveFollowPillBtn.classList.toggle('bg-white/25', !followed);
       });
     }
+
+    const tapToUnmutePillEl = document.getElementById('tapToUnmutePill');
+    if (tapToUnmutePillEl) {
+      tapToUnmutePillEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        userManuallyMutedLive = false;
+        els.hostVideo.muted = false;
+        els.hostVideo.volume = 1;
+        syncLiveSoundUI();
+      });
+    }
+    if (liveEls.selectLiveDisplayMode) {
+      liveEls.selectLiveDisplayMode.addEventListener('change', (e) => {
+        try { localStorage.setItem('tiktok_live_display_mode', e.target.value || 'auto'); } catch {}
+        lastLiveFitSignature = '';
+        applyAutoLiveVideoFit();
+      });
+    }
+
 
     function initLiveStreamSettings() {
       try { localStorage.removeItem('tiktok_live_layout_mode'); } catch {}
@@ -7832,6 +8070,9 @@ void main() {
       if (liveEls.inputLiveUsername) liveEls.inputLiveUsername.value = savedUser;
       if (liveEls.inputBackendUrl) liveEls.inputBackendUrl.value = savedBackend;
       applyCleanLiveMode(cleanMode);
+      if (liveEls.selectLiveDisplayMode) {
+        try { liveEls.selectLiveDisplayMode.value = localStorage.getItem('tiktok_live_display_mode') || 'auto'; } catch {}
+      }
     }
 
     els.hostVideo.addEventListener('ended', () => {
